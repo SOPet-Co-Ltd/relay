@@ -88,7 +88,7 @@ export function BacklogItemCard({
       <HoverPrefetchLink
         href={`/backlog/${item.id}`}
         className={cn(
-          "line-clamp-2 text-[13px] leading-snug font-medium hover:text-[var(--primary)] hover:underline",
+          "line-clamp-2 text-[13px] leading-normal font-medium hover:text-[var(--primary)] hover:underline",
           isDone ? "text-[var(--muted)]" : "text-[var(--ink)]",
         )}
       >

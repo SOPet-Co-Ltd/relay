@@ -219,7 +219,7 @@ export function TestCaseDetailClient({
             <p className="font-mono text-xs text-[var(--muted)]">
               {initial.code}
             </p>
-            <h1 className="text-[17px] font-semibold leading-snug text-[var(--ink)]">
+            <h1 className="text-[17px] font-semibold leading-normal text-[var(--ink)]">
               {initial.title}
             </h1>
             <div className="flex flex-wrap items-center gap-2">

@@ -435,7 +435,7 @@ function SideNav({
               <p
                 id={headingId}
                 className={cn(
-                  "px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]",
+                  "px-2.5 pb-1 text-[11px] font-medium text-[var(--muted)]",
                   groupIndex > 0 ? "pt-4" : "pt-1.5",
                 )}
               >
@@ -490,7 +490,7 @@ function SidebarFooter({
           {initial}
         </span>
         <span className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium leading-tight text-[var(--ink)]">
+          <p className="truncate text-[13px] font-medium leading-normal text-[var(--ink)]">
             {user.name}
           </p>
           <p className="truncate text-[11px] text-[var(--muted)]">

@@ -573,7 +573,7 @@ export function ReportClient({
       ) : null}
 
       <details className="group rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)]">
-        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-[var(--ink)] outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="cursor-pointer list-none rounded-[var(--radius-control)] px-4 py-3 text-sm font-semibold text-[var(--ink)] outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--panel)] sm:px-5 [&::-webkit-details-marker]:hidden">
           {t("report.moreStats")}
         </summary>
         <div className="space-y-6 border-t border-[var(--border)] px-4 py-4 sm:px-5 sm:py-5">

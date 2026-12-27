@@ -26,9 +26,9 @@ export const ChoiceTile = React.forwardRef<
   <RadioGroupPrimitive.Item
     ref={ref}
     className={cn(
-      "rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-3 text-left outline-none transition-colors duration-150",
-      "hover:border-[var(--border)] hover:bg-[var(--surface-raised)]",
-      "focus:outline-none focus-visible:outline-none focus-visible:ring-0",
+      "rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-3 text-left outline-none transition-colors duration-150",
+      "hover:border-[var(--border-strong)] hover:bg-[var(--surface-raised)]",
+      "focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--panel)]",
       "active:bg-[var(--surface-raised)]",
       "data-[state=checked]:border-[var(--primary)] data-[state=checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--panel))]",
       "disabled:cursor-not-allowed disabled:opacity-50",

@@ -661,7 +661,7 @@ export function IssuesListClient({
                         display={
                           <IssueTitleLink
                             href={`/issues/${issue.id}`}
-                            className="line-clamp-2 text-sm font-medium leading-snug break-words text-[var(--ink)]"
+                            className="line-clamp-2 text-sm font-medium leading-normal break-words text-[var(--ink)]"
                             title={
                               canEditContent
                                 ? t("issues.editTitleHint")

@@ -345,7 +345,7 @@ export function NewIssueForm({
                 className="h-4 w-4 text-[var(--primary)]"
                 aria-hidden="true"
               />
-              <h2 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h2 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("issues.reportingEffortLabel")}
               </h2>
             </div>

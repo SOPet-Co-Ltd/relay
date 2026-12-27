@@ -76,11 +76,11 @@ export function TestCaseCodeFields({
     <div className="space-y-3">
       <div
         className={cn(
-          "flex min-h-[3.25rem] items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5",
+          "flex min-h-[3.25rem] items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5",
         )}
       >
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-medium tracking-[0.14em] text-[var(--muted)] uppercase">
+          <p className="text-[11px] font-medium text-[var(--muted)]">
             {t("testCases.codePreview")}
           </p>
           <p
@@ -94,7 +94,7 @@ export function TestCaseCodeFields({
           </p>
         </div>
         {nextNumber && !keepExistingNumber ? (
-          <span className="shrink-0 rounded-md bg-[var(--hover)] px-2 py-1 font-mono text-xs text-[var(--muted)]">
+          <span className="shrink-0 rounded-[var(--radius-chip)] bg-[var(--hover)] px-2 py-1 font-mono text-xs text-[var(--muted)]">
             #{nextNumber}
           </span>
         ) : null}

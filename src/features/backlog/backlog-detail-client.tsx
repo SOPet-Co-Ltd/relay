@@ -933,7 +933,7 @@ export function BacklogDetailClient({
           />
           <FormCardBody>
             <div className="space-y-4">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.pbiSectionOverview")}
               </h3>
               <div className="space-y-1.5">
@@ -963,7 +963,7 @@ export function BacklogDetailClient({
             </div>
 
             <div className="space-y-4 border-t border-[var(--border)] pt-5">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.pbiSectionSpec")}
               </h3>
               <div className="space-y-1.5">
@@ -1035,7 +1035,7 @@ export function BacklogDetailClient({
             </div>
 
             <div className="space-y-4 border-t border-[var(--border)] pt-5">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.pbiSectionEstimate")}
               </h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1155,7 +1155,7 @@ export function BacklogDetailClient({
         <section className="space-y-4">
           <div className="space-y-4 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-xs)]">
             <div className="space-y-1">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                 {t("backlog.fieldTitle")}
               </h3>
               <p className="text-[14px] font-medium text-[var(--ink)]">
@@ -1163,7 +1163,7 @@ export function BacklogDetailClient({
               </p>
             </div>
             <div className="space-y-1 border-t border-[var(--border)] pt-4">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                 {t("backlog.fieldDescription")}
               </h3>
               <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1172,7 +1172,7 @@ export function BacklogDetailClient({
             </div>
             {item.userStory ? (
               <div className="space-y-1 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("tickets.userStory")}
                 </h3>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1182,7 +1182,7 @@ export function BacklogDetailClient({
             ) : null}
             {item.functionalRequirements ? (
               <div className="space-y-1 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("tickets.functionalRequirements")}
                 </h3>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1192,7 +1192,7 @@ export function BacklogDetailClient({
             ) : null}
             {item.acceptanceCriteria ? (
               <div className="space-y-1 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("backlog.acceptanceCriteria")}
                 </h3>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1204,7 +1204,7 @@ export function BacklogDetailClient({
               <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
                 {item.nonFunctionalRequirements ? (
                   <div className="min-w-0 space-y-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                       {t("backlog.nonFunctionalRequirements")}
                     </h3>
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1214,7 +1214,7 @@ export function BacklogDetailClient({
                 ) : null}
                 {item.outOfScope ? (
                   <div className="min-w-0 space-y-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                       {t("backlog.outOfScope")}
                     </h3>
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1226,7 +1226,7 @@ export function BacklogDetailClient({
             ) : null}
             {item.mediaUrls.length > 0 ? (
               <div className="space-y-1.5 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("backlog.designLinks")}
                 </h3>
                 <ul className="space-y-1 text-[13px]">
@@ -1302,7 +1302,7 @@ export function BacklogDetailClient({
           />
           <FormCardBody>
             <div className="space-y-4">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.pbiSectionOverview")}
               </h3>
               <div className="space-y-1.5">
@@ -1331,7 +1331,7 @@ export function BacklogDetailClient({
             </div>
 
             <div className="space-y-4 border-t border-[var(--border)] pt-5">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.bugSectionRepro")}
               </h3>
               <div className="space-y-1.5">
@@ -1378,7 +1378,7 @@ export function BacklogDetailClient({
             </div>
 
             <div className="space-y-4 border-t border-[var(--border)] pt-5">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.bugSectionStatus")}
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1462,7 +1462,7 @@ export function BacklogDetailClient({
         <section className="space-y-4">
           <div className="space-y-4 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[var(--shadow-xs)]">
             <div className="space-y-1">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                 {t("backlog.fieldTitle")}
               </h3>
               <p className="text-[14px] font-medium text-[var(--ink)]">
@@ -1470,7 +1470,7 @@ export function BacklogDetailClient({
               </p>
             </div>
             <div className="space-y-1 border-t border-[var(--border)] pt-4">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                 {t("backlog.fieldDescription")}
               </h3>
               <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1479,7 +1479,7 @@ export function BacklogDetailClient({
             </div>
             {item.reproductionSteps ? (
               <div className="space-y-1 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("tickets.reproductionSteps")}
                 </h3>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1491,7 +1491,7 @@ export function BacklogDetailClient({
               <div className="grid gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
                 {item.expectedResult ? (
                   <div className="min-w-0 space-y-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                       {t("tickets.expectedResult")}
                     </h3>
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1501,7 +1501,7 @@ export function BacklogDetailClient({
                 ) : null}
                 {item.actualResult ? (
                   <div className="min-w-0 space-y-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                       {t("tickets.actualResult")}
                     </h3>
                     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1513,7 +1513,7 @@ export function BacklogDetailClient({
             ) : null}
             {item.findings ? (
               <div className="space-y-1 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("tickets.findings")}
                 </h3>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
@@ -1523,7 +1523,7 @@ export function BacklogDetailClient({
             ) : null}
             {item.mediaUrls.length > 0 ? (
               <div className="space-y-1.5 border-t border-[var(--border)] pt-4">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <h3 className="text-[11px] font-semibold text-[var(--muted)]">
                   {t("backlog.designLinks")}
                 </h3>
                 <ul className="space-y-1 text-[13px]">

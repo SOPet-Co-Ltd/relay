@@ -538,7 +538,7 @@ export function TasksBoardView({
                           canDrag ? (e) => onDropColumn(e, status) : undefined
                         }
                       >
-                        <h2 className="flex items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--muted)]">
+                        <h2 className="flex items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-semibold text-[var(--muted)]">
                           <span>{taskStatusLabel(status, t)}</span>
                           <span className="rounded-full bg-[var(--panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink)] border border-[var(--border)]">
                             {columnTasks.length}
@@ -1043,7 +1043,7 @@ function TaskCard({
     >
       <HoverPrefetchLink
         href={`/tasks/${task.id}`}
-        className="block text-[13px] font-medium leading-snug text-[var(--ink)] hover:text-[var(--primary)]"
+        className="block text-[13px] font-medium leading-normal text-[var(--ink)] hover:text-[var(--primary)]"
       >
         {visibleTaskTitle(
           task.title,
@@ -1062,7 +1062,7 @@ function TaskCard({
         </span>
         <span
           title={task.owner?.name ?? t("common.unassigned")}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[10px] font-semibold text-[var(--primary)]"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[11px] font-semibold text-[var(--primary)]"
         >
           {(task.owner?.name ?? "?").slice(0, 1).toUpperCase()}
         </span>

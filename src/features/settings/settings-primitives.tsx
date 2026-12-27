@@ -28,7 +28,7 @@ export function SettingsSection({
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 sm:px-5">
         <div className="min-w-0 space-y-0.5">
-          <h2 className="text-[13px] font-semibold leading-snug text-[var(--ink)]">
+          <h2 className="text-[13px] font-semibold leading-normal text-[var(--ink)]">
             {title}
           </h2>
           {description ? (
@@ -83,17 +83,17 @@ export function SettingsRow({
           {htmlFor ? (
             <label
               htmlFor={htmlFor}
-              className="text-[13px] font-medium leading-snug text-[var(--ink)]"
+              className="text-[13px] font-medium leading-normal text-[var(--ink)]"
             >
               {label}
             </label>
           ) : (
-            <span className="text-[13px] font-medium leading-snug text-[var(--ink)]">
+            <span className="text-[13px] font-medium leading-normal text-[var(--ink)]">
               {label}
             </span>
           )}
           {dirty ? (
-            <span className="rounded-[var(--radius-chip)] bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--warning-ink)]">
+            <span className="rounded-[var(--radius-chip)] bg-[var(--warning-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--warning-ink)]">
               {dirtyLabel ?? "Unsaved"}
             </span>
           ) : null}
@@ -128,7 +128,7 @@ export function SettingsToggleRow({
       )}
     >
       <div className="min-w-0 space-y-0.5">
-        <p className="text-[13px] font-medium leading-snug text-[var(--ink)]">
+        <p className="text-[13px] font-medium leading-normal text-[var(--ink)]">
           {label}
         </p>
         {description ? (

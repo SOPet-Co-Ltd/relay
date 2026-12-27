@@ -262,7 +262,7 @@ const th: Messages = {
     createStepImpactHint:
       "เลือกกลุ่มผู้ได้รับผลกระทบ จำนวน และระดับความรู้สึกของผู้ใช้งาน",
     createStepMediaHint:
-      "ไม่บังคับ — แนบลิงก์รูปหน้าจอ Wireframe วิดีโอ หรือหมายเหตุเพิ่มเติม",
+      "ไม่บังคับ แนบลิงก์รูปหน้าจอ Wireframe วิดีโอ หรือหมายเหตุเพิ่มเติม",
     createSidebarTitle: "โปรเจกต์และผู้เกี่ยวข้อง",
     createSidebarHint:
       "เลือกโปรเจกต์ที่รับทิกเก็ตนี้ พร้อมระบุผู้ขอและผู้บันทึก",
@@ -310,7 +310,7 @@ const th: Messages = {
     editDetails: "แก้ไขรายละเอียด",
     doneEditingDetails: "เสร็จสิ้นการแก้ไข",
     editedUnsavedBadge: "แก้ไขแล้ว",
-    severitySuggestedHint: "แนะนำจากผลกระทบที่ระบุ — เปลี่ยนได้หากจำเป็น",
+    severitySuggestedHint: "แนะนำจากผลกระทบที่ระบุ เปลี่ยนได้หากจำเป็น",
     copyFromDescription: "คัดลอกจากรายละเอียด",
     intakeMediaCarriedOver:
       "ลิงก์สื่อ {count} รายการจากตอนแจ้งจะถูกแนบไปให้อัตโนมัติ",
@@ -329,7 +329,7 @@ const th: Messages = {
     saveAcknowledgingEdits: "บันทึกการแก้ไข",
     intakeClosedTitle: "รับเรื่องจบแล้วสำหรับทิกเก็ตนี้",
     intakeClosedDescription:
-      "เริ่มรับเรื่องและรับเรื่องแล้วใช้ได้เฉพาะทิกเก็ตที่เปิดอยู่ รอข้อมูล หรือกำลังรับเรื่องเท่านั้น รายการนี้อยู่ในแบ็กล็อกหรือถูกยกเลิกแล้ว — เปิดทิกเก็ตใหม่หรือเลือกจากต้องดำเนินการ",
+      "เริ่มรับเรื่องและรับเรื่องแล้วใช้ได้เฉพาะทิกเก็ตที่เปิดอยู่ รอข้อมูล หรือกำลังรับเรื่องเท่านั้น รายการนี้อยู่ในแบ็กล็อกหรือถูกยกเลิกแล้ว เปิดทิกเก็ตใหม่หรือเลือกจากต้องดำเนินการ",
     triage: "ส่งเข้าแบ็กล็อก",
     cancelTicket: "ยกเลิกทิกเก็ต",
     cancelConfirmTitle: "ยกเลิกทิกเก็ตนี้?",
@@ -364,7 +364,7 @@ const th: Messages = {
       screenshotUrl: "ลิงก์รูปหน้าจอ",
       wireframeUrl: "ลิงก์รูปหน้าจอ / Wireframe",
       videoUrl: "ลิงก์วิดีโอ",
-      multipleLinksHint: "เพิ่มลิงก์ https ได้หลายรายการ — กด + เพื่อเพิ่มแถว",
+      multipleLinksHint: "เพิ่มลิงก์ https ได้หลายรายการ กด + เพื่อเพิ่มแถว",
       mediaTitle: "ไฟล์สื่อและหมายเหตุ",
       issueNotes: "หมายเหตุเพิ่มเติม",
     },
@@ -564,9 +564,9 @@ const th: Messages = {
     createPbiOverviewHint:
       "ตั้งชื่อรายการ สรุปปัญหาที่แก้ไข และเขียน User Story ถ้ามี",
     createPbiRequirementsHint:
-      "ไม่บังคับ — เชื่อมกับ Functional Requirement ที่มีอยู่หรือสร้างใหม่ได้ทันที",
+      "ไม่บังคับ เชื่อมกับ Functional Requirement ที่มีอยู่หรือสร้างใหม่ได้ทันที",
     createPbiSpecHint:
-      "ไม่บังคับ — ระบุข้อกำหนด เกณฑ์การยอมรับ สิ่งที่ไม่รวม และลิงก์อ้างอิง",
+      "ไม่บังคับ ระบุข้อกำหนด เกณฑ์การยอมรับ สิ่งที่ไม่รวม และลิงก์อ้างอิง",
     createPbiEstimateHint:
       "กำหนดขอบเขต ความรุนแรง พอยต์ เวลาประเมิน และเอปิกก่อนสร้าง",
     newEpicInline: "สร้างเอปิกใหม่",
@@ -828,7 +828,7 @@ const th: Messages = {
     fromTicket: "จากทิกเก็ต",
     givenInfoTitle: "ข้อมูลที่ได้รับ",
     givenInfoHint:
-      "ความต้องการและข้อมูลรับเรื่องก่อนสร้างงานนี้ — อ่านอย่างเดียว",
+      "ความต้องการและข้อมูลรับเรื่องก่อนสร้างงานนี้ (อ่านอย่างเดียว)",
     qaFailedNoteTitle: "หมายเหตุจาก QA",
     handoffOnTaskPage:
       "ส่งให้ QA ที่หน้างานเพื่อบันทึกเวลาทำงานของนักพัฒนาในที่เดียว",
@@ -1042,11 +1042,11 @@ const th: Messages = {
     createSubtitle:
       "กรอกข้อมูลเหตุการณ์ครบ เพื่อให้ PM และนักพัฒนาได้บริบทเหมือนทิกเก็ตที่ส่งเข้าแบ็กล็อก สื่อเป็น{mediaPolicy}สำหรับพื้นที่ทำงานนี้",
     createBugDescriptionHint:
-      "สรุปภาษาคนทั่วไป — มีปัญหาอะไรที่ไหน (แสดงบนแบ็กล็อกและหน้างาน)",
+      "สรุปภาษาคนทั่วไป: มีปัญหาอะไรที่ไหน (แสดงบนแบ็กล็อกและหน้างาน)",
     createBugDescriptionPlaceholder:
       "เช่น ผู้ขายบันทึกตัวเลือกสินค้าไม่ได้ มีข้อความผิดพลาดตอนกดบันทึก",
     findingsOptionalHint:
-      "ไม่บังคับ — หมายเหตุ ล็อก หรือความรู้สำหรับ PM และนักพัฒนา",
+      "ไม่บังคับ หมายเหตุ ล็อก หรือความรู้สำหรับ PM และนักพัฒนา",
     findingsPlaceholder: "ข้อผิดพลาดในคอนโซล ผล API หรือทิกเก็ตที่เกี่ยวข้อง…",
     reportingEffortLabel: "เวลาที่ใช้ในการรายงาน (นาที)",
     reportingEffortHint:
@@ -1064,7 +1064,7 @@ const th: Messages = {
     expectedResultPlaceholder: "สิ่งที่ควรเกิดขึ้นหลังทำตามขั้นตอน",
     actualResult: "ผลที่เกิดขึ้นจริง",
     actualResultPlaceholder:
-      "สิ่งที่เกิดขึ้นแทน — ข้อความ error สถานะผิด หรือ UI ที่หายไป",
+      "สิ่งที่เกิดขึ้นแทน: ข้อความ error สถานะผิด หรือ UI ที่หายไป",
     severity: "ความรุนแรง",
     severityHint: "เปลี่ยนความรุนแรงโดยไม่เปลี่ยนสถานะ",
     severityFormHint: "จัดลำดับปัญหานี้แยกจากเวิร์กโฟลว์",
@@ -1082,7 +1082,7 @@ const th: Messages = {
     mediaLabel: "ลิงก์สื่อ (URL)",
     mediaAdd: "เพิ่มสื่อ",
     mediaRequiredHint: "ต้องมี URL สื่ออย่างน้อยหนึ่งรายการ (แนะนำวิดีโอ)",
-    mediaOptionalHint: "ไม่บังคับ — แนะนำวิดีโอเมื่อมี",
+    mediaOptionalHint: "ไม่บังคับ แนะนำวิดีโอเมื่อมี",
     mediaPlaceholder: "https://… แนะนำวิดีโอ",
     mediaRemoveAria: "ลบ URL สื่อ {index}",
     detailLoading: "กำลังโหลดปัญหา",
@@ -1122,7 +1122,7 @@ const th: Messages = {
     assignOwner: "มอบหมายเจ้าของ",
     assigneeHint: "เปลี่ยนผู้รับผิดชอบโดยไม่เปลี่ยนสถานะ",
     nextStatus: "สถานะถัดไป",
-    noMovesLeft: "{status} — ไม่มีสถานะถัดไป",
+    noMovesLeft: "{status}: ไม่มีสถานะถัดไป",
     statusNeedsAssignee: "มอบหมายเจ้าของก่อนย้ายสถานะ",
     note: "หมายเหตุ",
     notePlaceholder: "หมายเหตุเพิ่มเติมสำหรับการเปลี่ยนสถานะนี้",
@@ -1257,7 +1257,7 @@ const th: Messages = {
     assignedToMe: "มอบหมายให้ฉัน",
     assignedHint: "รายการแบ็กล็อกที่อยู่กับคุณตอนนี้",
     overdueAssigned: "เกินกำหนด (มอบหมายให้ฉัน)",
-    overdueAssignedHint: "เลยวันครบกำหนดแล้ว — ยังเปิดอยู่",
+    overdueAssignedHint: "เลยวันครบกำหนดแล้ว ยังเปิดอยู่",
     overdueWorkspace: "เกินกำหนด (ทั้งเวิร์กสเปซ)",
     overdueWorkspaceHint: "รายการแบ็กล็อกที่เปิดและเลยกำหนดทั้งหมด",
     allIssues: "รายการแบ็กล็อกทั้งหมด",
@@ -1272,7 +1272,7 @@ const th: Messages = {
     activeSprintTasksEmpty: "ยังไม่มีงานในสปรินต์ที่กำลังทำมอบหมายให้คุณ",
     readyToPullTitle: "พร้อมดึง",
     readyToPullHint:
-      "รายการในสปรินต์ที่กำลังทำที่ยังไม่มีงาน — ดึงเพื่อเริ่มทำ",
+      "รายการในสปรินต์ที่กำลังทำที่ยังไม่มีงาน ดึงเพื่อเริ่มทำ",
     readyToPullEmpty: "ทุกรายการในสปรินต์ที่กำลังทำมีงานแล้ว",
     myWorkTitle: "งานของฉัน",
     myWorkHint: "งานของคุณในสถานะยังไม่เริ่ม กำลังทำ หรือ QA ไม่ผ่าน",
@@ -1292,7 +1292,7 @@ const th: Messages = {
     attentionSubtitle: "เปิดแถวเพื่อดูสถานะหรือติดตาม",
     attentionEmpty: "ไม่มีรายการเร่งด่วนในเวิร์กสเปซตอนนี้",
     attentionWaitingVerification: "รอ QA ตรวจสอบ",
-    attentionReopened: "เปิดใหม่ — ยืนยันขั้นตอนถัดไปกับนักพัฒนา",
+    attentionReopened: "เปิดใหม่ ยืนยันขั้นตอนถัดไปกับนักพัฒนา",
     reopenRateHint: "ของรายงานทั้งหมด",
     statusBreakdownHint: "ปัญหาทั้งหมดตามสถานะเวิร์กโฟลว์",
     scopeBreakdownHint: "จุดที่บั๊กกระจุกตัว",
@@ -1358,7 +1358,7 @@ const th: Messages = {
     overview: "บริบทเพิ่มเติม",
     newIssue: "สร้างปัญหา",
     needsTestingTitle: "ต้องทดสอบ",
-    needsTestingHint: "งานในสปรินต์ที่กำลังทำที่รอ QA — เปิดเพื่อทดสอบ",
+    needsTestingHint: "งานในสปรินต์ที่กำลังทำที่รอ QA เปิดเพื่อทดสอบ",
     needsTestingEmpty: "ไม่มีงานในสถานะส่ง QA ตอนนี้",
     reported: "รายงานแล้ว",
     inPipeline: "อยู่ในไปป์ไลน์",
@@ -1395,7 +1395,7 @@ const th: Messages = {
     attentionSubtitle: "เปิดแถวเพื่อตรวจสอบ ติดตาม หรือมอบหมาย",
     attentionEmpty: "ไม่มีเรื่องเร่งด่วนในรายงานของคุณตอนนี้",
     attentionWaitingVerification: "รอการตรวจสอบของคุณ",
-    attentionReopened: "เปิดใหม่ — ยืนยันขั้นตอนถัดไปกับนักพัฒนา",
+    attentionReopened: "เปิดใหม่ ยืนยันขั้นตอนถัดไปกับนักพัฒนา",
     attentionUnassigned: "ยังไม่มอบหมายในคิว",
     oldestTitle: "รายงานเปิดที่เก่าที่สุด",
     oldestSubtitle: "ยังอยู่ในไปป์ไลน์",
@@ -1462,7 +1462,7 @@ const th: Messages = {
     resetPasswordCancel: "ยกเลิก",
     workspaceTitle: "พื้นที่ทำงาน",
     workspaceSubtitle:
-      "เปลี่ยนตัวเลือกด้านล่าง บันทึกครั้งเดียวเมื่อเสร็จ — ไม่ต้องพิมพ์คีย์ดิบสำหรับการตั้งค่าทั่วไป",
+      "เปลี่ยนตัวเลือกด้านล่าง บันทึกครั้งเดียวเมื่อเสร็จ ไม่ต้องพิมพ์คีย์ดิบสำหรับการตั้งค่าทั่วไป",
     advancedKeys: "คีย์ขั้นสูง",
     advancedHint:
       "คู่คีย์/ค่าแบบกำหนดเองสำหรับแฟล็กแบ็กเอนด์ที่ไม่ได้แสดงด้านบน",
@@ -1472,7 +1472,7 @@ const th: Messages = {
     deleteAria: "ลบ {key}",
     orgNameLabel: "ชื่อองค์กร",
     orgNameDescription: "แสดงในแถบแอปและรายงานสถานะ",
-    orgNamePlaceholder: "Acme QA",
+    orgNamePlaceholder: "ทีม QA",
     mediaHintLabel: "คำแนะนำ URL สื่อ",
     mediaHintDescription:
       "ข้อความช่วยเมื่อ QA แนบลิงก์รูปหรือวิดีโอ แนะนำ URL วิดีโอสั้น",
@@ -1620,7 +1620,7 @@ const th: Messages = {
     title_taskQaFailed: "QA ไม่ผ่าน",
     title_taskQaPassed: "QA ผ่าน",
     title_sprintAssigned: "เพิ่มเข้าสปรินต์",
-    body_taskQaFailed: "QA ไม่ผ่าน “{code}” — ส่งกลับให้นักพัฒนา",
+    body_taskQaFailed: "QA ไม่ผ่าน “{code}” ส่งกลับให้นักพัฒนา",
     body_taskQaPassed: "QA ผ่าน “{code}”",
     body_sprintAssigned: "“{code}” ถูกเพิ่มเข้าสปรินต์ {sprintName}",
     body_newIssue: "{name} สร้าง “{issueTitle}”",
@@ -1947,7 +1947,7 @@ const th: Messages = {
     qaTaskCreatedUnassigned: "สร้างงาน QA แบบยังไม่มอบหมายแล้ว",
     taskSentToBugOwner: "ส่งกลับให้เจ้าของบั๊กแล้ว",
     taskResentToDev: "ส่งกลับให้นักพัฒนาแล้ว",
-    taskQaFailed: "QA ไม่ผ่าน — ส่งกลับให้นักพัฒนาแล้ว",
+    taskQaFailed: "QA ไม่ผ่าน ส่งกลับให้นักพัฒนาแล้ว",
     releaseCreated: "สร้างรีลีสแล้ว",
     releaseUpdated: "อัปเดตรีลีสแล้ว",
     releaseShipped: "ทำเครื่องหมายว่ารีลีสปล่อยแล้ว",

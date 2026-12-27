@@ -143,7 +143,7 @@ export function CreatableCombobox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-md border border-[var(--border)] bg-[var(--surface-raised)] py-1 shadow-md"
+          className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] py-1 shadow-[var(--shadow-overlay)]"
         >
           {filtered.map((option, index) => {
             const isCreate =

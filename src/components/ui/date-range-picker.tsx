@@ -164,7 +164,7 @@ export function DateRangePicker({
           type="button"
           disabled={disabled}
           className={cn(
-            "flex h-[var(--control-h)] min-h-[var(--control-h)] w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-left text-[13px] outline-none transition-[border-color] duration-150",
+            "flex h-[var(--control-h)] min-h-[var(--control-h)] w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-left text-[13px] outline-none transition-[border-color] duration-150 focus-visible:border-[var(--focus)] focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25",
             "disabled:cursor-not-allowed disabled:opacity-50",
             startDate && endDate ? "text-[var(--ink)]" : "text-[var(--muted)]",
           )}
@@ -224,7 +224,7 @@ export function DateRangePicker({
                   {weekdayLabels.map((label, index) => (
                     <div
                       key={`${label}-${index}`}
-                      className="py-1 text-center text-[10px] font-medium uppercase tracking-wide text-[var(--muted)]"
+                      className="py-1 text-center text-[11px] font-medium text-[var(--muted)]"
                     >
                       {label}
                     </div>
@@ -252,7 +252,7 @@ export function DateRangePicker({
                           key={day.toISOString()}
                           type="button"
                           className={cn(
-                            "flex h-8 items-center justify-center rounded-md text-sm transition-colors",
+                            "flex h-8 items-center justify-center rounded-[var(--radius-chip)] text-sm transition-colors",
                             inMonth
                               ? "text-[var(--ink)]"
                               : "text-[var(--muted)]/50",

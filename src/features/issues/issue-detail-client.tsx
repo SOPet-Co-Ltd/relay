@@ -404,7 +404,7 @@ export function IssueDetailClient({
                 </span>
               ) : null}
             </div>
-            <h1 className="text-balance text-[17px] font-semibold leading-snug text-[var(--ink)]">
+            <h1 className="text-balance text-[17px] font-semibold leading-normal text-[var(--ink)]">
               {issue.title}
             </h1>
             <p className="max-w-prose text-sm text-[var(--muted)]">

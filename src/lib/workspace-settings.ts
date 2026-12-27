@@ -16,7 +16,7 @@ export const WORKSPACE_SETTINGS: WorkspaceSettingDef[] = [
     label: "Organization name",
     description: "Shown in the app chrome and status reports.",
     type: "text",
-    placeholder: "Acme QA",
+    placeholder: "Product QA",
     defaultValue: "Relay",
   },
   {

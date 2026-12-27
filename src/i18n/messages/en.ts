@@ -309,7 +309,7 @@ const en = {
     editDetails: "Edit details",
     doneEditingDetails: "Done editing",
     editedUnsavedBadge: "Edited",
-    severitySuggestedHint: "Suggested from impact intake — change if needed.",
+    severitySuggestedHint: "Suggested from impact intake. Change if needed.",
     copyFromDescription: "Copy from description",
     intakeMediaCarriedOver:
       "{count} media link(s) from intake will be carried over automatically.",
@@ -328,7 +328,7 @@ const en = {
     saveAcknowledgingEdits: "Save changes",
     intakeClosedTitle: "Intake is finished for this ticket",
     intakeClosedDescription:
-      "Start acknowledging and mark acknowledged only apply while a ticket is Open, Needs info, or Acknowledging. This record is already on the backlog or cancelled — open a new ticket or pick one from Needs action.",
+      "Start acknowledging and mark acknowledged only apply while a ticket is Open, Needs info, or Acknowledging. This record is already on the backlog or cancelled. Open a new ticket or pick one from Needs action.",
     triage: "Send to backlog",
     cancelTicket: "Cancel ticket",
     cancelConfirmTitle: "Cancel this ticket?",
@@ -363,7 +363,7 @@ const en = {
       screenshotUrl: "Screenshot links",
       wireframeUrl: "Screenshot / wireframe links",
       videoUrl: "Video links",
-      multipleLinksHint: "Add one or more https links — use + for another row.",
+      multipleLinksHint: "Add one or more https links. Use + for another row.",
       mediaTitle: "Media & notes",
       issueNotes: "Note issues",
     },
@@ -609,7 +609,7 @@ const en = {
       "Copy full AI agent prompt including specification, tasks, status log, and conversation",
     tasksTitle: "Tasks",
     tasksHint:
-      "QA, developers, or PM can create one or more tasks on this backlog item — assigned or unassigned for planning. The parent stays the requirement.",
+      "QA, developers, or PM can create one or more tasks on this backlog item, assigned or unassigned for planning. The parent stays the requirement.",
     tasksEmpty: "No tasks on this backlog item yet.",
     createTask: "Create task",
     createTaskHint:
@@ -832,7 +832,7 @@ const en = {
     fromTicket: "From ticket",
     givenInfoTitle: "Given information",
     givenInfoHint:
-      "Requirements and intake collected before this task — read-only.",
+      "Requirements and intake collected before this task (read-only).",
     qaFailedNoteTitle: "Note from QA",
     handoffOnTaskPage:
       "Hand off on the task page so developer effort is recorded in one place.",
@@ -1048,11 +1048,11 @@ const en = {
     createSubtitle:
       "Fill every incident field so PM and developers get the same context as a triaged ticket. Media is {mediaPolicy} for this workspace.",
     createBugDescriptionHint:
-      "Plain-language summary — what is wrong and where (shown on the backlog and task).",
+      "Plain-language summary: what is wrong and where (shown on the backlog and task).",
     createBugDescriptionPlaceholder:
       "e.g. Vendor cannot save product variant; error toast on submit.",
     findingsOptionalHint:
-      "Optional — notes, logs, or knowledge for PM and developers.",
+      "Optional notes, logs, or knowledge for PM and developers.",
     findingsPlaceholder: "Console error, API response, or related ticket…",
     reportingEffortLabel: "Reporting effort (minutes)",
     reportingEffortHint:
@@ -1070,7 +1070,7 @@ const en = {
     expectedResultPlaceholder: "What should happen after those steps.",
     actualResult: "Actual result",
     actualResultPlaceholder:
-      "What happened instead — error text, wrong state, or missing UI.",
+      "What happened instead: error text, wrong state, or missing UI.",
     severity: "Severity",
     severityHint: "Change severity without moving status.",
     severityFormHint: "Triage this issue independently of workflow.",
@@ -1088,7 +1088,7 @@ const en = {
     mediaLabel: "Media links (URLs)",
     mediaAdd: "Add media",
     mediaRequiredHint: "At least one media URL is required (video preferred).",
-    mediaOptionalHint: "Optional — video preferred when available.",
+    mediaOptionalHint: "Optional. Video preferred when available.",
     mediaPlaceholder: "https://… video preferred",
     mediaRemoveAria: "Remove media URL {index}",
     detailLoading: "Loading issue",
@@ -1130,7 +1130,7 @@ const en = {
     assignOwner: "Assign owner",
     assigneeHint: "Change who owns this issue without moving status.",
     nextStatus: "Next status",
-    noMovesLeft: "{status} — no moves left",
+    noMovesLeft: "{status}: no moves left",
     statusNeedsAssignee: "Assign an owner before moving status.",
     note: "Note",
     notePlaceholder: "Optional note for this status change",
@@ -1269,7 +1269,7 @@ const en = {
     assignedToMe: "Assigned to me",
     assignedHint: "Backlog items currently on you",
     overdueAssigned: "Overdue (assigned to me)",
-    overdueAssignedHint: "Past due date — still open",
+    overdueAssignedHint: "Past due date, still open",
     overdueWorkspace: "Overdue (workspace)",
     overdueWorkspaceHint: "All open backlog items past due",
     allIssues: "All backlog items",
@@ -1284,7 +1284,7 @@ const en = {
     activeSprintTasksEmpty: "No active sprint tasks assigned to you.",
     readyToPullTitle: "Ready to pull",
     readyToPullHint:
-      "Unpulled items in the active sprint — pull to start work.",
+      "Unpulled items in the active sprint. Pull to start work.",
     readyToPullEmpty: "Every item in the active sprint has a task.",
     myWorkTitle: "My work",
     myWorkHint: "Your tasks in to do, in progress, or failed QA.",
@@ -1304,7 +1304,7 @@ const en = {
     attentionSubtitle: "Open a row to review status or follow up.",
     attentionEmpty: "Nothing urgent in the workspace right now.",
     attentionWaitingVerification: "Waiting for QA verification",
-    attentionReopened: "Re-opened — confirm next steps with developer",
+    attentionReopened: "Re-opened. Confirm next steps with developer",
     reopenRateHint: "Of all reports",
     statusBreakdownHint: "All issues by workflow status",
     scopeBreakdownHint: "Where bugs are concentrated",
@@ -1370,7 +1370,7 @@ const en = {
     overview: "Later context",
     newIssue: "New issue",
     needsTestingTitle: "Needs testing",
-    needsTestingHint: "Active sprint tasks waiting on QA — open one to test.",
+    needsTestingHint: "Active sprint tasks waiting on QA. Open one to test.",
     needsTestingEmpty: "No tasks in QA right now.",
     reported: "Reported",
     inPipeline: "In pipeline",
@@ -1407,7 +1407,7 @@ const en = {
     attentionSubtitle: "Open a row to verify, follow up, or assign.",
     attentionEmpty: "Nothing urgent on your reports right now.",
     attentionWaitingVerification: "Waiting for your verification",
-    attentionReopened: "Re-opened — confirm next steps with developer",
+    attentionReopened: "Re-opened. Confirm next steps with developer",
     attentionUnassigned: "Still unassigned in backlog",
     oldestTitle: "Oldest open reports",
     oldestSubtitle: "Still in the pipeline",
@@ -1474,7 +1474,7 @@ const en = {
     resetPasswordCancel: "Cancel",
     workspaceTitle: "Workspace",
     workspaceSubtitle:
-      "Change labeled options below. Save once when you are done — no raw key typing required for everyday setup.",
+      "Change labeled options below and save once when you are done. No raw key typing required for everyday setup.",
     advancedKeys: "Advanced keys",
     advancedHint: "Custom key/value pairs for backend flags not listed above",
     noCustomKeys:
@@ -1484,7 +1484,7 @@ const en = {
     deleteAria: "Delete {key}",
     orgNameLabel: "Organization name",
     orgNameDescription: "Shown in the app chrome and status reports.",
-    orgNamePlaceholder: "Acme QA",
+    orgNamePlaceholder: "Product QA",
     mediaHintLabel: "Media URL guidance",
     mediaHintDescription:
       "Helper copy shown when QA attaches a photo or video link. Prefer short video URLs.",
@@ -1502,7 +1502,7 @@ const en = {
     confirmPlaceholder: "WIPE",
     wipeQaTitle: "Wipe QA-created work",
     wipeQaDescription:
-      "Deletes tickets opened by QA, backlog items they created, and legacy issues they filed — plus related tasks.",
+      "Deletes tickets opened by QA, backlog items they created, and legacy issues they filed, plus related tasks.",
     wipeQaButton: "Wipe QA work",
     wipeOpenTitle: "Wipe open work",
     wipeOpenDescription:
@@ -1636,7 +1636,7 @@ const en = {
     title_taskQaFailed: "QA failed",
     title_taskQaPassed: "QA passed",
     title_sprintAssigned: "Assigned to sprint",
-    body_taskQaFailed: "QA failed “{code}” — return to development",
+    body_taskQaFailed: "QA failed “{code}”. Return to development",
     body_taskQaPassed: "QA passed “{code}”",
     body_sprintAssigned: "“{code}” was assigned to {sprintName}",
     body_newIssue: "{name} created “{issueTitle}”",
@@ -1976,7 +1976,7 @@ const en = {
     qaTaskCreatedUnassigned: "Unassigned QA task created",
     taskSentToBugOwner: "Sent back to bug owner",
     taskResentToDev: "Resent to developer",
-    taskQaFailed: "QA failed — returned to the developer",
+    taskQaFailed: "QA failed. Returned to the developer",
     releaseCreated: "Release created",
     releaseUpdated: "Release updated",
     releaseShipped: "Release marked shipped",

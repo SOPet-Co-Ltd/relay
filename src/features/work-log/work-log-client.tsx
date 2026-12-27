@@ -210,7 +210,7 @@ export function WorkLogClient({
       {/* Summary strip */}
       <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             {t("workLog.totalTime")}
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
@@ -221,7 +221,7 @@ export function WorkLogClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             {t("workLog.myTime")}
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--primary)]">
@@ -232,7 +232,7 @@ export function WorkLogClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             DEV
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
@@ -243,7 +243,7 @@ export function WorkLogClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             QA
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
@@ -254,7 +254,7 @@ export function WorkLogClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             PM
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
@@ -265,7 +265,7 @@ export function WorkLogClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             {t("workLog.entriesCount")}
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
@@ -284,7 +284,7 @@ export function WorkLogClient({
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
             <table className="min-w-full text-left text-[13px]">
-              <thead className="bg-[var(--surface)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <thead className="bg-[var(--surface)] text-[11px] font-semibold text-[var(--muted)]">
                 <tr className="border-b border-[var(--border)]">
                   <th className="px-4 py-2.5">{t("workLog.person")}</th>
                   <th className="px-3 py-2.5">{t("workLog.role")}</th>
@@ -365,7 +365,7 @@ export function WorkLogClient({
           </h2>
           <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
             <table className="min-w-full text-left text-[13px]">
-              <thead className="bg-[var(--surface)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <thead className="bg-[var(--surface)] text-[11px] font-semibold text-[var(--muted)]">
                 <tr className="border-b border-[var(--border)]">
                   <th className="px-4 py-2.5">{t("workLog.colDate")}</th>
                   <th className="px-3 py-2.5">{t("workLog.person")}</th>

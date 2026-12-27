@@ -1232,7 +1232,7 @@ export function BacklogListClient({
               <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
                 {/* Section 1: Overview */}
                 <fieldset className="space-y-3">
-                  <legend className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("backlog.pbiSectionOverview")}
                   </legend>
                   <div className="space-y-1.5">
@@ -1272,7 +1272,7 @@ export function BacklogListClient({
 
                 {/* Section 2: Specification */}
                 <fieldset className="space-y-3 border-t border-[var(--border)] pt-4">
-                  <legend className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("backlog.pbiSectionSpec")}
                   </legend>
                   <div className="space-y-1.5">
@@ -1340,7 +1340,7 @@ export function BacklogListClient({
 
                 {/* Section 3: Estimation & Scope */}
                 <fieldset className="space-y-3 border-t border-[var(--border)] pt-4">
-                  <legend className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("backlog.pbiSectionEstimate")}
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-2">

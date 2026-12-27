@@ -296,7 +296,7 @@ export function ProjectsListClient({
                 </div>
 
                 {project.description ? (
-                  <p className="line-clamp-2 text-[12px] leading-snug text-[var(--muted)]">
+                  <p className="line-clamp-2 text-[12px] leading-normal text-[var(--muted)]">
                     {project.description}
                   </p>
                 ) : null}

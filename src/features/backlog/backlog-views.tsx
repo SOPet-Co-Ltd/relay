@@ -100,7 +100,7 @@ function BacklogTable({
       <table className="min-w-full text-left text-[13px]">
         <caption className="sr-only">{t("backlog.title")}</caption>
         <thead className="bg-[var(--surface)]">
-          <tr className="border-b border-[var(--border)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+          <tr className="border-b border-[var(--border)] text-[11px] font-semibold text-[var(--muted)]">
             {canReorder ? (
               <th scope="col" className="w-16 px-4 py-2.5">
                 {t("backlog.colRank")}
@@ -421,7 +421,7 @@ export function BacklogBoardView({
               <div className="flex min-w-0 items-center gap-2">
                 <h3
                   className={cn(
-                    "truncate text-[12px] font-semibold uppercase tracking-wide",
+                    "truncate text-[12px] font-semibold",
                     column.isFallback ? "text-[var(--muted)]" : "text-[var(--ink)]",
                   )}
                 >
@@ -568,7 +568,7 @@ export function BacklogLanesView({
                   </span>
                 ) : null}
                 {lane.state && lane.state !== "NONE" && lane.state !== "UNPLANNED" ? (
-                  <span className="rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--primary)]">
+                  <span className="rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
                     {lane.state}
                   </span>
                 ) : null}

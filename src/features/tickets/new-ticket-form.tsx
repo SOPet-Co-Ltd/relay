@@ -246,7 +246,7 @@ export function NewTicketForm({
                     : "space-y-3"
                 }
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--muted)]">
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("tickets.createPeopleLabel")}
                 </div>

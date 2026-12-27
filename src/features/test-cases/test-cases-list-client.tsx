@@ -651,7 +651,7 @@ export function TestCasesListClient({
                     display={
                       <CaseTitleLink
                         href={detailHref(row.id)}
-                        className="text-sm font-medium leading-snug text-[var(--ink)]"
+                        className="text-sm font-medium leading-normal text-[var(--ink)]"
                         title={
                           canManage ? t("testCases.editTitleHint") : undefined
                         }

@@ -48,7 +48,7 @@ export function IssuesCalendarView({
             {WEEKDAY_KEYS.map((key) => (
               <div
                 key={key}
-                className="px-1 py-2 text-center text-[10px] font-medium uppercase tracking-wide text-[var(--muted)]"
+                className="px-1 py-2 text-center text-[11px] font-medium text-[var(--muted)]"
               >
                 {t(key)}
               </div>

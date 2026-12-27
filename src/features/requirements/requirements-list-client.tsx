@@ -322,7 +322,7 @@ export function RequirementsListClient({
       {/* Summary strip */}
       <dl className="grid grid-cols-3 gap-2.5">
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             {t("requirements.summaryTotal")}
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
@@ -330,7 +330,7 @@ export function RequirementsListClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             {t("requirements.summaryLinked")}
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--primary)]">
@@ -338,7 +338,7 @@ export function RequirementsListClient({
           </dd>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted)]">
+          <dt className="text-[11px] font-medium text-[var(--muted)]">
             {t("requirements.summaryUnlinked")}
           </dt>
           <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--muted)]">
@@ -410,7 +410,7 @@ export function RequirementsListClient({
           <table className="min-w-full text-left text-[13px]">
             <caption className="sr-only">{t("requirements.title")}</caption>
             <thead className="bg-[var(--surface)]">
-              <tr className="border-b border-[var(--border)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <tr className="border-b border-[var(--border)] text-[11px] font-semibold text-[var(--muted)]">
                 <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
                   {t("requirements.colNo")}
                 </th>
@@ -549,7 +549,7 @@ export function RequirementsListClient({
             >
               <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
                 <fieldset className="space-y-3">
-                  <legend className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("requirements.sectionIdentity")}
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -615,7 +615,7 @@ export function RequirementsListClient({
                 </fieldset>
 
                 <fieldset className="space-y-3 border-t border-[var(--border)] pt-4">
-                  <legend className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("requirements.sectionPeople")}
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -758,7 +758,7 @@ export function RequirementsListClient({
                 </fieldset>
 
                 <fieldset className="space-y-3 border-t border-[var(--border)] pt-4">
-                  <legend className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                  <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("requirements.sectionLinks")}
                   </legend>
                   <div className="space-y-1.5">

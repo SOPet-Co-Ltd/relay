@@ -528,7 +528,7 @@ export function ProjectHubClient({
                     <p className="text-[13px] font-semibold text-[var(--ink)]">
                       {item.label}
                     </p>
-                    <p className="mt-0.5 text-[12px] leading-snug text-[var(--muted)]">
+                    <p className="mt-0.5 text-[12px] leading-normal text-[var(--muted)]">
                       {item.hint}
                     </p>
                   </div>
@@ -646,7 +646,7 @@ export function ProjectHubClient({
               return (
                 <>
                   <div className="space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    <p className="text-[11px] font-semibold text-[var(--muted)]">
                       {t("projects.selectedMembersLabel", {
                         count: selectedCount,
                       })}
@@ -762,7 +762,7 @@ export function ProjectHubClient({
 
                   {unselectedUsers.length > 0 ? (
                     <div className="space-y-2 border-t border-[var(--border)] pt-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                      <p className="text-[11px] font-semibold text-[var(--muted)]">
                         {t("projects.addMembersLabel")}
                       </p>
                       <div className="flex flex-wrap gap-2">

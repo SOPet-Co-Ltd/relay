@@ -75,7 +75,7 @@ export default function LoginPage() {
             <h1 className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
               {t("login.title")}
             </h1>
-            <p className="text-[13px] leading-snug text-[var(--muted)]">
+            <p className="text-[13px] leading-normal text-[var(--muted)]">
               {t("login.description")}
             </p>
           </div>

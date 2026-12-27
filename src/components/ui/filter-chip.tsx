@@ -17,7 +17,7 @@ export function filterChipClass(active: boolean, dashed = false) {
 
 export function surfaceClass(className?: string) {
   return cn(
-    "rounded-md border border-[var(--border)] bg-[var(--surface-raised)]",
+    "rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)]",
     className,
   );
 }

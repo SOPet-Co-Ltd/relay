@@ -20,7 +20,7 @@ export const buttonVariants = cva(
       },
       size: {
         default: "h-[var(--control-h)] min-h-[var(--control-h)] px-3 py-1",
-        sm: "h-7 min-h-7 px-2.5 text-xs [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:min-h-10",
+        sm: "h-7 min-h-7 px-2.5 text-xs [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-h-11",
         lg: "h-9 min-h-9 px-4 text-sm",
         icon: "h-[var(--control-h)] w-[var(--control-h)] min-h-[var(--control-h)] min-w-[var(--control-h)] p-0",
       },

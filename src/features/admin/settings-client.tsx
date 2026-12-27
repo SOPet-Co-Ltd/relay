@@ -447,7 +447,7 @@ export function AdminSettingsClient({
       </section>
 
       {isDirty ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[color-mix(in_oklch,var(--surface-raised)_92%,transparent)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_oklch(0.2_0.02_270/0.2)] backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--panel)] pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-overlay)]">
           <div className="mx-auto flex max-w-5xl flex-col-reverse gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-center text-sm text-[var(--muted)] sm:text-left">
               {dirtyKeys.length === 1

@@ -37,8 +37,8 @@ describe("selectCurrentWorkspace (PMS-WS-001, PMS-WS-005)", () => {
 describe("workspaceDisplayName (PMS-WS-004)", () => {
   it("uses org_name when set", () => {
     assert.equal(
-      workspaceDisplayName({ name: "Relay" }, "Acme"),
-      "Acme",
+      workspaceDisplayName({ name: "Relay" }, "Product QA"),
+      "Product QA",
     );
   });
 

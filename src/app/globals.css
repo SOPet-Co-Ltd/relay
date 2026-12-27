@@ -169,6 +169,11 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+html[lang="th"] body {
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
 * {
   box-sizing: border-box;
 }
