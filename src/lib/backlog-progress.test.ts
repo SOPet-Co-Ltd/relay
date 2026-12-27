@@ -4,6 +4,7 @@ import {
   backlogPlanningState,
   countPlannedTasks,
   isParentWorkDone,
+  isSprintPlanningCandidate,
   sprintScopedTaskStatuses,
 } from "./backlog-progress";
 
@@ -171,5 +172,103 @@ describe("sprintScopedTaskStatuses", () => {
     ]);
     assert.deepEqual(sprintScopedTaskStatuses(null, null, tasks), []);
     assert.deepEqual(sprintScopedTaskStatuses(null, "spr_1", tasks), ["DONE"]);
+  });
+});
+
+describe("isSprintPlanningCandidate", () => {
+  it("includes open/active unplanned items not completed or cancelled", () => {
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "OPEN",
+        taskStatuses: [],
+      }),
+      true,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "REOPENED",
+        taskStatuses: ["TODO"],
+      }),
+      true,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "IN_PROGRESS",
+        taskStatuses: ["DONE", "IN_PROGRESS"],
+      }),
+      true,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "OPEN",
+        taskStatuses: ["CANCELLED"],
+      }),
+      true,
+    );
+  });
+
+  it("excludes items already in a sprint, sprint-completed, resolved, closed, or done via tasks", () => {
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: "spr_1",
+        sprintCompletedId: null,
+        status: "OPEN",
+        taskStatuses: [],
+      }),
+      false,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: "spr_old",
+        status: "OPEN",
+        taskStatuses: [],
+      }),
+      false,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "RESOLVED",
+        taskStatuses: [],
+      }),
+      false,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "CLOSED",
+        taskStatuses: [],
+      }),
+      false,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "OPEN",
+        taskStatuses: ["DONE"],
+      }),
+      false,
+    );
+    assert.equal(
+      isSprintPlanningCandidate({
+        sprintId: null,
+        sprintCompletedId: null,
+        status: "OPEN",
+        taskStatuses: ["DONE", "CANCELLED"],
+      }),
+      false,
+    );
   });
 });

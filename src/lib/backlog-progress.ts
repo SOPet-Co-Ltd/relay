@@ -70,3 +70,21 @@ export function backlogPlanningState(input: {
   if ((input.totalTaskCount ?? input.taskStatuses.length) > 0) return "ready";
   return "unplanned";
 }
+
+/**
+ * True when a backlog item belongs in the sprint planning picker:
+ * not already in a sprint, not completed in a closed sprint,
+ * not resolved/cancelled, and not already done via child tasks.
+ */
+export function isSprintPlanningCandidate(input: {
+  sprintId: string | null;
+  sprintCompletedId?: string | null;
+  status?: string | null;
+  taskStatuses?: readonly string[];
+}): boolean {
+  if (input.sprintId != null) return false;
+  if (input.sprintCompletedId != null) return false;
+  if (isLegacyIssueDone(input.status)) return false;
+  if (input.taskStatuses && isParentWorkDone(input.taskStatuses)) return false;
+  return true;
+}

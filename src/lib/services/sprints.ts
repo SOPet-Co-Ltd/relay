@@ -1,3 +1,7 @@
+import {
+  isSprintPlanningCandidate,
+  LEGACY_DONE_ISSUE_STATUSES,
+} from "@/lib/backlog-progress";
 import { recordActivity } from "@/lib/activity-log";
 import {
   bangkokTodayDate,
@@ -411,8 +415,18 @@ export async function getSprint(id: string) {
       orderBy: [{ rank: "asc" }, { code: "asc" }],
     }),
     prisma.backlogItem.findMany({
-      where: { projectId: sprint.projectId, sprintId: null },
-      select: itemSelect,
+      where: {
+        projectId: sprint.projectId,
+        sprintId: null,
+        sprintCompletedId: null,
+        status: { notIn: [...LEGACY_DONE_ISSUE_STATUSES] },
+      },
+      select: {
+        ...itemSelect,
+        tasks: {
+          select: { status: true },
+        },
+      },
       orderBy: [{ rank: "asc" }, { code: "asc" }],
       take: 200,
     }),
@@ -465,10 +479,23 @@ export async function getSprint(id: string) {
         .filter((task) => task.backlogItemId === item.id)
         .map((task) => task.status),
     })),
-    candidates: candidates.map((item) => ({
-      ...item,
-      taskStatuses: [] as string[],
-    })),
+    candidates: candidates
+      .map(({ tasks, ...item }) => ({
+        item,
+        taskStatuses: tasks.map((task) => task.status),
+      }))
+      .filter(({ item, taskStatuses }) =>
+        isSprintPlanningCandidate({
+          sprintId: item.sprintId,
+          sprintCompletedId: item.sprintCompletedId,
+          status: item.status,
+          taskStatuses,
+        }),
+      )
+      .map(({ item, taskStatuses }) => ({
+        ...item,
+        taskStatuses,
+      })),
     plannedSprints: plannedSprints.map((row) => ({
       ...row,
       startDate: formatCalendarDateString(row.startDate),
