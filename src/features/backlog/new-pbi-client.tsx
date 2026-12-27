@@ -90,7 +90,6 @@ export function NewPbiClient({
   const [scope, setScope] = useState<AppIssueScope | "">("");
   const [severity, setSeverity] = useState("");
   const [storyPoints, setStoryPoints] = useState("");
-  const [effortMinutes, setEffortMinutes] = useState("");
   const [epicId, setEpicId] = useState("");
 
   const [inlineEpicOpen, setInlineEpicOpen] = useState(false);
@@ -240,7 +239,6 @@ export function NewPbiClient({
     if (title.trim().length < 3) return;
     setPending(true);
     setError(null);
-    const minutes = effortMinutes.trim();
     try {
       const res = await fetch(`/api/projects/${project.id}/backlog`, {
         method: "POST",
@@ -256,9 +254,6 @@ export function NewPbiClient({
             nonFunctionalRequirements.trim() || undefined,
           outOfScope: outOfScope.trim() || undefined,
           storyPoints: storyPoints ? Number(storyPoints) : undefined,
-          effortEstimateHours: minutes
-            ? Number.parseInt(minutes, 10) / 60
-            : undefined,
           severity: severity || undefined,
           scope: scope || undefined,
           mediaUrls: cleanMediaUrls(mediaUrls),
@@ -766,19 +761,6 @@ export function NewPbiClient({
                   );
                 })}
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="pbi-effort">{t("tickets.effortEstimate")}</Label>
-              <Input
-                id="pbi-effort"
-                type="number"
-                min={1}
-                max={10080}
-                step={1}
-                value={effortMinutes}
-                onChange={(e) => setEffortMinutes(e.target.value)}
-              />
             </div>
 
             <div className="space-y-1.5">

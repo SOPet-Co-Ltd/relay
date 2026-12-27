@@ -67,7 +67,6 @@ import {
   type BacklogViewMode,
 } from "@/lib/backlog-views";
 import {
-  ASSIGNEE_UNASSIGNED,
   SEVERITY_UNSET,
   parseSearchParamTokens,
 } from "@/lib/issue-list-filters";
@@ -110,7 +109,6 @@ export function BacklogListClient({
   epics,
   releases = [],
   sprints = [],
-  assignees = [],
   kindFilter,
   planningFilter = "",
   epicFilter = "",
@@ -175,7 +173,6 @@ export function BacklogListClient({
     useState("");
   const [pbiOutOfScope, setPbiOutOfScope] = useState("");
   const [pbiPoints, setPbiPoints] = useState("");
-  const [pbiEffortMinutes, setPbiEffortMinutes] = useState("");
   const [pbiSeverity, setPbiSeverity] = useState("");
   const [pbiScope, setPbiScope] = useState<AppIssueScope | "">("");
   const [pbiMediaUrls, setPbiMediaUrls] = useState<string[]>([""]);
@@ -328,18 +325,6 @@ export function BacklogListClient({
       })),
     ],
     [t],
-  );
-
-  const assigneeOptions: MultiFilterOption[] = useMemo(
-    () => [
-      { value: ASSIGNEE_UNASSIGNED, label: t("backlog.unassigned") },
-      ...assignees.map((person) => ({
-        value: person.id,
-        label: person.name,
-        searchKey: `${person.name} ${person.username}`,
-      })),
-    ],
-    [assignees, t],
   );
 
   const scopeOptions: MultiFilterOption[] = useMemo(
@@ -500,7 +485,6 @@ export function BacklogListClient({
     setPbiNonFunctionalRequirements("");
     setPbiOutOfScope("");
     setPbiPoints("");
-    setPbiEffortMinutes("");
     setPbiSeverity("");
     setPbiScope("");
     setPbiMediaUrls([""]);
@@ -648,7 +632,6 @@ export function BacklogListClient({
     if (pbiTitle.trim().length < 3) return;
     setPending(true);
     setPbiError(null);
-    const minutes = pbiEffortMinutes.trim();
     try {
       const res = await fetch(`/api/projects/${project.id}/backlog`, {
         method: "POST",
@@ -664,9 +647,6 @@ export function BacklogListClient({
             pbiNonFunctionalRequirements.trim() || undefined,
           outOfScope: pbiOutOfScope.trim() || undefined,
           storyPoints: pbiPoints ? Number(pbiPoints) : undefined,
-          effortEstimateHours: minutes
-            ? Number.parseInt(minutes, 10) / 60
-            : undefined,
           severity: pbiSeverity || undefined,
           scope: pbiScope || undefined,
           mediaUrls: cleanMediaUrls(pbiMediaUrls),
@@ -1043,18 +1023,6 @@ export function BacklogListClient({
               compact
               open={openFilter === "severity"}
               onOpenChange={(open) => setOpenFilter(open ? "severity" : null)}
-            />
-            <IssuesMultiFilterField
-              fieldId="backlog-filter-assignee"
-              fieldLabel={t("backlog.filterAssignee")}
-              paramKey="assignee"
-              value={assigneeFilter || undefined}
-              options={assigneeOptions}
-              pushFilters={pushFilters}
-              searchable
-              compact
-              open={openFilter === "assignee"}
-              onOpenChange={(open) => setOpenFilter(open ? "assignee" : null)}
             />
             <IssuesMultiFilterField
               fieldId="backlog-filter-scope"
@@ -1447,20 +1415,6 @@ export function BacklogListClient({
                           <option key={pts} value={pts} />
                         ))}
                       </datalist>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="pbi-effort">
-                        {t("tickets.effortEstimate")}
-                      </Label>
-                      <Input
-                        id="pbi-effort"
-                        type="number"
-                        min={1}
-                        max={10080}
-                        step={1}
-                        value={pbiEffortMinutes}
-                        onChange={(e) => setPbiEffortMinutes(e.target.value)}
-                      />
                     </div>
                   </div>
 

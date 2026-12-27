@@ -1,3 +1,4 @@
+import type { BacklogEffortSummary } from "@/lib/backlog-effort";
 import type { WorkSeverity } from "@/lib/severity";
 import type { AppIssueScope, AppIssueStatus, AppRole } from "@/lib/types";
 
@@ -32,6 +33,7 @@ export type BacklogListItem = {
   epicId: string | null;
   taskStatuses: string[];
   taskCount?: number;
+  effortSummary?: BacklogEffortSummary;
   sprint: { id: string; name: string; number: number; state: string } | null;
   release?: {
     id: string;
@@ -74,6 +76,9 @@ export type BacklogTaskRow = {
   endDate: string | null;
   completedAt: string | null;
   effortMinutes: number | null;
+  totalEffortMinutes?: number | null;
+  developerEffort?: number | null;
+  qaEffort?: number | null;
   createdAt: string;
   owner: BacklogPerson | null;
   sourceTask?: { id: string; code: string; kind: string } | null;

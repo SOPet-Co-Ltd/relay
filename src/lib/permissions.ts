@@ -466,9 +466,10 @@ export function canManageProjects(role: AppRole): boolean {
   return isWorkspaceAdmin(role);
 }
 
-/** DEVELOPER, PM, and ADMIN may assign or reassign a BUG owner. */
-export function canAssignBug(role: AppRole): boolean {
-  return role === "DEVELOPER" || role === "PM" || role === "ADMIN";
+/** Backlog items cannot be assigned; only tasks can be assigned. */
+export function canAssignBug(_role: AppRole): boolean {
+  void _role;
+  return false;
 }
 
 export function canViewDashboard(role: AppRole): boolean {

@@ -144,11 +144,7 @@ describe("RBAC role matrix", () => {
       ["QA", "DEVELOPER", "PM", "ADMIN"],
       "canEditBugFields",
     );
-    expectRoles(
-      canAssignBug,
-      ["DEVELOPER", "PM", "ADMIN"],
-      "canAssignBug",
-    );
+    expectRoles(canAssignBug, [], "canAssignBug");
   });
 
   it("enforces task execution, QA handoff/result, test cases, and admin rules", () => {

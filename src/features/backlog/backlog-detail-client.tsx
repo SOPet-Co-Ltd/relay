@@ -72,7 +72,6 @@ import {
 } from "@/lib/backlog-progress";
 import type { TicketUserOption } from "@/lib/services/ticket-users";
 import {
-  canAssignBug,
   canChangeBacklogStatus,
   canCopyAgentPrompt,
   canCreateBacklogTask,
@@ -125,7 +124,6 @@ export function BacklogDetailClient({
 
   const canPbi = canEditPbiRequirements(userRole) && item.kind === "PBI";
   const canBug = canEditBugFields(userRole) && item.kind === "BUG";
-  const canAssign = canAssignBug(userRole) && item.kind === "BUG";
   const canChangeStatus = canChangeBacklogStatus(userRole);
   const canEpic = canManageEpics(userRole);
   const planning = backlogPlanningState({
@@ -155,9 +153,6 @@ export function BacklogDetailClient({
   const [storyPoints, setStoryPoints] = useState(
     item.storyPoints != null ? String(item.storyPoints) : "",
   );
-  const [effortEstimateMinutes, setEffortEstimateMinutes] = useState(
-    item.effortEstimate != null ? String(item.effortEstimate) : "",
-  );
   const [epicId, setEpicId] = useState(item.epicId ?? "");
   const [reproductionSteps, setReproductionSteps] = useState(
     item.reproductionSteps,
@@ -169,9 +164,6 @@ export function BacklogDetailClient({
   const [severity, setSeverity] = useState(item.severity ?? "");
   const [bugStatus, setBugStatus] = useState<AppIssueStatus>(
     item.status ?? "OPEN",
-  );
-  const [bugAssigneeId, setBugAssigneeId] = useState(
-    item.assignee?.id ?? "",
   );
   const [mediaUrls, setMediaUrls] = useState(
     item.mediaUrls.length > 0 ? item.mediaUrls : [""],
@@ -285,7 +277,6 @@ export function BacklogDetailClient({
 
   async function onSavePbi(e: FormEvent) {
     e.preventDefault();
-    const minutes = effortEstimateMinutes.trim();
     const ok = await patch(
       {
         title,
@@ -298,8 +289,6 @@ export function BacklogDetailClient({
         scope: pbiScope === "" ? undefined : pbiScope,
         mediaUrls: cleanMediaUrls(mediaUrls),
         storyPoints: storyPoints === "" ? null : Number(storyPoints),
-        effortEstimateHours:
-          minutes === "" ? null : Number.parseInt(minutes, 10) / 60,
         epicId: epicId === "" ? null : epicId,
         severity: severity === "" ? null : severity,
       },
@@ -321,10 +310,6 @@ export function BacklogDetailClient({
         scope,
         severity: severity === "" ? null : severity,
         status: bugStatus !== item.status ? bugStatus : undefined,
-        assigneeId:
-          canAssign && bugAssigneeId !== (item.assignee?.id ?? "")
-            ? bugAssigneeId || null
-            : undefined,
         mediaUrls: cleanMediaUrls(mediaUrls),
         epicId: canEpic ? (epicId === "" ? null : epicId) : undefined,
       },
@@ -536,25 +521,34 @@ export function BacklogDetailClient({
                 {item.storyPoints}
               </DetailRow>
             ) : null}
-            {item.kind === "PBI" && item.effortEstimate != null ? (
-              <DetailRow label={t("tickets.effortEstimate")}>
-                {t("tickets.effortMinutes", { minutes: item.effortEstimate })}
-              </DetailRow>
-            ) : null}
+            <DetailRow label={t("backlog.effortSummary")}>
+              {(item.effortSummary?.totalMinutes ?? 0) > 0 ? (
+                <div className="space-y-0.5 tabular-nums">
+                  <div className="font-medium text-[var(--ink)]">
+                    {t("tasks.effortMinutes", {
+                      minutes: item.effortSummary!.totalMinutes,
+                    })}
+                  </div>
+                  {(item.effortSummary?.devMinutes ?? 0) > 0 ||
+                  (item.effortSummary?.qaMinutes ?? 0) > 0 ? (
+                    <div className="text-[11px] text-[var(--muted)]">
+                      {t("backlog.effortSummaryBreakdown", {
+                        dev: item.effortSummary!.devMinutes,
+                        qa: item.effortSummary!.qaMinutes,
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <span className="text-[var(--muted)]">
+                  {t("backlog.noEffortLogged")}
+                </span>
+              )}
+            </DetailRow>
             {item.scope ? (
               <DetailRow label={t("issues.colScope")}>
                 {localizedIssueScopes(t).find((o) => o.value === item.scope)
                   ?.label ?? item.scope}
-              </DetailRow>
-            ) : null}
-            {item.assignee ? (
-              <DetailRow label={t("backlog.bugAssignee")}>
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--primary-soft)] text-[10px] font-semibold text-[var(--primary)]">
-                    {item.assignee.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span className="truncate">{item.assignee.name}</span>
-                </span>
               </DetailRow>
             ) : null}
             {item.ticket ? (
@@ -713,10 +707,11 @@ export function BacklogDetailClient({
                     <td className="px-3 py-2">{task.createdAt.slice(0, 10)}</td>
                     <td className="px-3 py-2">{task.startDate ?? "—"}</td>
                     <td className="px-3 py-2">{task.endDate ?? "—"}</td>
-                    <td className="px-3 py-2">
-                      {task.effortMinutes != null
+                    <td className="px-3 py-2 tabular-nums">
+                      {(task.totalEffortMinutes ?? task.effortMinutes) != null
                         ? t("tasks.effortMinutes", {
-                            minutes: task.effortMinutes,
+                            minutes: (task.totalEffortMinutes ??
+                              task.effortMinutes)!,
                           })
                         : "—"}
                     </td>
@@ -1092,18 +1087,6 @@ export function BacklogDetailClient({
                   </datalist>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="effort">{t("tickets.effortEstimate")}</Label>
-                  <Input
-                    id="effort"
-                    type="number"
-                    min={1}
-                    max={10080}
-                    step={1}
-                    value={effortEstimateMinutes}
-                    onChange={(e) => setEffortEstimateMinutes(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
                   <Label>{t("tickets.severity")}</Label>
                   <Select
                     value={severity || NONE}
@@ -1280,11 +1263,11 @@ export function BacklogDetailClient({
                 </dd>
               </div>
               <div>
-                <dt>{t("tickets.effortEstimate")}</dt>
-                <dd className="mt-0.5 font-medium text-[var(--ink)]">
-                  {item.effortEstimate != null
-                    ? t("tickets.effortMinutes", {
-                        minutes: item.effortEstimate,
+                <dt>{t("backlog.effortSummary")}</dt>
+                <dd className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
+                  {(item.effortSummary?.totalMinutes ?? 0) > 0
+                    ? t("tasks.effortMinutes", {
+                        minutes: item.effortSummary!.totalMinutes,
                       })
                     : "—"}
                 </dd>
@@ -1458,29 +1441,6 @@ export function BacklogDetailClient({
                     </SelectContent>
                   </Select>
                 </div>
-                {canAssign && users.length > 0 ? (
-                  <div className="space-y-1.5">
-                    <Label>{t("backlog.bugAssignee")}</Label>
-                    <Select
-                      value={bugAssigneeId || NONE}
-                      onValueChange={(v) =>
-                        setBugAssigneeId(v === NONE ? "" : v)
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NONE}>—</SelectItem>
-                        {users.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                ) : null}
               </div>
             </div>
           </FormCardBody>
@@ -1610,9 +1570,13 @@ export function BacklogDetailClient({
                 </dd>
               </div>
               <div>
-                <dt>{t("backlog.bugAssignee")}</dt>
-                <dd className="mt-0.5 font-medium text-[var(--ink)]">
-                  {item.assignee?.name ?? "—"}
+                <dt>{t("backlog.effortSummary")}</dt>
+                <dd className="mt-0.5 font-medium text-[var(--ink)] tabular-nums">
+                  {(item.effortSummary?.totalMinutes ?? 0) > 0
+                    ? t("tasks.effortMinutes", {
+                        minutes: item.effortSummary!.totalMinutes,
+                      })
+                    : "—"}
                 </dd>
               </div>
               <div>

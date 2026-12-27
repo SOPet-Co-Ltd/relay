@@ -525,6 +525,10 @@ const th: Messages = {
     unplanned: "ยังไม่วางแผน",
     entityLabel: "รายการแบ็กล็อก",
     colPlanning: "การวางแผน",
+    colEffort: "เวลาที่ใช้",
+    effortSummary: "เวลาที่ใช้รวมจากงาน",
+    effortSummaryBreakdown: "Dev {dev} นาที · QA {qa} นาที",
+    noEffortLogged: "ยังไม่มีเวลาทำงาน",
     planning: {
       unplanned: "ยังไม่วางแผน",
       ready: "พร้อมพัฒนา",

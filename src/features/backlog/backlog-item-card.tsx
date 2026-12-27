@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Bug, User } from "lucide-react";
+import { Bookmark, Bug, Clock } from "lucide-react";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { PlanningBadge } from "@/components/planning-badge";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -105,12 +105,16 @@ export function BacklogItemCard({
         ) : null}
       </div>
 
-      {!compact || showPlanning || item.assignee ? (
+      {!compact || showPlanning || (item.effortSummary?.totalMinutes ?? 0) > 0 ? (
         <div className="flex items-center justify-between gap-2 border-t border-[var(--border)]/70 pt-2 text-[11px] text-[var(--muted)]">
-          <span className="inline-flex min-w-0 items-center gap-1 truncate">
-            <User className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="inline-flex min-w-0 items-center gap-1 truncate tabular-nums">
+            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="truncate">
-              {item.assignee ? item.assignee.name : t("backlog.unassigned")}
+              {(item.effortSummary?.totalMinutes ?? 0) > 0
+                ? t("tasks.effortMinutes", {
+                    minutes: item.effortSummary!.totalMinutes,
+                  })
+                : t("backlog.noEffortLogged")}
             </span>
           </span>
           {showPlanning ? (

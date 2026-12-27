@@ -134,7 +134,7 @@ function BacklogTable({
               {t("backlog.colSeverity")}
             </th>
             <th scope="col" className="hidden px-3 py-2.5 xl:table-cell">
-              {t("backlog.filterAssignee")}
+              {t("backlog.colEffort")}
             </th>
             <th scope="col" className="hidden px-3 py-2.5 sm:table-cell">
               {t("backlog.colStatus")}
@@ -280,8 +280,12 @@ function BacklogTable({
                     </span>
                   )}
                 </td>
-                <td className="hidden px-3 py-2.5 text-[12px] text-[var(--muted)] xl:table-cell">
-                  {item.assignee ? item.assignee.name : "—"}
+                <td className="hidden px-3 py-2.5 text-[12px] text-[var(--muted)] tabular-nums xl:table-cell">
+                  {(item.effortSummary?.totalMinutes ?? 0) > 0
+                    ? t("tasks.effortMinutes", {
+                        minutes: item.effortSummary!.totalMinutes,
+                      })
+                    : "—"}
                 </td>
                 <td className="hidden px-3 py-2.5 whitespace-nowrap sm:table-cell">
                   <StatusBadge status={item.status} kind="issue" />

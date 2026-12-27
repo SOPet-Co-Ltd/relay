@@ -524,6 +524,10 @@ const en = {
     unplanned: "Unplanned",
     entityLabel: "Backlog item",
     colPlanning: "Planning",
+    colEffort: "Effort",
+    effortSummary: "Total task effort",
+    effortSummaryBreakdown: "Dev {dev}m · QA {qa}m",
+    noEffortLogged: "No effort yet",
     planning: {
       unplanned: "Unplanned",
       ready: "Ready",

@@ -4,6 +4,10 @@ import {
   countPlannedTasks,
   sprintScopedTaskStatuses,
 } from "@/lib/backlog-progress";
+import {
+  summarizeBacklogTaskEffort,
+  taskEffortBreakdown,
+} from "@/lib/backlog-effort";
 import { formatCalendarDateString } from "@/lib/bangkok-calendar";
 import {
   BacklogRankError,
@@ -20,11 +24,10 @@ import {
   createBugBacklogFieldError,
 } from "@/lib/create-issue-validation";
 import { getIssueCreateSettings } from "@/lib/app-settings";
-import { createNotification, notifyUsers } from "@/lib/notifications";
+import { notifyUsers } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { parseReportingEffortMinutes } from "@/lib/ticket-workflow";
 import {
-  canAssignBug,
   canAssignSprintItems,
   canChangeBacklogStatus,
   canCreateBacklogItem,
@@ -43,10 +46,7 @@ import {
   assertProjectAcceptsWrites,
   getProject,
 } from "@/lib/services/projects";
-import {
-  effortHoursToMinutes,
-  effortMinutesToHours,
-} from "@/lib/ticket-workflow";
+import { effortMinutesToHours } from "@/lib/ticket-workflow";
 import {
   backlogListOrderBy,
   backlogListWhere,
@@ -109,7 +109,15 @@ const backlogInclude = {
 const backlogListInclude = {
   ...backlogInclude,
   sprint: { select: { id: true, name: true, number: true, state: true } },
-  tasks: { select: { sprintId: true, status: true } },
+  tasks: {
+    select: {
+      sprintId: true,
+      status: true,
+      effort: true,
+      developerEffort: true,
+      qaEffort: true,
+    },
+  },
 } as const;
 
 type BacklogCreateInput = z.infer<typeof backlogItemCreateSchema>;
@@ -120,17 +128,6 @@ function revalidateBacklogCaches(projectId: string, itemId?: string) {
   revalidatePath("/backlog");
   revalidatePath(`/projects/${projectId}/backlog`);
   if (itemId) revalidatePath(`/backlog/${itemId}`);
-}
-
-function parseEffortHours(hours: number): number {
-  try {
-    return effortHoursToMinutes(hours);
-  } catch (error) {
-    throw new ServiceError(
-      error instanceof Error ? error.message : "Invalid effort estimate",
-      400,
-    );
-  }
 }
 
 function serializeBacklogItem<
@@ -313,6 +310,7 @@ export async function listProjectBacklog(
         tasks,
       ),
       taskCount: countPlannedTasks(tasks),
+      effortSummary: summarizeBacklogTaskEffort(tasks),
     };
   });
 
@@ -420,24 +418,32 @@ export async function getBacklogItem(id: string) {
       tasks,
     ),
     taskCount: countPlannedTasks(tasks),
-    tasks: tasks.map((task) => ({
-      id: task.id,
-      code: task.code,
-      kind: task.kind,
-      title: task.title,
-      description: task.description,
-      relatedLinks: task.relatedLinks,
-      status: task.status,
-      startDate: formatCalendarDateString(task.startDate),
-      endDate: formatCalendarDateString(task.endDate),
-      completedAt: task.completedAt?.toISOString() ?? null,
-      effortMinutes: task.effort ?? task.developerEffort ?? task.qaEffort,
-      createdAt: task.createdAt.toISOString(),
-      owner: task.owner,
-      sourceTask: task.sourceTask,
-      followUpTasks: task.followUpTasks,
-      sprint: task.sprint,
-    })),
+    effortSummary: summarizeBacklogTaskEffort(tasks),
+    tasks: tasks.map((task) => {
+      const breakdown = taskEffortBreakdown(task);
+      return {
+        id: task.id,
+        code: task.code,
+        kind: task.kind,
+        title: task.title,
+        description: task.description,
+        relatedLinks: task.relatedLinks,
+        status: task.status,
+        startDate: formatCalendarDateString(task.startDate),
+        endDate: formatCalendarDateString(task.endDate),
+        completedAt: task.completedAt?.toISOString() ?? null,
+        effortMinutes: task.effort ?? task.developerEffort ?? task.qaEffort,
+        totalEffortMinutes:
+          breakdown.totalMinutes > 0 ? breakdown.totalMinutes : null,
+        developerEffort: task.developerEffort,
+        qaEffort: task.qaEffort,
+        createdAt: task.createdAt.toISOString(),
+        owner: task.owner,
+        sourceTask: task.sourceTask,
+        followUpTasks: task.followUpTasks,
+        sprint: task.sprint,
+      };
+    }),
     activity: activity.map((row) => ({
       ...row,
       createdAt: row.createdAt.toISOString(),
@@ -495,9 +501,11 @@ export async function createBacklogItem(
     }
   }
 
-  let effortEstimate: number | null | undefined;
   if (input.effortEstimateHours != null) {
-    effortEstimate = parseEffortHours(input.effortEstimateHours);
+    throw new ServiceError(
+      "Effort is stored on tasks. Backlog items only summarize task effort.",
+      400,
+    );
   }
 
   const item = await prisma.$transaction(async (tx) => {
@@ -526,7 +534,7 @@ export async function createBacklogItem(
               nonFunctionalRequirements: input.nonFunctionalRequirements ?? "",
               outOfScope: input.outOfScope ?? "",
               storyPoints: input.storyPoints ?? null,
-              effortEstimate: effortEstimate ?? null,
+              effortEstimate: null,
               scope: input.scope ?? null,
               mediaUrls: input.mediaUrls ?? [],
             }
@@ -602,8 +610,8 @@ export async function updateBacklogItem(
     input.acceptanceCriteria !== undefined ||
     input.nonFunctionalRequirements !== undefined ||
     input.outOfScope !== undefined ||
-    input.storyPoints !== undefined ||
-    input.effortEstimateHours !== undefined;
+    input.storyPoints !== undefined;
+  const wantsEffortEstimate = input.effortEstimateHours !== undefined;
   const wantsBug =
     input.reproductionSteps !== undefined ||
     input.expectedResult !== undefined ||
@@ -679,32 +687,20 @@ export async function updateBacklogItem(
     }
   }
   if (wantsAssignee) {
-    if (existing.kind !== "BUG") {
-      throw new ServiceError("Assignee workflow applies to BUG items", 400);
-    }
-    if (!canAssignBug(user.role)) {
-      throw new ServiceError("You cannot assign this BUG", 403);
-    }
-    if (input.assigneeId !== null) {
-      const assignee = await prisma.user.findFirst({
-        where: { id: input.assigneeId, active: true },
-        select: { id: true },
-      });
-      if (!assignee) {
-        throw new ServiceError("Selected user is not active", 400);
-      }
-    }
+    throw new ServiceError(
+      "Backlog items cannot be assigned. Assign a task instead.",
+      400,
+    );
+  }
+  if (wantsEffortEstimate) {
+    throw new ServiceError(
+      "Effort is stored on tasks. Backlog items only summarize task effort.",
+      400,
+    );
   }
 
   if (wantsEpic) {
     await assertEpicInProject(input.epicId ?? null, existing.projectId);
-  }
-
-  let effortEstimate: number | null | undefined;
-  if (input.effortEstimateHours === null) {
-    effortEstimate = null;
-  } else if (input.effortEstimateHours !== undefined) {
-    effortEstimate = parseEffortHours(input.effortEstimateHours);
   }
 
   const data = {
@@ -728,7 +724,6 @@ export async function updateBacklogItem(
     ...(input.storyPoints !== undefined
       ? { storyPoints: input.storyPoints }
       : {}),
-    ...(effortEstimate !== undefined ? { effortEstimate } : {}),
     ...(input.reproductionSteps !== undefined
       ? { reproductionSteps: input.reproductionSteps }
       : {}),
@@ -742,7 +737,6 @@ export async function updateBacklogItem(
     ...(input.scope !== undefined ? { scope: input.scope } : {}),
     ...(input.mediaUrls !== undefined ? { mediaUrls: input.mediaUrls } : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
-    ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
   };
 
   const contentKeys = Object.keys(data);
@@ -812,29 +806,10 @@ export async function updateBacklogItem(
     });
   }
 
-  if (
-    wantsAssignee &&
-    input.assigneeId &&
-    input.assigneeId !== existing.assigneeId &&
-    input.assigneeId !== user.id
-  ) {
-    await createNotification({
-      userId: input.assigneeId,
-      backlogItemId: id,
-      type: "ISSUE_ASSIGNED",
-      title: "Issue assigned to you",
-      body: `You were assigned “${updated.title}”`,
-    });
-  }
-
   if (wantsStatus && input.status && input.status !== existing.status) {
     const statusLabelText = formatIssueStatusLabel(input.status);
     const recipients = new Set<string>();
     if (existing.createdById !== user.id) recipients.add(existing.createdById);
-    const currentAssigneeId = updated.assigneeId;
-    if (currentAssigneeId && currentAssigneeId !== user.id) {
-      recipients.add(currentAssigneeId);
-    }
     const statusTitle =
       input.status === "REOPENED"
         ? "Issue re-opened"

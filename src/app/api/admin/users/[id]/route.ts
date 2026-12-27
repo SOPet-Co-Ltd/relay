@@ -146,6 +146,10 @@ export async function DELETE(_req: Request, ctx: Ctx) {
         where: { updatedById: id },
         data: { updatedById: admin.id },
       });
+      await tx.functionalRequirement.updateMany({
+        where: { recordById: id },
+        data: { recordById: admin.id },
+      });
 
       const [userTickets, userBacklogItems, userTasks, userIssues] =
         await Promise.all([
@@ -235,6 +239,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
         where: { assigneeId: id },
         data: { assigneeId: null },
       });
+      await tx.taskWorkLog.deleteMany({ where: { actorId: id } });
       await tx.apiKey.deleteMany({ where: { userId: id } });
       await tx.activityLog.deleteMany({ where: { actorId: id } });
       await tx.appSetting.updateMany({
