@@ -979,7 +979,7 @@ export async function pullBacklogItem(
 ) {
   if (!canPullBacklogItem(user.role)) {
     throw new ServiceError(
-      "Only developers and admins can pull backlog items",
+      "Only delivery roles and admins can pull backlog items",
       403,
     );
   }

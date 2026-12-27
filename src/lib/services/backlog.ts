@@ -457,12 +457,7 @@ export async function createBacklogItem(
   input: BacklogCreateInput,
 ) {
   if (!canCreateBacklogItem(user.role, input.kind)) {
-    throw new ServiceError(
-      input.kind === "PBI"
-        ? "Only PM and admin can create PBI backlog items"
-        : "You cannot create this backlog item",
-      403,
-    );
+    throw new ServiceError("You cannot create this backlog item", 403);
   }
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
@@ -670,7 +665,10 @@ export async function updateBacklogItem(
     throw new ServiceError("Only PM and admin can assign epics", 403);
   }
   if (wantsReorder && !canReorderBacklog(user.role)) {
-    throw new ServiceError("Only PM and admin can reorder the backlog", 403);
+    throw new ServiceError(
+      "Only delivery roles and admin can reorder the backlog",
+      403,
+    );
   }
   if (wantsSprint && !canAssignSprintItems(user.role)) {
     throw new ServiceError(

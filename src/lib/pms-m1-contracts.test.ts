@@ -33,14 +33,13 @@ describe("permissions force-release and backlog create", () => {
     );
   });
 
-  it("allows PM and ADMIN to create PBI/BUG and QA to create BUG only", () => {
-    assert.equal(canCreateBacklogItem("PM", "PBI"), true);
-    assert.equal(canCreateBacklogItem("PM", "BUG"), true);
-    assert.equal(canCreateBacklogItem("ADMIN", "PBI"), true);
-    assert.equal(canCreateBacklogItem("ADMIN", "BUG"), true);
-    assert.equal(canCreateBacklogItem("QA", "BUG"), true);
-    assert.equal(canCreateBacklogItem("QA", "PBI"), false);
-    assert.equal(canCreateBacklogItem("DEVELOPER", "BUG"), false);
+  it("allows delivery roles and ADMIN to create PBI/BUG and blocks MANAGEMENT", () => {
+    for (const role of ["QA", "DEVELOPER", "PM", "ADMIN"] as const) {
+      assert.equal(canCreateBacklogItem(role, "PBI"), true);
+      assert.equal(canCreateBacklogItem(role, "BUG"), true);
+    }
+    assert.equal(canCreateBacklogItem("MANAGEMENT", "PBI"), false);
+    assert.equal(canCreateBacklogItem("MANAGEMENT", "BUG"), false);
   });
 });
 

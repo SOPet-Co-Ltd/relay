@@ -115,7 +115,11 @@ describe("RBAC role matrix", () => {
       ["PM", "ADMIN"],
       "canEditPbiRequirements",
     );
-    expectRoles(canReorderBacklog, ["PM", "ADMIN"], "canReorderBacklog");
+    expectRoles(
+      canReorderBacklog,
+      ["QA", "DEVELOPER", "PM", "ADMIN"],
+      "canReorderBacklog",
+    );
     expectRoles(canManageEpics, ["PM", "ADMIN"], "canManageEpics");
     expectRoles(canPlanSprint, ["PM", "ADMIN"], "canPlanSprint");
     expectRoles(
@@ -131,12 +135,12 @@ describe("RBAC role matrix", () => {
     );
     expectRoles(
       (r) => canCreateBacklogItem(r, "PBI"),
-      ["PM", "ADMIN"],
+      ["QA", "DEVELOPER", "PM", "ADMIN"],
       "canCreateBacklogItem(PBI)",
     );
     expectRoles(
       (r) => canCreateBacklogItem(r, "BUG"),
-      ["QA", "PM", "ADMIN"],
+      ["QA", "DEVELOPER", "PM", "ADMIN"],
       "canCreateBacklogItem(BUG)",
     );
     expectRoles(
@@ -148,7 +152,11 @@ describe("RBAC role matrix", () => {
   });
 
   it("enforces task execution, QA handoff/result, test cases, and admin rules", () => {
-    expectRoles(canPullBacklogItem, ["DEVELOPER", "ADMIN"], "canPullBacklogItem");
+    expectRoles(
+      canPullBacklogItem,
+      ["QA", "DEVELOPER", "PM", "ADMIN"],
+      "canPullBacklogItem",
+    );
     expectRoles(
       canCreateBacklogTask,
       ["QA", "DEVELOPER", "PM", "ADMIN"],

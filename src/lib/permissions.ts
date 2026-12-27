@@ -291,21 +291,18 @@ export function canEditPbiRequirements(role: AppRole): boolean {
   return BACKLOG_PM_ROLES.has(role);
 }
 
-/** PM and ADMIN reorder master backlog rank (PMS-BL-009). */
+/** Delivery roles (QA, DEVELOPER, PM) and ADMIN reorder master backlog rank (PMS-BL-009). */
 export function canReorderBacklog(role: AppRole): boolean {
-  return BACKLOG_PM_ROLES.has(role);
+  return BACKLOG_BUG_EDIT_ROLES.has(role);
 }
 
-/** PM/ADMIN may create any backlog kind; QA/ADMIN may create BUG only (direct intake). */
+/** Delivery roles (QA, DEVELOPER, PM) and ADMIN may create PBI or BUG directly in the backlog. */
 export function canCreateBacklogItem(
   role: AppRole,
-  kind?: "PBI" | "BUG",
+  _kind?: "PBI" | "BUG",
 ): boolean {
-  if (BACKLOG_PM_ROLES.has(role)) return true;
-  if (role === "QA" || role === "ADMIN") {
-    return kind === undefined || kind === "BUG";
-  }
-  return false;
+  void _kind;
+  return BACKLOG_BUG_EDIT_ROLES.has(role);
 }
 
 /** PM/ADMIN manage epics (PMS-EPC-002). */
@@ -344,7 +341,6 @@ export function canAssignSprintItems(role: AppRole): boolean {
   return BACKLOG_BUG_EDIT_ROLES.has(role);
 }
 
-const TASK_PULL_ROLES: ReadonlySet<AppRole> = new Set(["DEVELOPER", "ADMIN"]);
 const TASK_CREATE_ROLES: ReadonlySet<AppRole> = new Set([
   "QA",
   "DEVELOPER",
@@ -358,9 +354,9 @@ export function canViewTasks(_role: AppRole): boolean {
   return true;
 }
 
-/** DEVELOPER and ADMIN pull sprint items into tasks (PMS-TSK-001). */
+/** QA, DEVELOPER, PM, and ADMIN pull sprint items into tasks (PMS-TSK-001). */
 export function canPullBacklogItem(role: AppRole): boolean {
-  return TASK_PULL_ROLES.has(role);
+  return TASK_CREATE_ROLES.has(role);
 }
 
 /** QA, DEVELOPER, PM, and ADMIN create a task for their own work on a sprint item. */

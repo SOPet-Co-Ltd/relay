@@ -109,7 +109,7 @@ export function assertCanPull(input: {
   activeTask: ActiveTaskRef | null;
 }): PullAction {
   if (!canPullBacklogItem(input.role)) {
-    throw new PullTaskError("Only developers and admins can pull backlog items");
+    throw new PullTaskError("Only delivery roles and admins can pull backlog items");
   }
   if (input.projectStatus !== "ACTIVE") {
     throw new PullTaskError(

@@ -1820,7 +1820,8 @@ const en = {
     failedToCreateEpic: "Could not create epic",
     backlogItemNotFound: "Backlog item not found",
     onlyPmAdminPbi: "Only PM and admin can edit PBI requirements",
-    onlyPmAdminReorder: "Only PM and admin can reorder the backlog",
+    onlyPmAdminReorder:
+      "Only delivery roles and admin can reorder the backlog",
     onlyPmAdminEpics: "Only PM and admin can manage epics",
     cannotEditBacklogItem: "You cannot edit this backlog item",
     cannotEditBugFields: "You cannot edit BUG fields",
@@ -1843,7 +1844,7 @@ const en = {
     sprintDatesLocked: "Dates can only be changed on a planned sprint",
     sprintEndBeforeStart: "Sprint end date must be on or after the start date",
     noSprintItemsToRemove: "No matching sprint items to remove",
-    onlyDevAdminPull: "Only developers and admins can pull backlog items",
+    onlyDevAdminPull: "Only delivery roles and admins can pull backlog items",
     itemNotInSprint: "Backlog item is not in a sprint",
     itemNotInActiveSprint: "Backlog item must be in the active sprint",
     activeTaskExists: "Backlog item already has an active task",

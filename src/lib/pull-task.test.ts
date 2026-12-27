@@ -30,11 +30,11 @@ const ALL_ROLES: AppRole[] = [
 ];
 
 describe("pull permissions (PMS-TSK-001)", () => {
-  it("lets only DEVELOPER and ADMIN pull a backlog item", () => {
+  it("lets delivery roles and ADMIN pull a backlog item", () => {
     assert.equal(canPullBacklogItem("DEVELOPER"), true);
+    assert.equal(canPullBacklogItem("QA"), true);
+    assert.equal(canPullBacklogItem("PM"), true);
     assert.equal(canPullBacklogItem("ADMIN"), true);
-    assert.equal(canPullBacklogItem("QA"), false);
-    assert.equal(canPullBacklogItem("PM"), false);
     assert.equal(canPullBacklogItem("MANAGEMENT"), false);
   });
 
@@ -220,7 +220,7 @@ describe("pull requires active sprint membership (PMS-TSK-001)", () => {
         () => assertCanPull({ ...base, role }),
         (error: unknown) => {
           assert.ok(error instanceof PullTaskError);
-          assert.match(error.message, /developers and admins/i);
+          assert.match(error.message, /delivery roles and admins/i);
           return true;
         },
       );

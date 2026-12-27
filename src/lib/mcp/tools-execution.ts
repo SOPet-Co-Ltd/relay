@@ -145,7 +145,7 @@ export function registerExecutionTools(server: McpServer) {
     {
       title: "Pull backlog item",
       description:
-        "Developer/admin pull of an active-sprint item creates or reopens a task.",
+        "Pull an active-sprint item to create or reopen a task (QA, DEVELOPER, PM, and ADMIN).",
       inputSchema: z.object({ backlogItemId: z.string().min(1) }),
     },
     async ({ backlogItemId }, ctx) =>

@@ -296,7 +296,7 @@ export function registerWorkTools(server: McpServer) {
     {
       title: "Create backlog item",
       description:
-        "Create a PBI or BUG directly in a project's backlog. PM/ADMIN can create PBI or BUG; QA can create BUG.",
+        "Create a PBI or BUG directly in a project's backlog. QA, DEVELOPER, PM, and ADMIN can create PBI or BUG.",
       inputSchema: backlogItemCreateSchema.extend({
         projectId: z.string().optional(),
       }),

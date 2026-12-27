@@ -198,19 +198,20 @@ describe("backlog permissions (PMS-BL-005, PMS-BL-009, PMS-EPC-002)", () => {
     }
   });
 
-  it("lets only PM and ADMIN reorder and manage epics", () => {
+  it("lets delivery roles reorder and only PM and ADMIN manage epics", () => {
     for (const role of ALL_ROLES) {
-      const allowed = role === "PM" || role === "ADMIN";
-      assert.equal(canReorderBacklog(role), allowed, `reorder ${role}`);
-      assert.equal(canManageEpics(role), allowed, `epics ${role}`);
+      assert.equal(canReorderBacklog(role), role !== "MANAGEMENT", `reorder ${role}`);
+      assert.equal(canManageEpics(role), role === "PM" || role === "ADMIN", `epics ${role}`);
     }
   });
 
-  it("lets PM/ADMIN create any kind; QA only BUG", () => {
-    assert.equal(canCreateBacklogItem("PM", "PBI"), true);
-    assert.equal(canCreateBacklogItem("QA", "BUG"), true);
-    assert.equal(canCreateBacklogItem("QA", "PBI"), false);
-    assert.equal(canCreateBacklogItem("DEVELOPER", "BUG"), false);
+  it("lets delivery roles and ADMIN create PBI or BUG; blocks MANAGEMENT", () => {
+    for (const role of ["QA", "DEVELOPER", "PM", "ADMIN"] as const) {
+      assert.equal(canCreateBacklogItem(role, "PBI"), true, `${role} PBI`);
+      assert.equal(canCreateBacklogItem(role, "BUG"), true, `${role} BUG`);
+    }
+    assert.equal(canCreateBacklogItem("MANAGEMENT", "PBI"), false);
+    assert.equal(canCreateBacklogItem("MANAGEMENT", "BUG"), false);
   });
 
   it("lets delivery roles edit BUG fields but not MANAGEMENT", () => {

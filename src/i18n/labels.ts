@@ -218,7 +218,8 @@ export function mapApiError(message: string, t: TranslateFn): string {
     "Acknowledgement effort must be greater than 0": "errors.effortRequired",
     "Backlog item not found": "errors.backlogItemNotFound",
     "Only PM and admin can edit PBI requirements": "errors.onlyPmAdminPbi",
-    "Only PM and admin can reorder the backlog": "errors.onlyPmAdminReorder",
+    "Only delivery roles and admin can reorder the backlog":
+      "errors.onlyPmAdminReorder",
     "Only PM and admin can manage epics": "errors.onlyPmAdminEpics",
     "Only PM and admin can assign epics": "errors.onlyPmAdminEpics",
     "Only PM and admin can create backlog items": "errors.onlyPmAdminPbi",
@@ -252,7 +253,7 @@ export function mapApiError(message: string, t: TranslateFn): string {
     "Sprint end date must be on or after the start date":
       "errors.sprintEndBeforeStart",
     "No matching sprint items to remove": "errors.noSprintItemsToRemove",
-    "Only developers and admins can pull backlog items":
+    "Only delivery roles and admins can pull backlog items":
       "errors.onlyDevAdminPull",
     "Backlog item is not in a sprint": "errors.itemNotInSprint",
     "Backlog item must be in the active sprint": "errors.itemNotInActiveSprint",
