@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
+import { getGitHubConnectionSummary } from "@/lib/services/github";
 import { PageLoading } from "@/components/page-loading";
 import { AdminSettingsClient } from "@/features/admin/settings-client";
 
@@ -12,6 +13,14 @@ export default function AdminSettingsPage() {
 }
 
 async function AdminSettingsContent() {
-  const settings = await prisma.appSetting.findMany({ orderBy: { key: "asc" } });
-  return <AdminSettingsClient settings={settings} />;
+  const [settings, githubConnection] = await Promise.all([
+    prisma.appSetting.findMany({ orderBy: { key: "asc" } }),
+    getGitHubConnectionSummary(),
+  ]);
+  return (
+    <AdminSettingsClient
+      settings={settings}
+      githubConnection={githubConnection}
+    />
+  );
 }

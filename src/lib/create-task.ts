@@ -168,10 +168,10 @@ export function resolveCreateTaskStatus(
   return requested;
 }
 
-/** Finishing development sends the task to QA (PMS-QA-002). */
+/** Finishing development moves the task to Deploy UAT Pending before QA handoff. */
 export function nextStatusAfterDevComplete(from: TaskStatus): TaskStatus {
   if (from !== "IN_PROGRESS" && from !== "TODO") {
     throw new PullTaskError("Task must be in progress before marking it done");
   }
-  return "IN_QA";
+  return "DEPLOY_UAT_PENDING";
 }

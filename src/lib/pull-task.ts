@@ -10,6 +10,7 @@ import type { AppRole } from "@/lib/types";
 export const TASK_STATUS_VALUES = [
   "TODO",
   "IN_PROGRESS",
+  "DEPLOY_UAT_PENDING",
   "IN_QA",
   "FAILED_QA",
   "DONE",
@@ -24,14 +25,23 @@ export const BOARD_TASK_STATUSES: readonly TaskStatus[] = TASK_STATUS_VALUES;
 export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = [
   "TODO",
   "IN_PROGRESS",
+  "DEPLOY_UAT_PENDING",
   "IN_QA",
   "FAILED_QA",
 ];
 
 export const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   TODO: ["IN_PROGRESS", "CANCELLED"],
-  IN_PROGRESS: ["TODO", "IN_QA", "DONE", "FAILED_QA", "CANCELLED"],
-  IN_QA: ["IN_PROGRESS", "FAILED_QA", "DONE"],
+  IN_PROGRESS: [
+    "TODO",
+    "DEPLOY_UAT_PENDING",
+    "IN_QA",
+    "DONE",
+    "FAILED_QA",
+    "CANCELLED",
+  ],
+  DEPLOY_UAT_PENDING: ["IN_PROGRESS", "IN_QA", "CANCELLED"],
+  IN_QA: ["IN_PROGRESS", "DEPLOY_UAT_PENDING", "FAILED_QA", "DONE"],
   FAILED_QA: ["IN_PROGRESS", "CANCELLED"],
   DONE: [],
   CANCELLED: ["TODO"],

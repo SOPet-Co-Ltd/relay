@@ -54,6 +54,7 @@ describe("task statuses (PMS-TSK-003, PMS-BRD-001)", () => {
     assert.deepEqual([...TASK_STATUS_VALUES], [
       "TODO",
       "IN_PROGRESS",
+      "DEPLOY_UAT_PENDING",
       "IN_QA",
       "FAILED_QA",
       "DONE",
@@ -83,6 +84,7 @@ describe("task statuses (PMS-TSK-003, PMS-BRD-001)", () => {
     assert.deepEqual([...ACTIVE_TASK_STATUSES], [
       "TODO",
       "IN_PROGRESS",
+      "DEPLOY_UAT_PENDING",
       "IN_QA",
       "FAILED_QA",
     ]);
@@ -100,11 +102,16 @@ describe("task status transitions (PMS-TSK-003–005)", () => {
     ["TODO", "IN_PROGRESS"],
     ["TODO", "CANCELLED"],
     ["IN_PROGRESS", "TODO"],
+    ["IN_PROGRESS", "DEPLOY_UAT_PENDING"],
     ["IN_PROGRESS", "IN_QA"],
     ["IN_PROGRESS", "DONE"],
     ["IN_PROGRESS", "FAILED_QA"],
     ["IN_PROGRESS", "CANCELLED"],
+    ["DEPLOY_UAT_PENDING", "IN_PROGRESS"],
+    ["DEPLOY_UAT_PENDING", "IN_QA"],
+    ["DEPLOY_UAT_PENDING", "CANCELLED"],
     ["IN_QA", "IN_PROGRESS"],
+    ["IN_QA", "DEPLOY_UAT_PENDING"],
     ["IN_QA", "FAILED_QA"],
     ["IN_QA", "DONE"],
     ["FAILED_QA", "IN_PROGRESS"],

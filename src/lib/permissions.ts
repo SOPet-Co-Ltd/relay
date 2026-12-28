@@ -479,3 +479,30 @@ export function canViewQaReport(role: AppRole): boolean {
 export function canViewProgress(role: AppRole): boolean {
   return BACKLOG_PM_ROLES.has(role);
 }
+
+/** Only ADMIN can configure workspace GitHub App / PAT connections. */
+export function canManageGitIntegrations(role: AppRole): boolean {
+  return role === "ADMIN";
+}
+
+/** ADMIN and PM can attach, edit, or detach GitHub repositories on projects. */
+export function canManageProjectRepos(role: AppRole): boolean {
+  return role === "ADMIN" || role === "PM";
+}
+
+/** Delivery roles or the task owner can create branches and open/link PRs on a task. */
+export function canManageTaskGit(
+  role: AppRole,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (role === "ADMIN" || role === "DEVELOPER" || role === "PM") return true;
+  return ownerId != null && ownerId === userId;
+}
+
+/** ADMIN, DEVELOPER, PM, and QA can manually sync PR/CI status on tasks. */
+export function canSyncTaskGit(role: AppRole): boolean {
+  return (
+    role === "ADMIN" || role === "DEVELOPER" || role === "PM" || role === "QA"
+  );
+}

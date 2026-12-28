@@ -15,6 +15,8 @@ import {
   KNOWN_SETTING_KEYS,
   WORKSPACE_SETTINGS,
 } from "@/lib/workspace-settings";
+import type { GitHubConnectionSummary } from "@/lib/services/github";
+import { GitHubIntegrationCard } from "./github-integration-card";
 type Setting = { id: string; key: string; value: string };
 
 type WipeAction = "qa_created" | "open_issues" | "chat" | "everything";
@@ -49,8 +51,10 @@ function toMap(settings: Setting[]) {
 
 export function AdminSettingsClient({
   settings: initial,
+  githubConnection = null,
 }: {
   settings: Setting[];
+  githubConnection?: GitHubConnectionSummary | null;
 }) {
   const t = useT();
   const router = useRouter();
@@ -389,6 +393,8 @@ export function AdminSettingsClient({
           </div>
         ) : null}
       </section>
+
+      <GitHubIntegrationCard initialConnection={githubConnection} />
 
       <section className="space-y-4 rounded-[var(--radius-control)] border border-[var(--danger)]/40 bg-[var(--danger-soft)]/40 p-4 sm:p-5">
         <div className="flex items-start gap-3">

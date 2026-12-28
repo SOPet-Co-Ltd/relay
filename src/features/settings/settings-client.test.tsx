@@ -108,13 +108,13 @@ describe("SettingsClient", () => {
       { mutedNotificationTypes: ["ISSUE_CREATED", "SPRINT_ASSIGNED"] },
       "notifications",
     );
-    expect(screen.getByText("10 of 12 enabled")).toBeTruthy();
+    expect(screen.getByText("11 of 13 enabled")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Mute all" }));
-    expect(screen.getByText("0 of 12 enabled")).toBeTruthy();
+    expect(screen.getByText("0 of 13 enabled")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Enable all" }));
-    expect(screen.getByText("12 of 12 enabled")).toBeTruthy();
+    expect(screen.getByText("13 of 13 enabled")).toBeTruthy();
   });
 
   it("shows live preview chips on Issue defaults and resets to all", () => {

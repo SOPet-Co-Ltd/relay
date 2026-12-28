@@ -11,6 +11,7 @@ import {
   listThreadMessages,
   resolveTaskThread,
 } from "@/lib/services/chat";
+import { listProjectRepositories } from "@/lib/services/github";
 import { getTask } from "@/lib/services/tasks";
 import { listActiveUsersForTicket } from "@/lib/services/ticket-users";
 import type { AppRole } from "@/lib/types";
@@ -46,12 +47,15 @@ async function TaskContent({ params }: { params: Promise<{ id: string }> }) {
     throw error;
   }
 
+  const repositories = await listProjectRepositories(task.projectId);
+
   return (
     <TaskDetailClient
       task={task as unknown as TaskDetail}
       users={users}
       userId={user.id}
       userRole={user.role as AppRole}
+      repositories={repositories}
       chatSlot={
         <Suspense fallback={<ChatLoading />}>
           <TaskChatSection

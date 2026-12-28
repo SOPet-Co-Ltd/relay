@@ -3,9 +3,13 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { DetailLoading } from "@/components/page-loading";
 import { ProjectHubClient } from "@/features/projects/project-hub-client";
-import { canManageProjects } from "@/lib/permissions";
+import { canManageProjectRepos, canManageProjects } from "@/lib/permissions";
 import { canViewProjectSection } from "@/lib/project-access";
 import { ServiceError } from "@/lib/services/errors";
+import {
+  getGitHubConnectionSummary,
+  listProjectRepositories,
+} from "@/lib/services/github";
 import {
   getProjectAccess,
   getProjectSummary,
@@ -51,10 +55,14 @@ async function ProjectHubContent({
   }
 
   const canManage = canManageProjects(role);
-  const [members, availableUsers] = await Promise.all([
-    listProjectMembers(project.id),
-    canManage ? listWorkspaceUsersForProjects() : Promise.resolve([]),
-  ]);
+  const canManageRepos = canManageProjectRepos(role);
+  const [members, availableUsers, repositories, githubConnection] =
+    await Promise.all([
+      listProjectMembers(project.id),
+      canManage ? listWorkspaceUsersForProjects() : Promise.resolve([]),
+      listProjectRepositories(project.id),
+      getGitHubConnectionSummary(),
+    ]);
 
   return (
     <ProjectHubClient
@@ -64,6 +72,9 @@ async function ProjectHubContent({
       availableUsers={availableUsers}
       canManage={canManage}
       showProgress={canViewProjectSection(access, "progress")}
+      repositories={repositories}
+      githubConnection={githubConnection}
+      canManageRepos={canManageRepos}
     />
   );
 }

@@ -26,6 +26,7 @@ export const NOTIFICATION_TYPE_VALUES = [
   "TICKET_TRIAGED",
   "TASK_QA_FAILED",
   "TASK_QA_PASSED",
+  "TASK_PR_MERGED",
   "SPRINT_ASSIGNED",
 ] as const;
 
@@ -91,6 +92,11 @@ export const NOTIFICATION_TYPE_OPTIONS: Array<{
     value: "TASK_QA_PASSED",
     label: "QA passed",
     description: "When QA passes your task",
+  },
+  {
+    value: "TASK_PR_MERGED",
+    label: "PR merged",
+    description: "When all linked PRs merge and a task awaits UAT deploy",
   },
   {
     value: "SPRINT_ASSIGNED",

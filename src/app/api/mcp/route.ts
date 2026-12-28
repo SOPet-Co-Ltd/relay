@@ -2,6 +2,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "mcp-handler";
 import { verifyApiKeyToken } from "@/lib/api-keys";
 import { registerExecutionTools } from "@/lib/mcp/tools-execution";
+import { registerGitTools } from "@/lib/mcp/tools-git";
 import { registerProjectTools } from "@/lib/mcp/tools-projects";
 import { registerWorkTools } from "@/lib/mcp/tools-work";
 import { registerWorkspaceTools } from "@/lib/mcp/tools-workspace";
@@ -12,6 +13,7 @@ const mcpHandler = createMcpHandler(
     registerProjectTools(server);
     registerWorkTools(server);
     registerExecutionTools(server);
+    registerGitTools(server);
   },
   {
     serverInfo: {

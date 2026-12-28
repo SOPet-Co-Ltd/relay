@@ -2,6 +2,7 @@
 
 import { useState, type DragEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { GitBranch, GitPullRequest } from "lucide-react";
 import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { ProjectSubNav } from "@/components/project-sub-nav";
@@ -229,9 +230,12 @@ export function TasksBoardView({
     const { task, targetStatus } = effortPrompt;
     let url = `/api/tasks/${task.id}/status`;
     let payload: Record<string, unknown> = { status: targetStatus };
-    if (targetStatus === "IN_QA" && task.status === "IN_PROGRESS") {
-      url = `/api/tasks/${task.id}/complete`;
-      payload = { effortMinutes: minutes };
+    if (
+      targetStatus === "IN_QA" &&
+      (task.status === "IN_PROGRESS" || task.status === "DEPLOY_UAT_PENDING")
+    ) {
+      url = `/api/tasks/${task.id}/status`;
+      payload = { status: "IN_QA", effortMinutes: minutes };
     } else if (
       (targetStatus === "DONE" || targetStatus === "FAILED_QA") &&
       task.status === "IN_QA"
@@ -1073,6 +1077,45 @@ function TaskCard({
       >
         {task.backlogItem.code} · {task.backlogItem.title}
       </HoverPrefetchLink>
+      {(task.gitLinks?.length ?? 0) > 0 ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          {task.gitLinks!.slice(0, 2).map((link) => (
+            <span
+              key={link.id}
+              className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--muted)]"
+              title={`${link.repository.fullName}: ${link.branchName}`}
+            >
+              {link.prNumber ? (
+                <>
+                  <GitPullRequest className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span>#{link.prNumber}</span>
+                </>
+              ) : (
+                <>
+                  <GitBranch className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span className="max-w-[80px] truncate">{link.branchName}</span>
+                </>
+              )}
+              {link.ciState === "SUCCESS" ? (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--mark-resolved)]"
+                  aria-label={t("git.ciState_SUCCESS")}
+                />
+              ) : link.ciState === "FAILURE" ? (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--mark-reopened)]"
+                  aria-label={t("git.ciState_FAILURE")}
+                />
+              ) : link.ciState === "PENDING" ? (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--mark-sent)]"
+                  aria-label={t("git.ciState_PENDING")}
+                />
+              ) : null}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {allowedMoves.length > 0 ? (
         <div className="mt-2 pt-2 border-t border-[var(--border)]">
           <Select

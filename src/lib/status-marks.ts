@@ -47,6 +47,7 @@ export const SPRINT_MARK: Record<string, string> = {
 export const TASK_MARK: Record<string, string> = {
   TODO: "var(--mark-open)",
   IN_PROGRESS: "var(--mark-progress)",
+  DEPLOY_UAT_PENDING: "var(--mark-deploy)",
   IN_QA: "var(--mark-sent)",
   FAILED_QA: "var(--mark-reopened)",
   DONE: "var(--mark-resolved)",

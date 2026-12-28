@@ -84,6 +84,7 @@ enum SprintState {
 enum TaskStatus {
   TODO
   IN_PROGRESS
+  DEPLOY_UAT_PENDING
   IN_QA
   FAILED_QA
   DONE
@@ -149,7 +150,35 @@ enum NotificationType {
   TICKET_TRIAGED
   TASK_QA_FAILED
   TASK_QA_PASSED
+  TASK_PR_MERGED
   SPRINT_ASSIGNED
+}
+
+enum GitAuthMode {
+  GITHUB_APP
+  PAT
+}
+
+enum GitPrState {
+  NONE
+  DRAFT
+  OPEN
+  MERGED
+  CLOSED
+}
+
+enum GitReviewState {
+  NONE
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+enum GitCiState {
+  NONE
+  PENDING
+  SUCCESS
+  FAILURE
 }
 
 enum TestCaseStatus {
@@ -206,6 +235,7 @@ model User {
   tasksOwned           Task[]        @relation("TaskOwner")
   taskWorkLogs         TaskWorkLog[]
   projectMemberships   ProjectMember[]
+  taskGitLinksCreated  TaskGitLink[]
 
   @@index([role, active])
 }
@@ -420,11 +450,12 @@ model AppSetting {
 }
 
 model Workspace {
-  id        String    @id @default(cuid())
-  name      String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  projects  Project[]
+  id                String             @id @default(cuid())
+  name              String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  projects          Project[]
+  githubConnections GitHubConnection[]
 }
 
 model Project {
@@ -453,6 +484,7 @@ model Project {
   taskWorkLogs TaskWorkLog[]
   releases     Release[]
   members      ProjectMember[]
+  repositories ProjectRepository[]
 
   @@unique([workspaceId, key])
   @@index([workspaceId])
@@ -699,6 +731,7 @@ model Task {
   notifications Notification[]
   messages      Message[]
   workLogs      TaskWorkLog[]
+  gitLinks      TaskGitLink[]
 
   @@unique([projectId, code])
   @@index([backlogItemId])
@@ -755,4 +788,87 @@ model Release {
   @@index([projectId])
   @@index([projectId, status])
   @@index([releaseDate])
+}
+
+model GitHubConnection {
+  id               String      @id @default(cuid())
+  workspaceId      String
+  name             String      @default("GitHub")
+  authMode         GitAuthMode @default(GITHUB_APP)
+  appId            String?
+  installationId   String?
+  appSlug          String?
+  accountLogin     String      @default("")
+  privateKeyEnc    String?
+  webhookSecretEnc String?
+  accessTokenEnc   String?
+  enabled          Boolean     @default(true)
+  lastVerifiedAt   DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  workspace    Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repositories ProjectRepository[]
+
+  @@index([workspaceId])
+}
+
+model ProjectRepository {
+  id                String   @id @default(cuid())
+  projectId         String
+  connectionId      String
+  owner             String
+  name              String
+  fullName          String
+  defaultBranch     String   @default("main")
+  branchTemplate    String   @default("{type}/{code}-{slug}")
+  isDefault         Boolean  @default(false)
+  autoMoveOnBranch  Boolean  @default(true)
+  autoMoveOnPrOpen  Boolean  @default(true)
+  autoMoveOnPrMerge Boolean  @default(true)
+  autoLinkPrs       Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  connection GitHubConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  gitLinks   TaskGitLink[]
+
+  @@unique([projectId, fullName])
+  @@index([projectId])
+  @@index([fullName])
+}
+
+model TaskGitLink {
+  id            String         @id @default(cuid())
+  taskId        String
+  repositoryId  String
+  branchName    String
+  baseBranch    String         @default("main")
+  branchUrl     String?
+  branchDeleted Boolean        @default(false)
+  prNumber      Int?
+  prTitle       String?
+  prUrl         String?
+  prState       GitPrState     @default(NONE)
+  reviewState   GitReviewState @default(NONE)
+  ciState       GitCiState     @default(NONE)
+  ciSummary     String         @default("")
+  headSha       String?
+  mergedAt      DateTime?
+  mergedBy      String?
+  lastSyncedAt  DateTime?
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  task       Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  repository ProjectRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  createdBy  User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([taskId, repositoryId, branchName])
+  @@index([taskId])
+  @@index([repositoryId, prNumber])
+  @@index([repositoryId, branchName])
+  @@index([repositoryId, headSha])
 }

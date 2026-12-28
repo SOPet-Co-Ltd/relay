@@ -73,6 +73,7 @@ export function registerExecutionTools(server: McpServer) {
           .enum([
             "TODO",
             "IN_PROGRESS",
+            "DEPLOY_UAT_PENDING",
             "IN_QA",
             "FAILED_QA",
             "DONE",
@@ -105,6 +106,7 @@ export function registerExecutionTools(server: McpServer) {
           .enum([
             "TODO",
             "IN_PROGRESS",
+            "DEPLOY_UAT_PENDING",
             "IN_QA",
             "FAILED_QA",
             "DONE",
@@ -249,7 +251,7 @@ export function registerExecutionTools(server: McpServer) {
     {
       title: "Update task status",
       description:
-        "Move a task between TODO, IN_PROGRESS, IN_QA, FAILED_QA, DONE, and CANCELLED.",
+        "Move a task between TODO, IN_PROGRESS, DEPLOY_UAT_PENDING, IN_QA, FAILED_QA, DONE, and CANCELLED.",
       inputSchema: taskStatusSchema.extend({
         taskId: z.string().min(1),
       }),

@@ -44,8 +44,13 @@ import {
   type ProjectRole,
   type ProjectSection,
 } from "@/lib/project-access";
+import type {
+  GitHubConnectionSummary,
+  ProjectRepositoryView,
+} from "@/lib/services/github";
 import type { ProjectMemberView } from "@/lib/services/projects";
 import type { ProjectSummaryItem } from "./projects-list-client";
+import { ProjectReposSection } from "./project-repos-section";
 
 type MemberDraft = {
   role: ProjectRole;
@@ -90,6 +95,9 @@ export function ProjectHubClient({
   availableUsers = [],
   canManage,
   showProgress,
+  repositories = [],
+  githubConnection = null,
+  canManageRepos = false,
 }: {
   project: ProjectSummaryItem;
   access?: ProjectAccess;
@@ -97,6 +105,9 @@ export function ProjectHubClient({
   availableUsers?: ProjectMemberView[];
   canManage: boolean;
   showProgress: boolean;
+  repositories?: ProjectRepositoryView[];
+  githubConnection?: GitHubConnectionSummary | null;
+  canManageRepos?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -834,6 +845,13 @@ export function ProjectHubClient({
           </div>
         )}
       </section>
+
+      <ProjectReposSection
+        projectId={project.id}
+        initialRepos={repositories}
+        connection={githubConnection}
+        canManage={canManageRepos}
+      />
 
       <ConfirmDialog
         open={archiveOpen}

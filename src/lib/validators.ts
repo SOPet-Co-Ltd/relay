@@ -599,6 +599,7 @@ export const taskStatusSchema = z.object({
   status: z.enum([
     "TODO",
     "IN_PROGRESS",
+    "DEPLOY_UAT_PENDING",
     "IN_QA",
     "FAILED_QA",
     "DONE",
@@ -678,3 +679,72 @@ export const releaseAssignSchema = z
       (data.taskIds?.length ?? 0) + (data.backlogItemIds?.length ?? 0) > 0,
     { message: "Choose at least one task or backlog item" },
   );
+
+export const githubConnectionUpsertSchema = z.object({
+  name: z.string().trim().min(1).max(80).default("GitHub"),
+  authMode: z.enum(["GITHUB_APP", "PAT"]),
+  appId: z.string().trim().max(40).optional().nullable(),
+  installationId: z.string().trim().max(40).optional().nullable(),
+  appSlug: z.string().trim().max(100).optional().nullable(),
+  privateKey: z.string().trim().max(16000).optional().nullable(),
+  webhookSecret: z.string().trim().max(500).optional().nullable(),
+  accessToken: z.string().trim().max(500).optional().nullable(),
+  enabled: z.boolean().optional(),
+});
+
+export const projectRepositoryCreateSchema = z.object({
+  connectionId: z.string().min(1),
+  owner: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
+  defaultBranch: z.string().trim().min(1).max(120).default("main"),
+  branchTemplate: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .default("{type}/{code}-{slug}"),
+  isDefault: z.boolean().optional(),
+  autoMoveOnBranch: z.boolean().optional(),
+  autoMoveOnPrOpen: z.boolean().optional(),
+  autoMoveOnPrMerge: z.boolean().optional(),
+  autoLinkPrs: z.boolean().optional(),
+});
+
+export const projectRepositoryUpdateSchema = z
+  .object({
+    defaultBranch: z.string().trim().min(1).max(120).optional(),
+    branchTemplate: z.string().trim().min(1).max(120).optional(),
+    isDefault: z.boolean().optional(),
+    autoMoveOnBranch: z.boolean().optional(),
+    autoMoveOnPrOpen: z.boolean().optional(),
+    autoMoveOnPrMerge: z.boolean().optional(),
+    autoLinkPrs: z.boolean().optional(),
+  })
+  .refine(
+    (data) => Object.values(data).some((v) => v !== undefined),
+    { message: "Nothing to update" },
+  );
+
+export const taskGitBranchCreateSchema = z.object({
+  repositoryId: z.string().min(1),
+  branchName: z.string().trim().min(1).max(200).optional(),
+  baseBranch: z.string().trim().min(1).max(120).optional(),
+});
+
+export const taskGitPrCreateSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("create"),
+    repositoryId: z.string().min(1),
+    headBranch: z.string().trim().min(1).max(200),
+    baseBranch: z.string().trim().min(1).max(120).optional(),
+    title: z.string().trim().min(1).max(256).optional(),
+    body: z.string().trim().max(16000).optional(),
+    draft: z.boolean().optional(),
+  }),
+  z.object({
+    mode: z.literal("link"),
+    repositoryId: z.string().min(1).optional(),
+    prUrl: z.string().trim().min(1).max(500).optional(),
+    prNumber: z.number().int().positive().optional(),
+  }),
+]);

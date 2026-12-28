@@ -45,16 +45,20 @@ import {
   canAssignTask,
   canClaimTask,
   canDeleteTask,
+  canManageTaskGit,
   canManageTestCases,
   canPullBacklogItem,
   canReleaseTask,
+  canSyncTaskGit,
   canTestTask,
   canUpdateTask,
 } from "@/lib/permissions";
+import type { ProjectRepositoryView } from "@/lib/services/github";
 import type { AppRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { TaskDetail, TaskLinkedTestCase } from "./task-types";
 import { TaskGivenInfo } from "./task-given-info";
+import { TaskGitPanel } from "./task-git-panel";
 
 const NONE = "__none__";
 
@@ -63,12 +67,14 @@ export function TaskDetailClient({
   users = [],
   userId,
   userRole,
+  repositories = [],
   chatSlot,
 }: {
   task: TaskDetail;
   users?: TicketUserOption[];
   userId: string;
   userRole: AppRole;
+  repositories?: ProjectRepositoryView[];
   chatSlot?: ReactNode;
 }) {
   const t = useT();
@@ -100,6 +106,10 @@ export function TaskDetailClient({
   const canRelease = canReleaseTask(userRole, task.ownerId, userId);
   const canAssign = canAssignTask(userRole, task.ownerId, userId);
   const canLinkCases = canManageTestCases(userRole);
+  const canManageGit = canManageTaskGit(userRole, task.ownerId, userId);
+  const canSyncGit = canSyncTaskGit(userRole);
+  const showUatPending =
+    task.kind !== "QA" && task.status === "DEPLOY_UAT_PENDING";
   const isPbiHandoff = canCreateUnassignedQaTask(task.backlogItem.kind);
   const isBugBackToOwner = canSendBackToBugOwner({
     backlogItemKind: task.backlogItem.kind,
@@ -776,6 +786,56 @@ export function TaskDetailClient({
       ) : null}
 
       <TaskGivenInfo task={task} />
+
+      <TaskGitPanel
+        taskId={task.id}
+        taskCode={task.code}
+        taskTitle={task.title}
+        backlogCode={task.backlogItem.code}
+        backlogTitle={task.backlogItem.title}
+        backlogKind={task.backlogItem.kind}
+        initialLinks={task.gitLinks ?? []}
+        repositories={repositories}
+        canManageGit={canManageGit}
+        canSyncGit={canSyncGit}
+      />
+
+      {showUatPending ? (
+        <section className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--mark-deploy)]/40 bg-[var(--mark-deploy)]/10 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-[var(--ink)]">
+              {t("git.uatPendingTitle")}
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--muted)]">
+              {t("git.uatPendingHint")}
+            </p>
+          </div>
+          {canEdit ? (
+            <Button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                const parsed = Number.parseInt(devEffortMinutes, 10);
+                const effort =
+                  Number.isFinite(parsed) && parsed > 0
+                    ? parsed
+                    : (task.effortMinutes ?? 30);
+                void postJson(
+                  `/api/tasks/${task.id}/send-to-qa`,
+                  { effortMinutes: effort },
+                  isBugBackToOwner
+                    ? "toasts.taskSentToBugOwner"
+                    : "toasts.qaTaskCreatedUnassigned",
+                  "Failed to send task to QA",
+                );
+              }}
+              className="shrink-0"
+            >
+              {t("git.uatDeployedSendToQa")}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
 
       {task.status === "FAILED_QA" && task.latestQaFailNote ? (
         <section className="max-w-3xl rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">

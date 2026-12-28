@@ -158,6 +158,40 @@ const taskInclude = {
       status: true,
     },
   },
+  gitLinks: {
+    orderBy: { createdAt: "desc" as const },
+    select: {
+      id: true,
+      taskId: true,
+      repositoryId: true,
+      branchName: true,
+      baseBranch: true,
+      branchUrl: true,
+      branchDeleted: true,
+      prNumber: true,
+      prTitle: true,
+      prUrl: true,
+      prState: true,
+      reviewState: true,
+      ciState: true,
+      ciSummary: true,
+      headSha: true,
+      mergedAt: true,
+      mergedBy: true,
+      lastSyncedAt: true,
+      createdAt: true,
+      updatedAt: true,
+      repository: {
+        select: {
+          id: true,
+          owner: true,
+          name: true,
+          fullName: true,
+          defaultBranch: true,
+        },
+      },
+    },
+  },
 } as const;
 
 function wrapPull(error: unknown): never {
@@ -228,6 +262,29 @@ function serializeTask<
     qaEffortHours:
       task.qaEffort != null ? effortMinutesToHours(task.qaEffort) : null,
   };
+  if ("gitLinks" in withDates && Array.isArray(withDates.gitLinks)) {
+    Object.assign(withDates, {
+      gitLinks: withDates.gitLinks.map((link) => ({
+        ...link,
+        mergedAt:
+          link.mergedAt instanceof Date
+            ? link.mergedAt.toISOString()
+            : (link.mergedAt ?? null),
+        lastSyncedAt:
+          link.lastSyncedAt instanceof Date
+            ? link.lastSyncedAt.toISOString()
+            : (link.lastSyncedAt ?? null),
+        createdAt:
+          link.createdAt instanceof Date
+            ? link.createdAt.toISOString()
+            : link.createdAt,
+        updatedAt:
+          link.updatedAt instanceof Date
+            ? link.updatedAt.toISOString()
+            : link.updatedAt,
+      })),
+    });
+  }
   if (
     "release" in withDates &&
     withDates.release &&
@@ -1502,10 +1559,10 @@ export async function completeDevTask(
 
   await recordActivity({
     actorId: user.id,
-    action: "task.qa_handoff",
+    action: "task.complete_dev",
     targetType: "task",
     targetId: task.id,
-    summary: `Completed ${task.code} and sent to QA (${effort} min)`,
+    summary: `Completed ${task.code} and moved to Deploy UAT pending (${effort} min)`,
   });
   revalidateTaskCaches(existing.projectId, existing.sprintId, task.id);
   revalidatePath(`/backlog/${existing.backlogItemId}`);
@@ -1537,12 +1594,17 @@ export async function sendTaskToQa(
       400,
     );
   }
-  let nextDevStatus: TaskStatus;
-  try {
-    nextDevStatus = nextStatusAfterDevComplete(existing.status);
-  } catch (error) {
-    wrapPull(error);
+  if (
+    existing.status !== "DEPLOY_UAT_PENDING" &&
+    existing.status !== "IN_PROGRESS" &&
+    existing.status !== "TODO"
+  ) {
+    throw new ServiceError(
+      "Task must be in progress or awaiting UAT deploy before sending to QA",
+      400,
+    );
   }
+  const nextDevStatus: TaskStatus = "IN_QA";
   const effort = parseTaskEffortMinutes(input.effortMinutes);
   const backlogMeta = await prisma.backlogItem.findFirst({
     where: { id: existing.backlogItemId },

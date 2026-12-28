@@ -27,9 +27,9 @@ export function isQaResult(value: string): value is QaResult {
   return (QA_RESULT_VALUES as readonly string[]).includes(value);
 }
 
-/** Handoff is IN_PROGRESS → IN_QA (PMS-QA-002). */
+/** Handoff is IN_PROGRESS / DEPLOY_UAT_PENDING → IN_QA (PMS-QA-002). */
 export function qaHandoffStatus(from: TaskStatus): TaskStatus {
-  if (from !== "IN_PROGRESS") {
+  if (from !== "IN_PROGRESS" && from !== "DEPLOY_UAT_PENDING") {
     throw new QaLoopError("Task must be in progress before handing off to QA");
   }
   if (!canTransitionTask(from, "IN_QA")) {

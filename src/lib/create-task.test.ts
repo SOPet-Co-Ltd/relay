@@ -220,9 +220,12 @@ describe("automated task status", () => {
     );
   });
 
-  it("sends a finished developer task to QA", () => {
-    assert.equal(nextStatusAfterDevComplete("TODO"), "IN_QA");
-    assert.equal(nextStatusAfterDevComplete("IN_PROGRESS"), "IN_QA");
+  it("moves a finished developer task to DEPLOY_UAT_PENDING", () => {
+    assert.equal(nextStatusAfterDevComplete("TODO"), "DEPLOY_UAT_PENDING");
+    assert.equal(
+      nextStatusAfterDevComplete("IN_PROGRESS"),
+      "DEPLOY_UAT_PENDING",
+    );
     assert.throws(() => nextStatusAfterDevComplete("IN_QA"), /in progress/i);
     assert.throws(() => nextStatusAfterDevComplete("DONE"), /in progress/i);
   });

@@ -52,6 +52,36 @@ export type TaskRelatedRef = {
   owner: { id: string; name: string; username: string; role: string } | null;
 };
 
+export type TaskGitLinkView = {
+  id: string;
+  taskId: string;
+  repositoryId: string;
+  branchName: string;
+  baseBranch: string;
+  branchUrl: string | null;
+  branchDeleted: boolean;
+  prNumber: number | null;
+  prTitle: string | null;
+  prUrl: string | null;
+  prState: "NONE" | "DRAFT" | "OPEN" | "MERGED" | "CLOSED";
+  reviewState: "NONE" | "PENDING" | "APPROVED" | "CHANGES_REQUESTED";
+  ciState: "NONE" | "PENDING" | "SUCCESS" | "FAILURE";
+  ciSummary: string;
+  headSha: string | null;
+  mergedAt: string | null;
+  mergedBy: string | null;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  repository: {
+    id: string;
+    owner: string;
+    name: string;
+    fullName: string;
+    defaultBranch: string;
+  };
+};
+
 export type BoardTask = {
   id: string;
   code: string;
@@ -79,6 +109,7 @@ export type BoardTask = {
     severity: WorkSeverity | null;
     storyPoints: number | null;
   };
+  gitLinks?: TaskGitLinkView[];
 };
 
 export type BoardPayload = {
