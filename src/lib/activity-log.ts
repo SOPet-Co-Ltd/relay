@@ -37,6 +37,7 @@ export const ACTIVITY_ACTIONS = [
   "backlog_item.create",
   "backlog_item.update",
   "backlog_item.reorder",
+  "backlog_item.sprint_change",
   "epic.create",
   "epic.update",
   "sprint.create",
@@ -51,6 +52,7 @@ export const ACTIVITY_ACTIONS = [
   "task.effort_update",
   "task.delete",
   "task.status",
+  "task.sprint_change",
   "task.complete_dev",
   "task.qa_handoff",
   "task.qa_result",
@@ -121,6 +123,31 @@ export async function recordActivity(
         targetType: input.targetType ?? null,
         targetId: input.targetId ?? null,
       },
+    });
+    const now = Date.now();
+    if (now - lastPrunedAt >= PRUNE_INTERVAL_MS) {
+      lastPrunedAt = now;
+      void pruneExpiredActivity();
+    }
+  } catch (err) {
+    console.error("[activity-log]", err);
+  }
+}
+
+/** Best-effort batch write; never throws to the caller. */
+export async function recordActivities(
+  inputs: readonly RecordActivityInput[],
+): Promise<void> {
+  if (inputs.length === 0) return;
+  try {
+    await prisma.activityLog.createMany({
+      data: inputs.map((input) => ({
+        actorId: input.actorId,
+        action: input.action,
+        summary: input.summary.slice(0, 500),
+        targetType: input.targetType ?? null,
+        targetId: input.targetId ?? null,
+      })),
     });
     const now = Date.now();
     if (now - lastPrunedAt >= PRUNE_INTERVAL_MS) {

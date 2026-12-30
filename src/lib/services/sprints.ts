@@ -2,7 +2,15 @@ import {
   isSprintPlanningCandidate,
   LEGACY_DONE_ISSUE_STATUSES,
 } from "@/lib/backlog-progress";
-import { recordActivity } from "@/lib/activity-log";
+import {
+  recordActivities,
+  recordActivity,
+  type RecordActivityInput,
+} from "@/lib/activity-log";
+import {
+  buildCloseSprintActivityEntries,
+  sprintPlaceLabel,
+} from "@/lib/sprint-activity";
 import {
   bangkokTodayDate,
   formatCalendarDateString,
@@ -406,20 +414,40 @@ async function closeSprintInTx(
       }),
     ),
   );
-  if (unfinishedIds.length > 0) {
-    await tx.task.updateMany({
-      where: {
-        sprintId: closingSprintId,
-        backlogItemId: { in: unfinishedIds },
-        status: { in: [...ACTIVE_TASK_STATUSES] },
-      },
-      data: { sprintId: unfinishedTaskSprintId },
-    });
-  }
+  const movedTasks =
+    unfinishedIds.length > 0
+      ? await tx.task.updateManyAndReturn({
+          where: {
+            sprintId: closingSprintId,
+            backlogItemId: { in: unfinishedIds },
+            status: { in: [...ACTIVE_TASK_STATUSES] },
+          },
+          data: { sprintId: unfinishedTaskSprintId },
+          select: { id: true, code: true, status: true, backlogItemId: true },
+        })
+      : [];
   await tx.sprint.update({
     where: { id: closingSprintId },
     data: { state: "CLOSED" },
   });
+  return movedTasks;
+}
+
+/** Replace each item's task snapshot with the tasks the close actually moved. */
+function withMovedTasks<T extends { id: string; code: string }>(
+  items: T[],
+  movedTasks: Array<{
+    id: string;
+    code: string;
+    status: string;
+    backlogItemId: string;
+  }>,
+) {
+  return items.map((item) => ({
+    id: item.id,
+    code: item.code,
+    tasks: movedTasks.filter((task) => task.backlogItemId === item.id),
+  }));
 }
 
 export async function listProjectSprints(
@@ -831,6 +859,7 @@ export async function startSprint(
 
   let target: {
     id: string;
+    name: string;
     state: SprintState;
     projectId: string;
   } | null = null;
@@ -838,6 +867,7 @@ export async function startSprint(
     if (unfinished.targetSprintId === existing.id) {
       target = {
         id: existing.id,
+        name: existing.name,
         state: existing.state,
         projectId: existing.projectId,
       };
@@ -847,7 +877,7 @@ export async function startSprint(
           id: unfinished.targetSprintId,
           project: { workspaceId: (await getCurrentWorkspace()).id },
         },
-        select: { id: true, state: true, projectId: true },
+        select: { id: true, name: true, state: true, projectId: true },
       });
     }
   }
@@ -866,6 +896,7 @@ export async function startSprint(
     where: { sprintId: activeRow.id },
     select: {
       id: true,
+      code: true,
       tasks: {
         where: { sprintId: activeRow.id },
         select: { status: true },
@@ -885,37 +916,42 @@ export async function startSprint(
     .map((patch) => patch.id);
 
   try {
-    const sprint = await prisma.$transaction(async (tx) => {
-      await closeSprintInTx(
+    const { sprint, movedTasks } = await prisma.$transaction(async (tx) => {
+      const moved = await closeSprintInTx(
         tx,
         activeRow.id,
         patches,
         unfinishedIds,
         closeSprintTaskTargetSprintId(unfinished),
       );
-      return tx.sprint.update({
+      const started = await tx.sprint.update({
         where: { id: existing.id },
         data: { state: "ACTIVE" },
         include: {
           project: { select: { id: true, key: true, name: true, status: true } },
         },
       });
+      return { sprint: started, movedTasks: moved };
     });
 
-    await recordActivity({
-      actorId: user.id,
-      action: "sprint.close",
-      targetType: "sprint",
-      targetId: activeRow.id,
-      summary: `Closed sprint “${activeRow.name}”`,
-    });
-    await recordActivity({
-      actorId: user.id,
-      action: "sprint.start",
-      targetType: "sprint",
-      targetId: sprint.id,
-      summary: `Started sprint “${sprint.name}”`,
-    });
+    await recordActivities([
+      ...buildCloseSprintActivityEntries({
+        actorId: user.id,
+        closingSprintId: activeRow.id,
+        closingSprintName: activeRow.name,
+        targetSprintName:
+          unfinished.kind === "planned_sprint" ? (target?.name ?? null) : null,
+        items: withMovedTasks(activeItems, movedTasks),
+        patches,
+      }),
+      {
+        actorId: user.id,
+        action: "sprint.start",
+        targetType: "sprint",
+        targetId: sprint.id,
+        summary: `Started sprint “${sprint.name}”`,
+      },
+    ]);
     revalidateSprintCaches(existing.projectId, activeRow.id);
     revalidateSprintCaches(existing.projectId, sprint.id);
     return {
@@ -963,6 +999,7 @@ export async function closeSprint(
     where: { sprintId: existing.id },
     select: {
       id: true,
+      code: true,
       tasks: {
         where: { sprintId: existing.id },
         select: { status: true },
@@ -971,6 +1008,7 @@ export async function closeSprint(
   });
   let target: {
     id: string;
+    name: string;
     state: SprintState;
     projectId: string;
   } | null = null;
@@ -980,7 +1018,7 @@ export async function closeSprint(
         id: unfinished.targetSprintId,
         project: { workspaceId: (await getCurrentWorkspace()).id },
       },
-      select: { id: true, state: true, projectId: true },
+      select: { id: true, name: true, state: true, projectId: true },
     });
     target = row;
   }
@@ -1001,22 +1039,26 @@ export async function closeSprint(
     .filter((patch) => patch.sprintCompletedId == null)
     .map((patch) => patch.id);
 
-  await prisma.$transaction(async (tx) => {
-    await closeSprintInTx(
+  const movedTasks = await prisma.$transaction((tx) =>
+    closeSprintInTx(
       tx,
       existing.id,
       patches,
       unfinishedIds,
       closeSprintTaskTargetSprintId(unfinished),
-    );
-  });
-  await recordActivity({
-    actorId: user.id,
-    action: "sprint.close",
-    targetType: "sprint",
-    targetId: existing.id,
-    summary: `Closed sprint “${existing.name}”`,
-  });
+    ),
+  );
+  await recordActivities(
+    buildCloseSprintActivityEntries({
+      actorId: user.id,
+      closingSprintId: existing.id,
+      closingSprintName: existing.name,
+      targetSprintName:
+        unfinished.kind === "planned_sprint" ? (target?.name ?? null) : null,
+      items: withMovedTasks(items, movedTasks),
+      patches,
+    }),
+  );
   revalidateSprintCaches(existing.projectId, existing.id);
   if (unfinished.kind === "planned_sprint") {
     revalidatePath(`/sprints/${unfinished.targetSprintId}`);
@@ -1062,25 +1104,57 @@ export async function assignBacklogItems(
       );
     }
   }
-  await prisma.$transaction([
-    prisma.backlogItem.updateMany({
+  const tasksToMove = await prisma.$transaction(async (tx) => {
+    const taskMoveWhere = {
+      backlogItemId: { in: uniqueIds },
+      OR: [
+        { sprintId: null },
+        {
+          sprintId: { not: sprint.id },
+          status: { in: [...ACTIVE_TASK_STATUSES] },
+        },
+      ],
+    };
+    // Snapshot the previous sprint for the audit log, then write with the
+    // same filter so a task that changed status in between is never moved.
+    const candidates = await tx.task.findMany({
+      where: taskMoveWhere,
+      select: { id: true, code: true, sprintId: true },
+    });
+    await tx.backlogItem.updateMany({
       where: { id: { in: uniqueIds } },
       data: { sprintId: sprint.id },
-    }),
-    prisma.task.updateMany({
+    });
+    if (candidates.length === 0) return [];
+    const moved = await tx.task.updateManyAndReturn({
       where: {
-        backlogItemId: { in: uniqueIds },
-        OR: [
-          { sprintId: null },
-          {
-            sprintId: { not: sprint.id },
-            status: { in: [...ACTIVE_TASK_STATUSES] },
-          },
-        ],
+        ...taskMoveWhere,
+        id: { in: candidates.map((row) => row.id) },
       },
       data: { sprintId: sprint.id },
-    }),
-  ]);
+      select: { id: true },
+    });
+    const movedIds = new Set(moved.map((row) => row.id));
+    return candidates.filter((row) => movedIds.has(row.id));
+  });
+  const previousSprintIds = [
+    ...new Set(
+      [
+        ...items.map((item) => item.sprintId),
+        ...tasksToMove.map((task) => task.sprintId),
+      ].filter((value): value is string => value != null && value !== sprint.id),
+    ),
+  ];
+  const previousSprints =
+    previousSprintIds.length > 0
+      ? await prisma.sprint.findMany({
+          where: { id: { in: previousSprintIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+  const sprintNameById = new Map(
+    previousSprints.map((row) => [row.id, row.name]),
+  );
   await Promise.all(
     items.map(async (item) => {
       if (item.sprintId === sprint.id) return;
@@ -1104,13 +1178,41 @@ export async function assignBacklogItems(
       }
     }),
   );
-  await recordActivity({
-    actorId: user.id,
-    action: "sprint.assign",
-    targetType: "sprint",
-    targetId: sprint.id,
-    summary: `Assigned ${uniqueIds.length} item(s) to “${sprint.name}”`,
-  });
+  const assignActivityEntries: RecordActivityInput[] = [
+    {
+      actorId: user.id,
+      action: "sprint.assign",
+      targetType: "sprint",
+      targetId: sprint.id,
+      summary: `Assigned ${uniqueIds.length} item(s) to “${sprint.name}”`,
+    },
+  ];
+  for (const item of items) {
+    if (item.sprintId === sprint.id) continue;
+    const fromLabel = sprintPlaceLabel(
+      item.sprintId ? sprintNameById.get(item.sprintId) : null,
+    );
+    assignActivityEntries.push({
+      actorId: user.id,
+      action: "backlog_item.sprint_change",
+      targetType: "backlog_item",
+      targetId: item.id,
+      summary: `Moved “${item.code}” from ${fromLabel} to “${sprint.name}”`,
+    });
+  }
+  for (const task of tasksToMove) {
+    const fromLabel = sprintPlaceLabel(
+      task.sprintId ? sprintNameById.get(task.sprintId) : null,
+    );
+    assignActivityEntries.push({
+      actorId: user.id,
+      action: "task.sprint_change",
+      targetType: "task",
+      targetId: task.id,
+      summary: `Moved task “${task.code}” from ${fromLabel} to “${sprint.name}”`,
+    });
+  }
+  await recordActivities(assignActivityEntries);
   revalidateSprintCaches(sprint.projectId, sprint.id);
   for (const item of items) {
     revalidatePath(`/backlog/${item.id}`);
@@ -1130,39 +1232,57 @@ export async function unassignBacklogItems(
     throw new ServiceError("Cannot remove items from a closed sprint", 400);
   }
   const uniqueIds = [...new Set(itemIds)];
-  const removedCount = await prisma.$transaction(async (tx) => {
+  const removed = await prisma.$transaction(async (tx) => {
     const matchingItems = await tx.backlogItem.findMany({
       where: { id: { in: uniqueIds }, sprintId: sprint.id },
-      select: { id: true },
+      select: { id: true, code: true },
     });
     if (matchingItems.length === 0) {
-      return 0;
+      return { items: [], tasks: [] };
     }
     const matchingIds = matchingItems.map((item) => item.id);
     await tx.backlogItem.updateMany({
       where: { id: { in: matchingIds }, sprintId: sprint.id },
       data: { sprintId: null },
     });
-    await tx.task.updateMany({
+    const movedTasks = await tx.task.updateManyAndReturn({
       where: {
         backlogItemId: { in: matchingIds },
         sprintId: sprint.id,
         status: { in: [...ACTIVE_TASK_STATUSES] },
       },
       data: { sprintId: null },
+      select: { id: true, code: true },
     });
-    return matchingIds.length;
+    return { items: matchingItems, tasks: movedTasks };
   });
-  if (removedCount === 0) {
+  if (removed.items.length === 0) {
     throw new ServiceError("No matching sprint items to remove", 400);
   }
-  await recordActivity({
-    actorId: user.id,
-    action: "sprint.unassign",
-    targetType: "sprint",
-    targetId: sprint.id,
-    summary: `Removed ${removedCount} item(s) from “${sprint.name}”`,
-  });
+  const unassignActivityEntries: RecordActivityInput[] = [
+    {
+      actorId: user.id,
+      action: "sprint.unassign",
+      targetType: "sprint",
+      targetId: sprint.id,
+      summary: `Removed ${removed.items.length} item(s) from “${sprint.name}” to backlog`,
+    },
+    ...removed.items.map<RecordActivityInput>((item) => ({
+      actorId: user.id,
+      action: "backlog_item.sprint_change",
+      targetType: "backlog_item",
+      targetId: item.id,
+      summary: `Moved “${item.code}” from “${sprint.name}” to backlog`,
+    })),
+    ...removed.tasks.map<RecordActivityInput>((task) => ({
+      actorId: user.id,
+      action: "task.sprint_change",
+      targetType: "task",
+      targetId: task.id,
+      summary: `Moved task “${task.code}” from “${sprint.name}” to backlog`,
+    })),
+  ];
+  await recordActivities(unassignActivityEntries);
   revalidateSprintCaches(sprint.projectId, sprint.id);
   for (const id of uniqueIds) {
     revalidatePath(`/backlog/${id}`);
