@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
 import { listTaskGitLinks } from "@/lib/services/github";
+import { requireProjectPermission } from "@/lib/services/projects";
+import { getTask } from "@/lib/services/tasks";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
-    const links = await listTaskGitLinks(id);
+    const task = await getTask(id);
+    await requireProjectPermission(user, task.projectId, "tasks.view");
+    const links = await listTaskGitLinks(task.id);
     return NextResponse.json({ links });
   } catch (error) {
     if (error instanceof Response) return error;

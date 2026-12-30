@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getDashboardStats } from "@/lib/dashboard-stats";
-import { canViewDashboard } from "@/lib/permissions";
+import { userHasPermissionInAnyProject } from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 import {
   DashboardClient,
@@ -20,8 +20,13 @@ export default function DashboardPage() {
 async function DashboardContent() {
   const session = await auth();
   const user = session!.user;
-  if (!canViewDashboard(user.role as AppRole)) {
-    redirect("/report");
+  if (
+    !(await userHasPermissionInAnyProject(
+      { id: user.id, role: user.role as AppRole },
+      "reports.dashboard_view",
+    ))
+  ) {
+    redirect("/projects");
   }
 
   const {

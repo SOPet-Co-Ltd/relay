@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
+import type { SessionUser } from "@/lib/permissions";
+import { listProjectIdsWithPermission } from "@/lib/services/projects";
 import { fetchCurrentWorkspace } from "@/lib/workspace";
 import {
   parseWorkLogDateRange,
@@ -108,10 +110,43 @@ export async function getWorkLogReport(
     role?: string;
     page?: number;
   },
+  userRole?: AppRole,
 ): Promise<WorkLogReportResult> {
   const filterOptions = await getWorkLogFilterOptions();
   const page = Math.max(1, filters.page ?? 1);
   const skip = (page - 1) * WORK_LOG_PAGE_SIZE;
+
+  const allowedProjectIds = userRole
+    ? await listProjectIdsWithPermission(
+        { id: currentUserId, role: userRole } as Pick<SessionUser, "id" | "role">,
+        "work_log.view",
+      )
+    : null;
+  const visibleProjects =
+    allowedProjectIds === null
+      ? filterOptions.projects
+      : filterOptions.projects.filter((p) => allowedProjectIds.includes(p.id));
+
+  if (allowedProjectIds !== null && allowedProjectIds.length === 0) {
+    return {
+      totals: {
+        rounds: 0,
+        devMinutes: 0,
+        qaMinutes: 0,
+        pmMinutes: 0,
+        totalMinutes: 0,
+      },
+      byPerson: [],
+      myTotalMinutes: 0,
+      logs: [],
+      page: 1,
+      pageSize: WORK_LOG_PAGE_SIZE,
+      totalLogs: 0,
+      totalPages: 1,
+      users: filterOptions.users,
+      projects: [],
+    };
+  }
 
   const dateBounds = parseWorkLogDateRange({
     from: filters.from,
@@ -133,7 +168,11 @@ export async function getWorkLogReport(
       : {};
   const projectScope = {
     project: { workspaceId: filterOptions.workspaceId },
-    ...(filters.projectId ? { projectId: filters.projectId } : {}),
+    ...(filters.projectId
+      ? { projectId: filters.projectId }
+      : allowedProjectIds !== null
+        ? { projectId: { in: allowedProjectIds } }
+        : {}),
   };
 
   const where = {
@@ -271,6 +310,6 @@ export async function getWorkLogReport(
     totalLogs,
     totalPages,
     users: filterOptions.users,
-    projects: filterOptions.projects,
+    projects: visibleProjects,
   };
 }

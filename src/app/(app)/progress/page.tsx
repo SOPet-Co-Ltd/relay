@@ -7,7 +7,7 @@ import {
 } from "@/features/report/progress-report-client";
 import { ReportClient, ReportLoadingFallback } from "@/features/report/report-client";
 import { homePathForRole } from "@/lib/home-path";
-import { canViewProgress } from "@/lib/permissions";
+import { listProjectIdsWithPermission } from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 import {
   getWorkspaceProgressStats,
@@ -45,24 +45,41 @@ async function ProgressContent({
 }) {
   const [session, sp] = await Promise.all([auth(), searchParams]);
   const user = session!.user;
-  if (!canViewProgress(user.role as AppRole)) {
+  const role = user.role as AppRole;
+  const allowedProjectIds = await listProjectIdsWithPermission(
+    { id: user.id, role },
+    "progress.view",
+  );
+  if (allowedProjectIds !== null && allowedProjectIds.length === 0) {
     redirect(homePathForRole(user.role));
   }
+  const effectiveProjectParam =
+    allowedProjectIds === null
+      ? sp.project
+      : sp.project && allowedProjectIds.includes(sp.project)
+        ? sp.project
+        : allowedProjectIds[0];
 
   const weekStart = parseWeekParam(sp.week);
   const [report, effortContext, prefetchedIntake] = await Promise.all([
     getWorkspaceProgressStats(weekStart),
     loadProgressEffortContext({
-      projectId: sp.project,
+      projectId: effectiveProjectParam,
       sprintId: sp.sprint,
       releaseId: sp.release,
     }),
-    sp.project ? getTicketIntakeMetrics(sp.project) : Promise.resolve(null),
+    effectiveProjectParam
+      ? getTicketIntakeMetrics(effectiveProjectParam)
+      : Promise.resolve(null),
   ]);
   const intakeMetrics =
-    prefetchedIntake && sp.project === effortContext.project.id
+    prefetchedIntake && effectiveProjectParam === effortContext.project.id
       ? prefetchedIntake
       : await getTicketIntakeMetrics(effortContext.project.id);
+  const visibleProjects =
+    allowedProjectIds === null
+      ? effortContext.projects
+      : effortContext.projects.filter((p) => allowedProjectIds.includes(p.id));
 
   return (
     <ReportClient
@@ -80,7 +97,7 @@ async function ProgressContent({
             sprintId={effortContext.sprintId}
             releaseId={effortContext.releaseId}
             week={sp.week ? weekKey(weekStart) : null}
-            projects={effortContext.projects}
+            projects={visibleProjects}
             sprints={effortContext.sprints}
             releases={effortContext.releases}
           />

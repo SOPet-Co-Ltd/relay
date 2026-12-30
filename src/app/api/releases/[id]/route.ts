@@ -2,15 +2,17 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
 import { getRelease, updateRelease } from "@/lib/services/releases";
+import { requireProjectPermission } from "@/lib/services/projects";
 import { releaseUpdateSchema } from "@/lib/validators";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
     const result = await getRelease(id);
+    await requireProjectPermission(user, result.release.projectId, "releases.view");
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof Response) return error;

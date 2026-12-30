@@ -53,12 +53,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError, ticketTypeLabel } from "@/i18n/labels";
 import {
-  canBeginAcknowledging,
-  canCancelTicket,
-  canReleaseAcknowledging,
-  canRequestTicketInfo,
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
+import {
+  canBeginAcknowledgingWithIam,
+  canCancelTicketWithIam,
+  canReleaseAcknowledgingWithIam,
   canRespondToTicketInfo,
-  canTriageTicket,
   isTicketAcknowledgingClaimant,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -135,6 +138,7 @@ export function TicketDetailClient({
   users,
   userId,
   userRole,
+  permissions,
   requireMedia = false,
   mediaHint = "",
 }: {
@@ -142,6 +146,7 @@ export function TicketDetailClient({
   users: TicketUserOption[];
   userId: string;
   userRole: AppRole;
+  permissions?: IamPermission[];
   requireMedia?: boolean;
   mediaHint?: string;
 }) {
@@ -210,11 +215,16 @@ export function TicketDetailClient({
     !sameStringArray(intake.wireframeUrls, ticket.wireframeUrls) ||
     !sameStringArray(intake.videoUrls, ticket.videoUrls);
 
-  const canTriage = canTriageTicket(userRole);
-  const canRequest = canRequestTicketInfo(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canTriage = hasPermission(effectivePermissions, "tickets.triage");
+  const canRequest = hasPermission(
+    effectivePermissions,
+    "tickets.request_info",
+  );
   const canRespond = canRespondToTicketInfo(userId, ticket.openedById);
-  const canCancel = canCancelTicket(
-    userRole,
+  const canCancel = canCancelTicketWithIam(
+    effectivePermissions,
     userId,
     ticket.openedById,
     ticket.status,
@@ -223,9 +233,9 @@ export function TicketDetailClient({
   const canForceRelease =
     ticket.status === "ACKNOWLEDGING" &&
     !isClaimant &&
-    canReleaseAcknowledging(ticket, userId, userRole);
+    canReleaseAcknowledgingWithIam(effectivePermissions, ticket, userId);
   const showStartAcknowledging =
-    canBeginAcknowledging(userRole, ticket, userId) &&
+    canBeginAcknowledgingWithIam(effectivePermissions, ticket, userId) &&
     (ticket.status === "OPEN" || ticket.status === "NEEDS_INFO");
   const showAcknowledgingClaimant = isClaimant;
   const showAcknowledgingBanner =

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { SprintDetailClient } from "@/features/sprints/sprint-detail-client";
 import { SprintReportPanel } from "@/features/sprints/sprint-report-panel";
@@ -10,8 +10,10 @@ import type {
   SprintPlannedRef,
 } from "@/features/sprints/sprint-types";
 import { DetailLoading } from "@/components/page-loading";
+import { hasPermission } from "@/lib/iam";
 import { ServiceError } from "@/lib/services/errors";
 import { getSprintReportStats } from "@/lib/services/effort-reports";
+import { getProjectAccess } from "@/lib/services/projects";
 import { getSprint } from "@/lib/services/sprints";
 import type { AppRole } from "@/lib/types";
 
@@ -46,6 +48,19 @@ async function SprintContent({ params }: { params: Promise<{ id: string }> }) {
     throw error;
   }
 
+  const access = await getProjectAccess(
+    { id: user.id, role: user.role as AppRole },
+    result.sprint.projectId,
+  ).catch((error) => {
+    if (error instanceof ServiceError && (error.status === 403 || error.status === 404)) {
+      notFound();
+    }
+    throw error;
+  });
+  if (!hasPermission(access, "sprints.view")) {
+    redirect(`/projects/${result.sprint.projectId}`);
+  }
+
   return (
     <div className="space-y-5">
       <SprintDetailClient
@@ -54,7 +69,8 @@ async function SprintContent({ params }: { params: Promise<{ id: string }> }) {
         candidates={result.candidates as SprintBacklogItem[]}
         plannedSprints={result.plannedSprints as SprintPlannedRef[]}
         activeSprint={result.activeSprint as SprintActiveConflictRef | null}
-        userRole={user.role as AppRole}
+        userRole={access.effectiveRole}
+        permissions={access.permissions}
       />
       <SprintReportPanel report={sprintReport} />
     </div>

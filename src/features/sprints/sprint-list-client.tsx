@@ -26,7 +26,11 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
-import { canPlanSprint } from "@/lib/permissions";
+import {
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import { snapSprintHorizon } from "@/lib/sprint-schedule";
 import {
   DEFAULT_SPRINT_SORT,
@@ -76,6 +80,7 @@ export function SprintListClient({
   stateFilter,
   sort = DEFAULT_SPRINT_SORT,
   userRole,
+  permissions,
 }: {
   project: SprintProject;
   projects?: ProjectSwitcherOption[];
@@ -85,10 +90,13 @@ export function SprintListClient({
   stateFilter: StateFilter;
   sort?: SprintSort;
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
-  const canPlan = canPlanSprint(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canPlan = hasPermission(effectivePermissions, "sprints.manage");
   const seed = cadence ?? defaults;
   const [startNumber, setStartNumber] = useState(String(seed.startNumber));
   const [startDate, setStartDate] = useState(seed.startDate ?? "");

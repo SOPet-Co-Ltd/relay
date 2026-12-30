@@ -33,6 +33,7 @@ export type ProjectSummaryItem = {
   activeSprint: { id: string; name: string } | null;
   myMembership?: {
     role: string;
+    iamRoleName?: string;
     customRoleName: string;
     visibleSections: string[];
   } | null;
@@ -305,6 +306,7 @@ export function ProjectsListClient({
                   <div>
                     <Badge>
                       {project.myMembership.customRoleName.trim() ||
+                        project.myMembership.iamRoleName?.trim() ||
                         roleLabel(project.myMembership.role, t)}
                     </Badge>
                   </div>

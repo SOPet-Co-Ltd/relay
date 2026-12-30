@@ -18,14 +18,13 @@ import {
 import { prisma } from "@/lib/db";
 import { parseOptionalCalendarDate } from "@/lib/issue-dates";
 import { createNotification, notifyUsers } from "@/lib/notifications";
+import { hasPermission } from "@/lib/iam";
 import {
-  canAssignTask,
-  canClaimTask,
-  canCreateBacklogTask,
-  canDeleteTask,
-  canPullBacklogItem,
-  canReleaseTask,
-  canTestTask,
+  canAssignTaskWithIam,
+  canClaimTaskWithIam,
+  canDeleteTaskWithIam,
+  canHandoffToQaWithIam,
+  canReleaseTaskWithIam,
   type SessionUser,
 } from "@/lib/permissions";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
@@ -34,6 +33,8 @@ import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
   getProject,
+  getProjectAccess,
+  requireProjectPermission,
 } from "@/lib/services/projects";
 import { formatBacklogTaskCode, formatTaskCode } from "@/lib/task-code";
 import { nextWorkLogRound, summarizeWorkLogs } from "@/lib/task-work-log";
@@ -555,6 +556,7 @@ export async function listTasks(filters: {
   status?: string;
   kind?: "PBI" | "BUG";
   ownerId?: string;
+  allowedProjectIds?: string[] | null;
 }) {
   if (!filters.projectId && !filters.sprintId) {
     throw new ServiceError("project or sprint is required", 400);
@@ -566,7 +568,11 @@ export async function listTasks(filters: {
   const tasks = await prisma.task.findMany({
     where: {
       project: { workspaceId: workspace.id },
-      ...(filters.projectId ? { projectId: filters.projectId } : {}),
+      ...(filters.projectId
+        ? { projectId: filters.projectId }
+        : filters.allowedProjectIds != null
+          ? { projectId: { in: filters.allowedProjectIds } }
+          : {}),
       ...(filters.sprintId ? { sprintId: filters.sprintId } : {}),
       ...(filters.status && isTaskStatus(filters.status)
         ? { status: filters.status }
@@ -764,12 +770,6 @@ export async function createBacklogTask(
   backlogItemId: string,
   input: TaskCreateInput = {},
 ) {
-  if (!canCreateBacklogTask(user.role)) {
-    throw new ServiceError(
-      "Only QA, developers, PM, and admins can create tasks",
-      403,
-    );
-  }
   const workspace = await getCurrentWorkspace();
   const item = await prisma.backlogItem.findFirst({
     where: { id: backlogItemId, project: { workspaceId: workspace.id } },
@@ -781,6 +781,12 @@ export async function createBacklogTask(
   if (!item) {
     throw new ServiceError("Backlog item not found", 404);
   }
+  const access = await requireProjectPermission(
+    user,
+    item.projectId,
+    "tasks.create",
+    "You do not have permission to create tasks in this project",
+  );
   assertProjectAcceptsWrites(item.project);
 
   const ownerId =
@@ -806,14 +812,16 @@ export async function createBacklogTask(
   try {
     if (bypassActorLimit) {
       assertCanCreateTaskBase({
-        role: user.role,
+        role: access.effectiveRole,
+        permissions: access.permissions,
         projectStatus: item.project.status,
         sprintState: item.sprint?.state ?? null,
       });
       decision = { action: "create" };
     } else {
       decision = assertCanCreateTask({
-        role: user.role,
+        role: access.effectiveRole,
+        permissions: access.permissions,
         projectStatus: item.project.status,
         itemSprintId: item.sprintId,
         sprintState: item.sprint?.state ?? null,
@@ -827,9 +835,9 @@ export async function createBacklogTask(
   }
 
   const kind: TaskKind =
-    input.kind && isTaskKind(input.kind) && user.role === "ADMIN"
+    input.kind && isTaskKind(input.kind) && access.isAdmin
       ? input.kind
-      : taskKindForRole(user.role);
+      : taskKindForRole(access.effectiveRole);
 
   try {
     if (decision.action === "reopen") {
@@ -880,7 +888,7 @@ export async function createBacklogTask(
           projectId: item.projectId,
           ownerId,
           kind,
-          title: input.title?.trim() || defaultTaskTitle(kind, user.role),
+          title: input.title?.trim() || defaultTaskTitle(kind, access.effectiveRole),
           description:
             input.description?.trim() || defaultTaskDetails(item),
           relatedLinks: input.relatedLinks ?? [],
@@ -924,12 +932,6 @@ export async function createBacklogTasks(
   if (inputs.length === 0) {
     throw new ServiceError("At least one task is required", 400);
   }
-  if (!canCreateBacklogTask(user.role)) {
-    throw new ServiceError(
-      "Only QA, developers, PM, and admins can create tasks",
-      403,
-    );
-  }
   const workspace = await getCurrentWorkspace();
   const item = await prisma.backlogItem.findFirst({
     where: { id: backlogItemId, project: { workspaceId: workspace.id } },
@@ -941,10 +943,17 @@ export async function createBacklogTasks(
   if (!item) {
     throw new ServiceError("Backlog item not found", 404);
   }
+  const access = await requireProjectPermission(
+    user,
+    item.projectId,
+    "tasks.create",
+    "You do not have permission to create tasks in this project",
+  );
   assertProjectAcceptsWrites(item.project);
   try {
     assertCanCreateTaskBase({
-      role: user.role,
+      role: access.effectiveRole,
+      permissions: access.permissions,
       projectStatus: item.project.status,
       sprintState: item.sprint?.state ?? null,
     });
@@ -965,9 +974,9 @@ export async function createBacklogTasks(
   const prepared = inputs.map((input) => {
     const ownerId = input.ownerId === undefined ? user.id : input.ownerId;
     const kind: TaskKind =
-      input.kind && isTaskKind(input.kind) && user.role === "ADMIN"
+      input.kind && isTaskKind(input.kind) && access.isAdmin
         ? input.kind
-        : taskKindForRole(user.role);
+        : taskKindForRole(access.effectiveRole);
     const { startDate, status } = resolveTaskStartAndStatus(
       kind,
       ownerId,
@@ -976,7 +985,7 @@ export async function createBacklogTasks(
     return {
       ownerId,
       kind,
-      title: input.title?.trim() || defaultTaskTitle(kind, user.role),
+      title: input.title?.trim() || defaultTaskTitle(kind, access.effectiveRole),
       description: input.description?.trim() || defaultTaskDetails(item),
       relatedLinks: input.relatedLinks ?? [],
       status,
@@ -1034,12 +1043,6 @@ export async function pullBacklogItem(
   user: SessionUser,
   backlogItemId: string,
 ) {
-  if (!canPullBacklogItem(user.role)) {
-    throw new ServiceError(
-      "Only delivery roles and admins can pull backlog items",
-      403,
-    );
-  }
   return createBacklogTask(user, backlogItemId);
 }
 
@@ -1049,6 +1052,7 @@ export async function updateTask(
   input: TaskUpdateInput,
 ) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   const keys = Object.entries(input).filter(([, value]) => value !== undefined);
   if (keys.length === 0) {
     throw new ServiceError("Nothing to update", 400);
@@ -1056,7 +1060,12 @@ export async function updateTask(
   const hasNonOwnerUpdates = keys.some(([key]) => key !== "ownerId");
   if (hasNonOwnerUpdates) {
     try {
-      assertCanUpdateTaskFields(user, existing.ownerId, existing.project.status);
+      assertCanUpdateTaskFields(
+        user,
+        existing.ownerId,
+        existing.project.status,
+        access.permissions,
+      );
     } catch (error) {
       wrapPull(error);
     }
@@ -1069,12 +1078,12 @@ export async function updateTask(
   const wantsOwnerChange = requestedOwnerId !== undefined;
   if (requestedOwnerId !== undefined) {
     if (requestedOwnerId === null) {
-      if (!canReleaseTask(user.role, existing.ownerId, user.id)) {
+      if (!canReleaseTaskWithIam(access, existing.ownerId, user.id)) {
         throw new ServiceError("You cannot release this task", 403);
       }
       nextOwnerId = null;
     } else {
-      if (!canAssignTask(user.role, existing.ownerId, user.id)) {
+      if (!canAssignTaskWithIam(access, existing.ownerId, user.id)) {
         throw new ServiceError("You cannot assign this task", 403);
       }
       const valid = await resolveValidOwnerIds([requestedOwnerId]);
@@ -1150,8 +1159,9 @@ export async function updateTask(
 
 export async function deleteTask(user: SessionUser, id: string) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   assertProjectAcceptsWrites(existing.project);
-  if (!canDeleteTask(user.role, existing.ownerId, user.id)) {
+  if (!canDeleteTaskWithIam(access, existing.ownerId, user.id)) {
     throw new ServiceError("You cannot delete this task", 403);
   }
   await prisma.task.delete({ where: { id } });
@@ -1185,9 +1195,11 @@ export async function changeTaskStatus(
   },
 ) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   try {
     assertCanChangeTaskStatus({
-      role: user.role,
+      role: access.effectiveRole,
+      permissions: access.permissions,
       ownerId: existing.ownerId,
       userId: user.id,
       from: existing.status,
@@ -1223,8 +1235,8 @@ export async function changeTaskStatus(
 
   let qaEffortUpdate: number | undefined;
   if (status === "DONE" || status === "FAILED_QA") {
-    if (!canTestTask(user.role)) {
-      throw new ServiceError("Only QA and admins can record a QA result", 403);
+    if (!hasPermission(access, "tasks.qa_review")) {
+      throw new ServiceError("You do not have permission to record a QA result", 403);
     }
     if (existing.kind === "QA") {
       const tcCount = await prisma.testCase.count({
@@ -1322,7 +1334,7 @@ export async function changeTaskStatus(
       sprintId: existing.sprintId,
       projectId: existing.projectId,
       actorId: user.id,
-      role: user.role,
+      role: access.effectiveRole,
       action: "DEV_HANDOFF",
       effortMinutes: devEffortUpdate,
       note: input?.note,
@@ -1334,7 +1346,7 @@ export async function changeTaskStatus(
       sprintId: existing.sprintId,
       projectId: existing.projectId,
       actorId: user.id,
-      role: user.role,
+      role: access.effectiveRole,
       action: status === "DONE" ? "QA_PASS" : "QA_FAIL",
       effortMinutes: qaEffortUpdate,
       note: input?.note,
@@ -1358,10 +1370,12 @@ export async function handoffTaskToQa(
   input: { developerEffortHours?: number },
 ) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   let nextStatus: TaskStatus;
   try {
     nextStatus = assertCanHandoffToQa({
-      role: user.role,
+      role: access.effectiveRole,
+      permissions: access.permissions,
       ownerId: existing.ownerId,
       userId: user.id,
       from: existing.status,
@@ -1407,10 +1421,12 @@ export async function recordTaskQaResult(
   },
 ) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   let nextStatus: TaskStatus;
   try {
     nextStatus = assertCanRecordQaResult({
-      role: user.role,
+      role: access.effectiveRole,
+      permissions: access.permissions,
       from: existing.status,
       result: input.result,
       projectStatus: existing.project.status,
@@ -1491,7 +1507,7 @@ export async function recordTaskQaResult(
     sprintId: existing.sprintId,
     projectId: existing.projectId,
     actorId: user.id,
-    role: user.role,
+    role: access.effectiveRole,
     action: input.result === "pass" ? "QA_PASS" : "QA_FAIL",
     effortMinutes: qaEffort,
     note: input.note,
@@ -1517,8 +1533,14 @@ export async function completeDevTask(
   input: { effortMinutes: number },
 ) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   try {
-    assertCanUpdateTaskFields(user, existing.ownerId, existing.project.status);
+    assertCanUpdateTaskFields(
+      user,
+      existing.ownerId,
+      existing.project.status,
+      access.permissions,
+    );
   } catch (error) {
     wrapPull(error);
   }
@@ -1552,7 +1574,7 @@ export async function completeDevTask(
     sprintId: existing.sprintId,
     projectId: existing.projectId,
     actorId: user.id,
-    role: user.role,
+    role: access.effectiveRole,
     action: "DEV_COMPLETE",
     effortMinutes: effort,
   });
@@ -1580,11 +1602,11 @@ export async function sendTaskToQa(
   input: { effortMinutes: number; note?: string; title?: string },
 ) {
   const existing = await getTaskRow(id);
-  try {
-    assertCanUpdateTaskFields(user, existing.ownerId, existing.project.status);
-  } catch (error) {
-    wrapPull(error);
+  const access = await getProjectAccess(user, existing.projectId);
+  if (!canHandoffToQaWithIam(access, existing.ownerId, user.id)) {
+    throw new ServiceError("You do not have permission to hand off to QA", 403);
   }
+  assertProjectAcceptsWrites(existing.project);
   if (existing.kind === "QA") {
     throw new ServiceError("QA tasks cannot be sent to QA again", 400);
   }
@@ -1682,7 +1704,7 @@ export async function sendTaskToQa(
     sprintId: existing.sprintId,
     projectId: existing.projectId,
     actorId: user.id,
-    role: user.role,
+    role: access.effectiveRole,
     action: "DEV_HANDOFF",
     effortMinutes: effort,
     note: input.note,
@@ -1708,14 +1730,15 @@ export async function sendTaskToQa(
   };
 }
 
-/** Claim an unassigned QA task so it is owned by the current QA user. */
+/** Claim an unassigned task so it is owned by the current user. */
 export async function claimTask(user: SessionUser, id: string) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   assertProjectAcceptsWrites(existing.project);
   if (existing.ownerId !== null) {
     throw new ServiceError("This task is already assigned", 409);
   }
-  if (!canClaimTask(user.role, existing.kind, existing.ownerId)) {
+  if (!canClaimTaskWithIam(access, existing.ownerId)) {
     throw new ServiceError("You cannot claim this task", 403);
   }
   const task = await prisma.task.update({
@@ -1745,10 +1768,12 @@ export async function resendTaskToDeveloper(
   input: { qaEffortMinutes: number; note: string },
 ) {
   const existing = await getTaskRow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   let nextQaStatus: TaskStatus;
   try {
     nextQaStatus = assertCanRecordQaResult({
-      role: user.role,
+      role: access.effectiveRole,
+      permissions: access.permissions,
       from: existing.status,
       result: "fail",
       projectStatus: existing.project.status,
@@ -1830,7 +1855,7 @@ export async function resendTaskToDeveloper(
     sprintId: existing.sprintId,
     projectId: existing.projectId,
     actorId: user.id,
-    role: user.role,
+    role: access.effectiveRole,
     action: "QA_RESEND_TO_DEV",
     effortMinutes: qaEffort,
     note,

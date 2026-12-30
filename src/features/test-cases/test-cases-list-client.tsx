@@ -41,7 +41,11 @@ import {
   type AppTestCasePriority,
   type AppTestCaseStatus,
 } from "@/lib/types";
-import { canManageTestCases } from "@/lib/permissions";
+import {
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import { buttonVariants } from "@/components/ui/button";
 import { FilterChipButton, FilterChipLink } from "@/components/ui/filter-chip";
 import { SearchInput } from "@/components/ui/search-input";
@@ -172,6 +176,7 @@ export function TestCasesListClient({
   filterBase,
   sp,
   userRole,
+  permissions,
 }: {
   testCases: TestCaseListItem[];
   total: number;
@@ -196,16 +201,20 @@ export function TestCasesListClient({
   };
   project?: { id: string; key: string; name: string };
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
   const basePath = project ? `/projects/${project.id}/test-cases` : "/test-cases";
   const newHref = project
     ? `/test-cases/new?project=${project.id}&returnTo=${encodeURIComponent(basePath)}`
     : "/test-cases/new";
   const detailHref = (id: string) =>
     project ? `/test-cases/${id}?project=${project.id}` : `/test-cases/${id}`;
-  const canManage = canManageTestCases(userRole);
+  const canCreate = hasPermission(effectivePermissions, "test_cases.create");
+  const canManage = hasPermission(effectivePermissions, "test_cases.edit");
   const [q, setQ] = useState(sp.q ?? "");
   const [prevSpQ, setPrevSpQ] = useState(sp.q);
   const [rows, setRows] = useState(initialRows);
@@ -439,7 +448,7 @@ export function TestCasesListClient({
         title={t("testCases.title")}
         description={t("testCases.subtitle")}
         actions={
-          canManage ? (
+          canCreate ? (
             <Link
               href={newHref}
               className={cn(buttonVariants(), "w-full shrink-0 sm:w-auto")}

@@ -21,7 +21,13 @@ async function AdminUsersContent() {
       role: true,
       active: true,
       createdAt: true,
-      _count: { select: { issuesCreated: true, issuesAssigned: true } },
+      _count: {
+        select: {
+          issuesCreated: true,
+          issuesAssigned: true,
+          projectMemberships: true,
+        },
+      },
     },
   });
 

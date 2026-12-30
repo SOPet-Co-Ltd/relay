@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { messageSchema } from "@/lib/validators";
+import { getBacklogItem } from "@/lib/services/backlog";
 import {
   listThreadMessages,
   postThreadMessage,
   resolveBacklogThread,
 } from "@/lib/services/chat";
 import { ServiceError } from "@/lib/services/errors";
+import { requireProjectPermission } from "@/lib/services/projects";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
-    const thread = await resolveBacklogThread(id);
+    const item = await getBacklogItem(id);
+    await requireProjectPermission(user, item.projectId, "backlog.view");
+    const thread = await resolveBacklogThread(item.id);
     const { searchParams } = new URL(req.url);
     const result = await listThreadMessages(thread, {
       before: searchParams.get("before"),

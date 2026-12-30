@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { IAM_PERMISSIONS } from "@/lib/iam";
 import { PROJECT_ROLE_VALUES, PROJECT_SECTIONS } from "@/lib/project-access";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
@@ -14,7 +15,10 @@ type Ctx = { params: Promise<{ id: string }> };
 const projectMemberItemSchema = z.object({
   userId: z.string().min(1),
   role: z.enum(PROJECT_ROLE_VALUES),
+  iamRoleId: z.string().min(1).nullable().optional(),
   customRoleName: z.string().trim().max(40).optional().default(""),
+  useCustomPermissions: z.boolean().optional(),
+  permissions: z.array(z.enum(IAM_PERMISSIONS)).optional(),
   visibleSections: z.array(z.enum(PROJECT_SECTIONS)).optional(),
 });
 

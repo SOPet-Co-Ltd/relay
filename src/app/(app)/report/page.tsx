@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getQaReportStats } from "@/lib/qa-report-stats";
-import { canViewQaReport } from "@/lib/permissions";
+import { userHasPermissionInAnyProject } from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 import { ReportClient, ReportLoadingFallback } from "@/features/report/report-client";
 import {
@@ -23,8 +23,13 @@ export default function ReportPage() {
 async function ReportContent() {
   const session = await auth();
   const user = session!.user;
-  if (!canViewQaReport(user.role as AppRole)) {
-    redirect("/dashboard");
+  if (
+    !(await userHasPermissionInAnyProject(
+      { id: user.id, role: user.role as AppRole },
+      "reports.qa_view",
+    ))
+  ) {
+    redirect("/projects");
   }
 
   const workspace = await getCurrentWorkspace();

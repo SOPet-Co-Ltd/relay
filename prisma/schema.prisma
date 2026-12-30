@@ -456,6 +456,29 @@ model Workspace {
   updatedAt         DateTime           @updatedAt
   projects          Project[]
   githubConnections GitHubConnection[]
+  iamRoles          IamRole[]
+}
+
+model IamRole {
+  id          String   @id @default(cuid())
+  workspaceId String
+  slug        String
+  name        String
+  description String   @default("")
+  /// Built-in preset key ("QA" | "DEVELOPER" | "PM" | "MANAGEMENT"), or null for custom roles.
+  builtInKey  Role?
+  /// Workflow behavior (default task kind & QA reporting effort rule).
+  baseRole    Role     @default(DEVELOPER)
+  permissions String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  memberships ProjectMember[]
+
+  @@unique([workspaceId, slug])
+  @@unique([workspaceId, builtInKey])
+  @@index([workspaceId])
 }
 
 model Project {
@@ -493,21 +516,26 @@ model Project {
 }
 
 model ProjectMember {
-  id              String   @id @default(cuid())
-  projectId       String
-  userId          String
-  role            Role     @default(DEVELOPER)
-  customRoleName  String   @default("")
-  visibleSections String[] @default(["tickets", "backlog", "sprints", "board", "releases", "test_cases"])
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @default(now()) @updatedAt
+  id                   String   @id @default(cuid())
+  projectId            String
+  userId               String
+  role                 Role     @default(DEVELOPER)
+  iamRoleId            String?
+  customRoleName       String   @default("")
+  visibleSections      String[] @default(["tickets", "backlog", "sprints", "board", "releases", "test_cases"])
+  permissions          String[] @default([])
+  useCustomPermissions Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @default(now()) @updatedAt
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  iamRole IamRole? @relation(fields: [iamRoleId], references: [id], onDelete: SetNull)
 
   @@unique([projectId, userId])
   @@index([projectId])
   @@index([userId])
+  @@index([iamRoleId])
 }
 
 model Ticket {

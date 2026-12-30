@@ -168,6 +168,8 @@ export function PlanningWorkspaceClient({
   users,
   currentUserId,
   canManage,
+  canManagePhases: canManagePhasesProp,
+  canManageRequirements: canManageRequirementsProp,
   canCreatePbi,
   initialTab = "hierarchy",
   initialFrId = null,
@@ -181,11 +183,15 @@ export function PlanningWorkspaceClient({
   users: TicketUserOption[];
   currentUserId: string;
   canManage: boolean;
+  canManagePhases?: boolean;
+  canManageRequirements?: boolean;
   canCreatePbi: boolean;
   initialTab?: PlanningTab;
   initialFrId?: string | null;
   todayIso?: string;
 }) {
+  const canManagePhases = canManagePhasesProp ?? canManage;
+  const canManageRequirements = canManageRequirementsProp ?? canManage;
   const t = useT();
   const router = useRouter();
 
@@ -789,21 +795,25 @@ export function PlanningWorkspaceClient({
         title={t("planning.title")}
         description={t("planning.subtitle")}
         actions={
-          canManage ? (
+          canManagePhases || canManageRequirements ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => openCreateFr("")}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("requirements.newRequirement")}
-              </Button>
-              <Button type="button" size="sm" onClick={openCreatePhase}>
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("phases.newPhase")}
-              </Button>
+              {canManageRequirements ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openCreateFr("")}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("requirements.newRequirement")}
+                </Button>
+              ) : null}
+              {canManagePhases ? (
+                <Button type="button" size="sm" onClick={openCreatePhase}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("phases.newPhase")}
+                </Button>
+              ) : null}
             </div>
           ) : null
         }
@@ -951,7 +961,7 @@ export function PlanningWorkspaceClient({
                     </button>
 
                     <div className="flex shrink-0 items-center gap-1">
-                      {canManage ? (
+                      {canManagePhases ? (
                         <>
                           <Button
                             type="button"
@@ -1029,7 +1039,7 @@ export function PlanningWorkspaceClient({
                       {phase.functionalRequirements.length === 0 ? (
                         <div className="flex items-center justify-between gap-2 px-4 py-3 text-[12px] text-[var(--muted)]">
                           <span>{t("phases.noLinkedFrs")}</span>
-                          {canManage ? (
+                          {canManageRequirements ? (
                             <button
                               type="button"
                               onClick={() => openCreateFr(phase.id)}
@@ -1092,7 +1102,7 @@ export function PlanningWorkspaceClient({
                                         {t("planning.addPbiShort")}
                                       </Button>
                                     ) : null}
-                                    {canManage && fullFr ? (
+                                    {canManageRequirements && fullFr ? (
                                       <>
                                         <Button
                                           type="button"
@@ -1222,7 +1232,7 @@ export function PlanningWorkspaceClient({
                       {t("planning.unassignedFrs")} ({unassignedFrs.length})
                     </h2>
                   </button>
-                  {canManage ? (
+                  {canManageRequirements ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -1285,7 +1295,7 @@ export function PlanningWorkspaceClient({
                                 {t("planning.addPbiShort")}
                               </Button>
                             ) : null}
-                            {canManage ? (
+                            {canManageRequirements ? (
                               <>
                                 <Button
                                   type="button"
@@ -1459,7 +1469,7 @@ export function PlanningWorkspaceClient({
                     <th scope="col" className="px-3 py-2.5 whitespace-nowrap">
                       {t("requirements.colLinkedPbi")}
                     </th>
-                    {canManage || canCreatePbi ? (
+                    {canManageRequirements || canCreatePbi ? (
                       <th scope="col" className="px-4 py-2.5 text-right">
                         <span className="sr-only">{t("admin.colAction")}</span>
                       </th>
@@ -1534,7 +1544,7 @@ export function PlanningWorkspaceClient({
                           ) : null}
                         </div>
                       </td>
-                      {canManage ? (
+                      {canManageRequirements ? (
                         <td className="px-4 py-2.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
                             <Button
@@ -1848,7 +1858,7 @@ export function PlanningWorkspaceClient({
       ) : null}
 
       {/* MODAL 1: PHASE CREATE / EDIT */}
-      {canManage ? (
+      {canManagePhases ? (
         <Dialog open={phaseDialogOpen} onOpenChange={setPhaseDialogOpen}>
           <DialogContent className="flex max-h-[90dvh] w-[min(42rem,calc(100vw-2rem))] flex-col overflow-hidden p-0">
             <div className="border-b border-[var(--border)] px-5 py-4">
@@ -2053,7 +2063,7 @@ export function PlanningWorkspaceClient({
       ) : null}
 
       {/* MODAL 2: SIMPLIFIED FR CREATE / EDIT */}
-      {canManage ? (
+      {canManageRequirements ? (
         <Dialog open={frDialogOpen} onOpenChange={setFrDialogOpen}>
           <DialogContent className="flex max-h-[90dvh] w-[min(42rem,calc(100vw-2rem))] flex-col overflow-hidden p-0">
             <div className="border-b border-[var(--border)] px-5 py-4">
@@ -2844,7 +2854,7 @@ export function PlanningWorkspaceClient({
               </div>
 
               <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3">
-                {canManage ? (
+                {canManageRequirements ? (
                   <Button
                     type="button"
                     variant="secondary"

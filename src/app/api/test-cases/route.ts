@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
-import { canViewTestCases } from "@/lib/permissions";
 import { testCaseCreateSchema } from "@/lib/validators";
+import {
+  listProjectIdsWithPermission,
+  requireProjectPermission,
+  userHasPermissionInAnyProject,
+} from "@/lib/services/projects";
 import { createTestCase, listTestCases } from "@/lib/services/test-cases";
 import { ServiceError } from "@/lib/services/errors";
 
 export async function GET(req: Request) {
   try {
     const user = await requireSession();
-    if (!canViewTestCases(user.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status") ?? undefined;
     const suite = searchParams.get("suite") ?? undefined;
@@ -20,6 +21,18 @@ export async function GET(req: Request) {
     const taskId = searchParams.get("taskId") ?? undefined;
     const backlogItemId = searchParams.get("backlogItemId") ?? undefined;
     const projectId = searchParams.get("projectId") ?? undefined;
+    let allowedProjectIds: string[] | null = null;
+    if (projectId) {
+      await requireProjectPermission(user, projectId, "test_cases.view");
+    } else {
+      if (!(await userHasPermissionInAnyProject(user, "test_cases.view"))) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      allowedProjectIds = await listProjectIdsWithPermission(
+        user,
+        "test_cases.view",
+      );
+    }
     const page = Math.max(
       1,
       Number.parseInt(searchParams.get("page") ?? "1", 10) || 1,
@@ -35,10 +48,17 @@ export async function GET(req: Request) {
       taskId,
       backlogItemId,
       projectId,
+      allowedProjectIds,
     });
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof Response) return error;
+    if (error instanceof ServiceError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     return NextResponse.json(
       { error: "Failed to list test cases" },
       { status: 500 },

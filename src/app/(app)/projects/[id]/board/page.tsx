@@ -106,7 +106,8 @@ async function BoardContent({
       ownerFilter={ownerId ?? ""}
       query={q ?? ""}
       view={view}
-      userRole={user.role as AppRole}
+      userRole={access.effectiveRole}
+      permissions={access.permissions}
       userId={user.id}
     />
   );

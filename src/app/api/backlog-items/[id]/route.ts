@@ -2,15 +2,17 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
 import { getBacklogItem, updateBacklogItem } from "@/lib/services/backlog";
+import { requireProjectPermission } from "@/lib/services/projects";
 import { backlogItemUpdateSchema } from "@/lib/validators";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
     const item = await getBacklogItem(id);
+    await requireProjectPermission(user, item.projectId, "backlog.view");
     return NextResponse.json({ item });
   } catch (error) {
     if (error instanceof Response) return error;

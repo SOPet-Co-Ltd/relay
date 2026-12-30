@@ -10,6 +10,7 @@ import { notifyUsers } from "@/lib/notifications";
 import { canChat, type SessionUser } from "@/lib/permissions";
 import { resolveBacklogItemId, resolveIssueId } from "@/lib/resolve-issue-id";
 import { ServiceError } from "@/lib/services/errors";
+import { requireProjectPermission } from "@/lib/services/projects";
 import { getCurrentWorkspace, issueInWorkspaceWhere } from "@/lib/workspace";
 
 const DEFAULT_LIMIT = 50;
@@ -30,6 +31,7 @@ async function assertWorkspaceBacklogItem(id: string) {
     where: { id, project: { workspaceId: workspace.id } },
     select: {
       id: true,
+      projectId: true,
       code: true,
       title: true,
       issueId: true,
@@ -49,6 +51,7 @@ async function assertWorkspaceTask(id: string) {
     where: { id, project: { workspaceId: workspace.id } },
     select: {
       id: true,
+      projectId: true,
       description: true,
       ownerId: true,
       backlogItem: { select: { code: true, title: true } },
@@ -168,10 +171,6 @@ export async function postThreadMessage(
   thread: ChatThread,
   body: string,
 ) {
-  if (!canChat(user.role)) {
-    throw new ServiceError("Forbidden", 403);
-  }
-
   let recipients: string[] = [];
   let targetType = "issue";
   let targetId = "";
@@ -183,6 +182,12 @@ export async function postThreadMessage(
 
   if (thread.kind === "backlog_item") {
     const item = await assertWorkspaceBacklogItem(thread.backlogItemId);
+    await requireProjectPermission(
+      user,
+      item.projectId,
+      "backlog.comment",
+      "You do not have permission to comment on backlog items",
+    );
     recipients = [item.createdById, item.assigneeId].filter(
       (id): id is string => Boolean(id) && id !== user.id,
     );
@@ -193,6 +198,12 @@ export async function postThreadMessage(
     notifyBacklogItemId = item.id;
   } else if (thread.kind === "task") {
     const task = await assertWorkspaceTask(thread.taskId);
+    await requireProjectPermission(
+      user,
+      task.projectId,
+      "tasks.comment",
+      "You do not have permission to comment on tasks",
+    );
     recipients = task.ownerId && task.ownerId !== user.id ? [task.ownerId] : [];
     targetType = "task";
     targetId = task.id;
@@ -203,6 +214,9 @@ export async function postThreadMessage(
     summary = `Posted a message on task for ${label}`;
     notifyTaskId = task.id;
   } else {
+    if (!canChat(user.role)) {
+      throw new ServiceError("Forbidden", 403);
+    }
     const issue = await assertWorkspaceIssue(thread.issueId);
     recipients = [issue.createdById, issue.assigneeId].filter(
       (id): id is string => Boolean(id) && id !== user.id,

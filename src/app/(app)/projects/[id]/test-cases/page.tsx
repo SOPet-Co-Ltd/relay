@@ -125,7 +125,8 @@ async function ProjectTestCasesContent({
       suites={result.suites}
       filterBase={filterSp}
       sp={filterSp}
-      userRole={user.role as AppRole}
+      userRole={access.effectiveRole}
+      permissions={access.permissions}
     />
   );
 }

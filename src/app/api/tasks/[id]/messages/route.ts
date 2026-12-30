@@ -7,14 +7,18 @@ import {
   resolveTaskThread,
 } from "@/lib/services/chat";
 import { ServiceError } from "@/lib/services/errors";
+import { requireProjectPermission } from "@/lib/services/projects";
+import { getTask } from "@/lib/services/tasks";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
-    const thread = await resolveTaskThread(id);
+    const task = await getTask(id);
+    await requireProjectPermission(user, task.projectId, "tasks.view");
+    const thread = await resolveTaskThread(task.id);
     const { searchParams } = new URL(req.url);
     const result = await listThreadMessages(thread, {
       before: searchParams.get("before"),

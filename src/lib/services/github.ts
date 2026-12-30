@@ -33,13 +33,16 @@ import {
 import { createNotification } from "@/lib/notifications";
 import {
   canManageGitIntegrations,
-  canManageProjectRepos,
-  canManageTaskGit,
-  canSyncTaskGit,
+  canManageTaskGitWithIam,
   type SessionUser,
 } from "@/lib/permissions";
 import type { TaskStatus } from "@/lib/pull-task";
 import { ServiceError } from "@/lib/services/errors";
+import {
+  getProjectAccess,
+  requireProjectPermission,
+  userHasPermissionInAnyProject,
+} from "@/lib/services/projects";
 import { getCurrentWorkspace } from "@/lib/workspace";
 import type {
   githubConnectionUpsertSchema,
@@ -440,8 +443,8 @@ export async function listGitHubConnectionRepos(
   user: SessionUser,
   id: string,
 ) {
-  if (!canManageProjectRepos(user.role)) {
-    throw new ServiceError("Only admins and PMs can list GitHub repositories", 403);
+  if (!(await userHasPermissionInAnyProject(user, "git.manage_repos"))) {
+    throw new ServiceError("You do not have permission to list GitHub repositories", 403);
   }
   const workspace = await getCurrentWorkspace();
   const connection = await prisma.gitHubConnection.findFirst({
@@ -480,9 +483,12 @@ export async function attachProjectRepository(
   projectId: string,
   input: RepoCreateInput,
 ): Promise<ProjectRepositoryView> {
-  if (!canManageProjectRepos(user.role)) {
-    throw new ServiceError("Only admins and PMs can manage project repositories", 403);
-  }
+  await requireProjectPermission(
+    user,
+    projectId,
+    "git.manage_repos",
+    "You do not have permission to manage project repositories",
+  );
   const workspace = await getCurrentWorkspace();
   const [project, connection] = await Promise.all([
     prisma.project.findFirst({ where: { id: projectId, workspaceId: workspace.id } }),
@@ -564,9 +570,12 @@ export async function updateProjectRepository(
   repoId: string,
   input: RepoUpdateInput,
 ): Promise<ProjectRepositoryView> {
-  if (!canManageProjectRepos(user.role)) {
-    throw new ServiceError("Only admins and PMs can manage project repositories", 403);
-  }
+  await requireProjectPermission(
+    user,
+    projectId,
+    "git.manage_repos",
+    "You do not have permission to manage project repositories",
+  );
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.projectRepository.findFirst({
     where: { id: repoId, projectId, project: { workspaceId: workspace.id } },
@@ -615,9 +624,12 @@ export async function detachProjectRepository(
   projectId: string,
   repoId: string,
 ): Promise<void> {
-  if (!canManageProjectRepos(user.role)) {
-    throw new ServiceError("Only admins and PMs can manage project repositories", 403);
-  }
+  await requireProjectPermission(
+    user,
+    projectId,
+    "git.manage_repos",
+    "You do not have permission to manage project repositories",
+  );
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.projectRepository.findFirst({
     where: { id: repoId, projectId, project: { workspaceId: workspace.id } },
@@ -742,7 +754,8 @@ export async function createTaskBranch(
     },
   });
   if (!task) throw new ServiceError("Task not found", 404);
-  if (!canManageTaskGit(user.role, task.ownerId, user.id)) {
+  const access = await getProjectAccess(user, task.projectId);
+  if (!canManageTaskGitWithIam(access, task.ownerId, user.id)) {
     throw new ServiceError("You cannot create branches for this task", 403);
   }
 
@@ -836,7 +849,8 @@ export async function createOrLinkTaskPr(
     },
   });
   if (!task) throw new ServiceError("Task not found", 404);
-  if (!canManageTaskGit(user.role, task.ownerId, user.id)) {
+  const access = await getProjectAccess(user, task.projectId);
+  if (!canManageTaskGitWithIam(access, task.ownerId, user.id)) {
     throw new ServiceError("You cannot manage pull requests for this task", 403);
   }
 
@@ -988,7 +1002,8 @@ export async function unlinkTaskGitLink(
     where: { id: taskId, project: { workspaceId: workspace.id } },
   });
   if (!task) throw new ServiceError("Task not found", 404);
-  if (!canManageTaskGit(user.role, task.ownerId, user.id)) {
+  const access = await getProjectAccess(user, task.projectId);
+  if (!canManageTaskGitWithIam(access, task.ownerId, user.id)) {
     throw new ServiceError("You cannot unlink Git items from this task", 403);
   }
   const existing = await prisma.taskGitLink.findFirst({
@@ -1004,9 +1019,6 @@ export async function syncTaskGitLinks(
   user: SessionUser,
   taskId: string,
 ): Promise<{ links: TaskGitLinkView[]; autoTransitionedTo: TaskStatus | null }> {
-  if (!canSyncTaskGit(user.role)) {
-    throw new ServiceError("You cannot sync Git status", 403);
-  }
   const workspace = await getCurrentWorkspace();
   const task = await prisma.task.findFirst({
     where: { id: taskId, project: { workspaceId: workspace.id } },
@@ -1019,6 +1031,12 @@ export async function syncTaskGitLinks(
     },
   });
   if (!task) throw new ServiceError("Task not found", 404);
+  await requireProjectPermission(
+    user,
+    task.projectId,
+    "git.sync_task",
+    "You do not have permission to sync Git status",
+  );
 
   let autoTransitionedTo: TaskStatus | null = null;
   let mergedRepo: {

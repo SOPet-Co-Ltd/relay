@@ -37,9 +37,10 @@ import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
 import { backlogPlanningState } from "@/lib/backlog-progress";
 import {
-  canAssignSprintItems,
-  canPlanSprint,
-} from "@/lib/permissions";
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
 import type {
@@ -58,6 +59,7 @@ export function SprintDetailClient({
   plannedSprints,
   activeSprint = null,
   userRole,
+  permissions,
 }: {
   sprint: SprintDetail;
   items: SprintBacklogItem[];
@@ -65,11 +67,16 @@ export function SprintDetailClient({
   plannedSprints: SprintPlannedRef[];
   activeSprint?: SprintActiveConflictRef | null;
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
-  const canPlan = canPlanSprint(userRole);
-  const canAssign = canAssignSprintItems(userRole) && sprint.state !== "CLOSED";
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canPlan = hasPermission(effectivePermissions, "sprints.manage");
+  const canAssign =
+    hasPermission(effectivePermissions, "sprints.assign_items") &&
+    sprint.state !== "CLOSED";
   const [pending, setPending] = useState(false);
   const [unfinished, setUnfinished] = useState<"backlog" | "planned_sprint">(
     "backlog",

@@ -6,23 +6,21 @@ import { createNotification } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
+import { hasPermission } from "@/lib/iam";
 import {
-  canAcknowledgeTicket,
-  canBeginAcknowledging,
-  canCancelTicket,
+  canCancelTicketWithIam,
   canCompleteAcknowledging,
-  canCreateTicket,
   canEditTicketAsAcknowledger,
-  canReleaseAcknowledging,
-  canRequestTicketInfo,
+  canReleaseAcknowledgingWithIam,
   canRespondToTicketInfo,
-  canTriageTicket,
   type SessionUser,
 } from "@/lib/permissions";
 import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
   getProject,
+  listProjectIdsWithPermission,
+  requireProjectPermission,
 } from "@/lib/services/projects";
 import { ticketIntakeMediaUrls } from "@/lib/ticket-intake";
 import {
@@ -251,8 +249,34 @@ export async function listTickets(
       : statuses.length > 1
         ? { status: { in: statuses } }
         : {}),
-    ...(filters.projectId ? { projectId: filters.projectId } : {}),
   };
+
+  if (filters.projectId) {
+    await requireProjectPermission(
+      user,
+      filters.projectId,
+      "tickets.view",
+      "You do not have permission to view tickets in this project",
+    );
+    where.projectId = filters.projectId;
+  } else {
+    const allowedProjectIds = await listProjectIdsWithPermission(
+      user,
+      "tickets.view",
+    );
+    if (allowedProjectIds !== null) {
+      if (allowedProjectIds.length === 0) {
+        return {
+          tickets: [],
+          page,
+          pageSize: PAGE_SIZE,
+          total: 0,
+          totalPages: 1,
+        };
+      }
+      where.projectId = { in: allowedProjectIds };
+    }
+  }
 
   const [tickets, total] = await Promise.all([
     prisma.ticket.findMany({
@@ -278,17 +302,30 @@ export async function getTicket(id: string) {
   return serializeTicket(await getTicketOrThrow(id));
 }
 
+export async function getTicketForUser(user: SessionUser, id: string) {
+  const ticket = await getTicketOrThrow(id);
+  const access = await requireProjectPermission(
+    user,
+    ticket.projectId,
+    "tickets.view",
+    "You do not have permission to view tickets in this project",
+  );
+  return { ticket: serializeTicket(ticket), access };
+}
+
 export async function createTicket(
   user: SessionUser,
   input: TicketCreateInput,
 ) {
-  if (!canCreateTicket(user.role)) {
-    throw new ServiceError("Forbidden", 403);
-  }
-
   const project = input.projectId
     ? await getProject(input.projectId)
     : await getDefaultProject();
+  await requireProjectPermission(
+    user,
+    project.id,
+    "tickets.create",
+    "You do not have permission to create tickets in this project",
+  );
   assertProjectAcceptsWrites(project);
   await assertActiveUsers([input.requestById, input.recordById]);
 
@@ -331,6 +368,12 @@ export async function updateTicket(
   input: TicketUpdateInput,
 ) {
   const existing = await getTicketOrThrow(id);
+  const access = await requireProjectPermission(
+    user,
+    existing.projectId,
+    "tickets.view",
+    "You do not have permission to view this ticket",
+  );
   const wantsCancel = input.status === "CANCELLED";
   const wantsOpen = input.status === "OPEN";
   const wantsRespond =
@@ -340,7 +383,7 @@ export async function updateTicket(
   const wantsRelease =
     wantsOpen &&
     existing.status === "ACKNOWLEDGING" &&
-    canReleaseAcknowledging(existing, user.id, user.role);
+    canReleaseAcknowledgingWithIam(access, existing, user.id);
   const wantsContent =
     input.title !== undefined ||
     input.description !== undefined ||
@@ -353,7 +396,7 @@ export async function updateTicket(
 
   if (wantsCancel) {
     if (
-      !canCancelTicket(user.role, user.id, existing.openedById, existing.status)
+      !canCancelTicketWithIam(access, user.id, existing.openedById, existing.status)
     ) {
       throw new ServiceError("You cannot cancel this ticket", 403);
     }
@@ -485,10 +528,13 @@ export async function requestTicketInfo(
   id: string,
   input: TicketRequestInfoInput,
 ) {
-  if (!canRequestTicketInfo(user.role)) {
-    throw new ServiceError("You cannot request more information", 403);
-  }
   const existing = await getTicketOrThrow(id);
+  await requireProjectPermission(
+    user,
+    existing.projectId,
+    "tickets.request_info",
+    "You cannot request more information",
+  );
   if (existing.status === "NEEDS_INFO") {
     // Repeat request: update the note without a no-op self-transition.
   } else {
@@ -528,19 +574,33 @@ export async function requestTicketInfo(
 
 export async function beginAcknowledgingTicket(user: SessionUser, id: string) {
   const existing = await getTicketOrThrow(id);
-  if (!canBeginAcknowledging(user.role, existing, user.id)) {
-    if (
+  const access = await requireProjectPermission(
+    user,
+    existing.projectId,
+    "tickets.acknowledge",
+    "You cannot start acknowledging this ticket",
+  );
+  if (
+    existing.status === "ACKNOWLEDGING" &&
+    existing.acknowledgingById != null &&
+    existing.acknowledgingById !== user.id
+  ) {
+    throw new ServiceError(
+      "Another user is already acknowledging this ticket",
+      409,
+    );
+  }
+  if (
+    existing.status !== "OPEN" &&
+    existing.status !== "NEEDS_INFO" &&
+    !(
       existing.status === "ACKNOWLEDGING" &&
-      existing.acknowledgingById != null &&
-      existing.acknowledgingById !== user.id
-    ) {
-      throw new ServiceError(
-        "Another user is already acknowledging this ticket",
-        409,
-      );
-    }
+      existing.acknowledgingById === user.id
+    )
+  ) {
     throw new ServiceError("You cannot start acknowledging this ticket", 403);
   }
+  void access;
 
   if (
     existing.status === "ACKNOWLEDGING" &&
@@ -577,7 +637,13 @@ export async function releaseAcknowledgingTicket(
   id: string,
 ) {
   const existing = await getTicketOrThrow(id);
-  if (!canReleaseAcknowledging(existing, user.id, user.role)) {
+  const access = await requireProjectPermission(
+    user,
+    existing.projectId,
+    "tickets.view",
+    "You cannot release this acknowledging session",
+  );
+  if (!canReleaseAcknowledgingWithIam(access, existing, user.id)) {
     throw new ServiceError(
       "You cannot release this acknowledging session",
       403,
@@ -604,10 +670,16 @@ export async function releaseAcknowledgingTicket(
 }
 
 export async function acknowledgeTicket(user: SessionUser, id: string) {
-  if (!canAcknowledgeTicket(user.role)) {
+  const existing = await getTicketOrThrow(id);
+  const access = await requireProjectPermission(
+    user,
+    existing.projectId,
+    "tickets.acknowledge",
+    "You cannot acknowledge this ticket",
+  );
+  if (!hasPermission(access, "tickets.acknowledge")) {
     throw new ServiceError("You cannot acknowledge this ticket", 403);
   }
-  const existing = await getTicketOrThrow(id);
   if (!canCompleteAcknowledging(existing, user.id)) {
     throw new ServiceError("You cannot acknowledge this ticket", 403);
   }
@@ -665,10 +737,13 @@ export async function triageTicket(
   id: string,
   input: TicketTriageInput,
 ) {
-  if (!canTriageTicket(user.role)) {
-    throw new ServiceError("You cannot triage this ticket", 403);
-  }
   const existing = await getTicketOrThrow(id);
+  await requireProjectPermission(
+    user,
+    existing.projectId,
+    "tickets.triage",
+    "You cannot triage this ticket",
+  );
   if (existing.status === "ACKNOWLEDGING") {
     if (!canCompleteAcknowledging(existing, user.id)) {
       throw new ServiceError("You cannot triage this ticket", 403);

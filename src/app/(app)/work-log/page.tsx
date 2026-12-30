@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageLoading } from "@/components/page-loading";
 import { WorkLogClient } from "@/features/work-log/work-log-client";
+import { userHasPermissionInAnyProject } from "@/lib/services/projects";
 import { getWorkLogReport } from "@/lib/services/work-logs";
+import type { AppRole } from "@/lib/types";
 
 type SearchParams = Promise<{
   from?: string;
@@ -37,24 +40,38 @@ async function WorkLogContent({
   const to = sp.to?.trim() || "";
   const projectId = sp.project?.trim() || "";
   const actorId = sp.actor?.trim() || "";
-  const role = sp.role?.trim() || "";
+  const roleFilter = sp.role?.trim() || "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  const report = await getWorkLogReport(user.id, {
-    from: from || undefined,
-    to: to || undefined,
-    projectId: projectId || undefined,
-    actorId: actorId || undefined,
-    role: role || undefined,
-    page,
-  });
+  const userRole = user.role as AppRole;
+  if (
+    !(await userHasPermissionInAnyProject(
+      { id: user.id, role: userRole },
+      "work_log.view",
+    ))
+  ) {
+    redirect("/projects");
+  }
+
+  const report = await getWorkLogReport(
+    user.id,
+    {
+      from: from || undefined,
+      to: to || undefined,
+      projectId: projectId || undefined,
+      actorId: actorId || undefined,
+      role: roleFilter || undefined,
+      page,
+    },
+    userRole,
+  );
 
   return (
     <WorkLogClient
       key={`${from}|${to}`}
       report={report}
       currentUserId={user.id}
-      filters={{ from, to, projectId, actorId, role }}
+      filters={{ from, to, projectId, actorId, role: roleFilter }}
     />
   );
 }

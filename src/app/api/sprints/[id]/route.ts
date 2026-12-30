@@ -2,15 +2,17 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
 import { getSprint, updateSprint } from "@/lib/services/sprints";
+import { requireProjectPermission } from "@/lib/services/projects";
 import { sprintUpdateSchema } from "@/lib/validators";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
     const result = await getSprint(id);
+    await requireProjectPermission(user, result.sprint.projectId, "sprints.view");
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof Response) return error;

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
 import { createEpic, listProjectEpics } from "@/lib/services/backlog";
-import { getProjectAccess } from "@/lib/services/projects";
+import { requireProjectPermission } from "@/lib/services/projects";
 import { epicCreateSchema } from "@/lib/validators";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -11,7 +11,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   try {
     const user = await requireSession();
     const { id } = await ctx.params;
-    await getProjectAccess({ id: user.id, role: user.role }, id);
+    await requireProjectPermission(user, id, "backlog.view");
     const result = await listProjectEpics(id);
     return NextResponse.json(result);
   } catch (error) {

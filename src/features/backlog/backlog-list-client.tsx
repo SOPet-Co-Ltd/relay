@@ -79,10 +79,10 @@ import {
 } from "@/lib/issue-list-filters";
 import { WORK_SEVERITY_VALUES, type WorkSeverity } from "@/lib/severity";
 import {
-  canCreateBacklogItem,
-  canManageEpics,
-  canReorderBacklog,
-} from "@/lib/permissions";
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import { cn } from "@/lib/utils";
 import {
   ISSUE_STATUSES,
@@ -138,6 +138,7 @@ export function BacklogListClient({
   laneBy = "sprint",
   total,
   userRole,
+  permissions,
 }: {
   project: BacklogProject;
   projects?: ProjectSwitcherOption[];
@@ -165,13 +166,16 @@ export function BacklogListClient({
   laneBy?: BacklogLaneBy;
   total: number;
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
-  const canReorder = canReorderBacklog(userRole);
-  const canEpics = canManageEpics(userRole);
-  const canCreateBug = canCreateBacklogItem(userRole, "BUG");
-  const canCreatePbi = canCreateBacklogItem(userRole, "PBI");
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canReorder = hasPermission(effectivePermissions, "backlog.reorder");
+  const canEpics = hasPermission(effectivePermissions, "backlog.manage_epics");
+  const canCreateBug = hasPermission(effectivePermissions, "backlog.create_bug");
+  const canCreatePbi = hasPermission(effectivePermissions, "backlog.create_pbi");
 
   const [epicList, setEpicList] = useState<BacklogEpicRef[]>(epics);
   const [epicTitle, setEpicTitle] = useState("");

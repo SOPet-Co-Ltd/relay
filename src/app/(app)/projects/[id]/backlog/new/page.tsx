@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageLoading } from "@/components/page-loading";
 import { NewPbiClient } from "@/features/backlog/new-pbi-client";
-import { canCreateBacklogItem, canManageEpics } from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
 import { canViewProjectSection } from "@/lib/project-access";
 import { listProjectEpics } from "@/lib/services/backlog";
 import { ServiceError } from "@/lib/services/errors";
@@ -55,12 +55,7 @@ async function NewPbiContent({
     redirect(`/projects/${id}`);
   }
 
-  const effectiveRole =
-    user.role === "ADMIN" ? "ADMIN" : (access.effectiveRole as AppRole);
-  if (
-    !canCreateBacklogItem(user.role as AppRole, "PBI") &&
-    !canCreateBacklogItem(effectiveRole, "PBI")
-  ) {
+  if (!hasPermission(access, "backlog.create_pbi")) {
     redirect(`/projects/${id}/backlog`);
   }
 
@@ -103,9 +98,7 @@ async function NewPbiContent({
       epics={epicResult.epics}
       requirements={requirements}
       initialFrId={initialFrId}
-      canManageEpics={
-        canManageEpics(user.role as AppRole) || canManageEpics(effectiveRole)
-      }
+      canManageEpics={hasPermission(access, "backlog.manage_epics")}
     />
   );
 }

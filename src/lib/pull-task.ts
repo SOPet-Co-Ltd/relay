@@ -1,8 +1,11 @@
 /** Pull-to-task rules (PMS-TSK-*, PMS-BRD-*). */
 
+import { hasPermission, type IamPermission } from "@/lib/iam";
 import {
   canPullBacklogItem,
   canUpdateTask,
+  canUpdateTaskWithIam,
+  type IamPermissionSource,
   type SessionUser,
 } from "@/lib/permissions";
 import type { AppRole } from "@/lib/types";
@@ -113,13 +116,17 @@ export function resolvePullAction(
 
 export function assertCanPull(input: {
   role: AppRole;
+  permissions?: readonly IamPermission[];
   projectStatus: string;
   itemSprintId: string | null;
   sprintState: string | null;
   activeTask: ActiveTaskRef | null;
 }): PullAction {
-  if (!canPullBacklogItem(input.role)) {
-    throw new PullTaskError("Only delivery roles and admins can pull backlog items");
+  const allowed = input.permissions
+    ? hasPermission(input.permissions, "tasks.create")
+    : canPullBacklogItem(input.role);
+  if (!allowed) {
+    throw new PullTaskError("You do not have permission to pull backlog items");
   }
   if (input.projectStatus !== "ACTIVE") {
     throw new PullTaskError(
@@ -133,6 +140,23 @@ export function assertCanPull(input: {
     throw new PullTaskError("Backlog item must be in the active sprint");
   }
   return resolvePullAction(input.activeTask);
+}
+
+export function taskStatusOptionsWithIam(
+  perms: IamPermissionSource,
+  current: TaskStatus,
+  ownerId: string | null,
+  userId: string,
+): TaskStatus[] {
+  const next = nextTaskStatuses(current);
+  const canEdit = canUpdateTaskWithIam(perms, ownerId, userId);
+  const canQa = hasPermission(perms, "tasks.qa_review");
+  return next.filter((status) => {
+    if (OWNER_BLOCKED_STATUSES.has(status)) {
+      return canQa;
+    }
+    return canEdit;
+  });
 }
 
 export function taskStatusOptionsFor(
@@ -161,6 +185,7 @@ export function canChangeTaskStatus(
 
 export function assertCanChangeTaskStatus(input: {
   role: AppRole;
+  permissions?: readonly IamPermission[];
   ownerId: string | null;
   userId: string;
   from: TaskStatus;
@@ -176,7 +201,21 @@ export function assertCanChangeTaskStatus(input: {
   if (input.sprintState !== "ACTIVE") {
     throw new PullTaskError("Task can only change while the sprint is active");
   }
-  if (!canChangeTaskStatus(input.role, input.from, input.to, input.ownerId, input.userId)) {
+  const allowed = input.permissions
+    ? taskStatusOptionsWithIam(
+        input.permissions,
+        input.from,
+        input.ownerId,
+        input.userId,
+      ).includes(input.to)
+    : canChangeTaskStatus(
+        input.role,
+        input.from,
+        input.to,
+        input.ownerId,
+        input.userId,
+      );
+  if (!allowed) {
     throw new PullTaskError(`Cannot move task from ${input.from} to ${input.to}`);
   }
 }
@@ -185,13 +224,17 @@ export function assertCanUpdateTaskFields(
   user: Pick<SessionUser, "id" | "role">,
   ownerId: string | null,
   projectStatus: string,
+  permissions?: readonly IamPermission[],
 ): void {
   if (projectStatus !== "ACTIVE") {
     throw new PullTaskError(
       "Archived project does not accept new tickets or task changes",
     );
   }
-  if (!canUpdateTask(user.role, ownerId, user.id)) {
+  const allowed = permissions
+    ? canUpdateTaskWithIam(permissions, ownerId, user.id)
+    : canUpdateTask(user.role, ownerId, user.id);
+  if (!allowed) {
     throw new PullTaskError("You cannot update this task");
   }
 }

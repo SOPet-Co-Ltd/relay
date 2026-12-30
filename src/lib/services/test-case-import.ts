@@ -1,12 +1,13 @@
 import { recordActivity } from "@/lib/activity-log";
 import { prisma } from "@/lib/db";
-import { canManageTestCases, type SessionUser } from "@/lib/permissions";
+import { type SessionUser } from "@/lib/permissions";
 import { revalidateTestCaseCaches } from "@/lib/revalidate-issues";
 import {
   parseHomeStoreCsv,
   type TestCaseCsvParseError,
 } from "@/lib/test-case-csv";
 import { ServiceError } from "@/lib/services/errors";
+import { userHasPermissionInAnyProject } from "@/lib/services/projects";
 
 export type ImportTestCasesResult = {
   created: number;
@@ -19,8 +20,8 @@ export async function importTestCases(
   user: SessionUser,
   csvText: string,
 ): Promise<ImportTestCasesResult> {
-  if (!canManageTestCases(user.role)) {
-    throw new ServiceError("Only QA and admins can import test cases", 403);
+  if (!(await userHasPermissionInAnyProject(user, "test_cases.create"))) {
+    throw new ServiceError("You do not have permission to import test cases", 403);
   }
 
   const text = csvText?.trim();

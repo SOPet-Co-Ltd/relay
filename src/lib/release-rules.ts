@@ -100,6 +100,7 @@ export type ReleaseAssignmentTarget = {
 
 export function assertCanAssignRelease(input: {
   role: string;
+  permissions?: readonly string[];
   projectStatus: string;
   release: { projectId: string; status: ReleaseStatus };
   target: ReleaseAssignmentTarget;
@@ -109,7 +110,10 @@ export function assertCanAssignRelease(input: {
       "Archived project does not accept new tickets or task changes",
     );
   }
-  if (input.role !== "PM" && input.role !== "ADMIN") {
+  const canManage = input.permissions
+    ? input.permissions.includes("releases.manage")
+    : input.role === "PM" || input.role === "ADMIN";
+  if (!canManage) {
     throw new ReleaseRuleError(
       "Only PM and admin can assign work to a release",
     );

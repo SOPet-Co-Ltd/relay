@@ -6,7 +6,8 @@ import {
   parseCalendarDateString,
 } from "@/lib/bangkok-calendar";
 import { prisma } from "@/lib/db";
-import { canEditPbiRequirements, type SessionUser } from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
+import { type SessionUser } from "@/lib/permissions";
 import {
   computePhaseRollup,
   type PhaseRequirementRef,
@@ -248,13 +249,10 @@ function revalidatePhasePaths(projectId: string) {
 
 async function assertCanManagePhases(user: SessionUser, projectId: string) {
   const access = await getProjectAccess(user, projectId);
-  if (
-    canEditPbiRequirements(user.role) ||
-    canEditPbiRequirements(access.effectiveRole)
-  ) {
+  if (hasPermission(access, "planning.manage_phases")) {
     return;
   }
-  throw new ServiceError("Only PM and admin can manage phases", 403);
+  throw new ServiceError("You do not have permission to manage phases", 403);
 }
 
 async function assertFrsInProject(

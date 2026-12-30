@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageLoading } from "@/components/page-loading";
 import { prisma } from "@/lib/db";
-import { canManageTestCases } from "@/lib/permissions";
+import {
+  requireProjectPermission,
+  userHasPermissionInAnyProject,
+} from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 import { NewTestCaseForm } from "@/features/test-cases/new-test-case-form";
 import { testCasePrefillFromBacklog } from "@/lib/test-case-prefill";
@@ -15,6 +18,7 @@ export default function NewTestCasePage({
     issueId?: string;
     taskId?: string;
     backlogItemId?: string;
+    project?: string;
     returnTo?: string;
   }>;
 }) {
@@ -34,21 +38,43 @@ async function NewTestCaseContent({
     issueId?: string;
     taskId?: string;
     backlogItemId?: string;
+    project?: string;
     returnTo?: string;
   }>;
 }) {
   const session = await auth();
-  const role = session?.user?.role as AppRole | undefined;
-  if (!role || !canManageTestCases(role)) {
+  const user = session?.user;
+  if (!user?.id) {
     redirect("/test-cases");
   }
-
+  const role = user.role as AppRole;
   const {
     issueId: rawIssueId,
     taskId: rawTaskId,
     backlogItemId: rawBacklogItemId,
+    project: rawProjectId,
     returnTo: rawReturnTo,
   } = await searchParams;
+  const projectId = rawProjectId?.trim() || "";
+  if (projectId) {
+    try {
+      await requireProjectPermission(
+        { id: user.id, role },
+        projectId,
+        "test_cases.create",
+      );
+    } catch {
+      redirect(`/projects/${projectId}/test-cases`);
+    }
+  } else {
+    const allowed = await userHasPermissionInAnyProject(
+      { id: user.id, role },
+      "test_cases.create",
+    );
+    if (!allowed) {
+      redirect("/test-cases");
+    }
+  }
   const returnTo =
     rawReturnTo?.startsWith("/") && !rawReturnTo.startsWith("//")
       ? rawReturnTo

@@ -10,10 +10,7 @@ import {
   bangkokTodayDate,
   formatCalendarDateString,
 } from "@/lib/bangkok-calendar";
-import {
-  canCreateBacklogItem,
-  canEditPbiRequirements,
-} from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
 import { canViewProjectSection } from "@/lib/project-access";
 import { ServiceError } from "@/lib/services/errors";
 import { listProjectPlanningWorkspace } from "@/lib/services/phases";
@@ -65,7 +62,7 @@ async function PlanningContent({
     throw error;
   });
 
-  if (!canViewProjectSection(access, "backlog")) {
+  if (!canViewProjectSection(access, "planning")) {
     redirect(`/projects/${id}`);
   }
 
@@ -83,14 +80,13 @@ async function PlanningContent({
     throw error;
   }
 
-  const effectiveRole =
-    user.role === "ADMIN" ? "ADMIN" : (access.effectiveRole as AppRole);
-  const canManage =
-    canEditPbiRequirements(user.role as AppRole) ||
-    canEditPbiRequirements(effectiveRole);
-  const canCreatePbi =
-    canCreateBacklogItem(user.role as AppRole, "PBI") ||
-    canCreateBacklogItem(effectiveRole, "PBI");
+  const canManagePhases = hasPermission(access, "planning.manage_phases");
+  const canManageRequirements = hasPermission(
+    access,
+    "planning.manage_requirements",
+  );
+  const canManage = canManagePhases || canManageRequirements;
+  const canCreatePbi = hasPermission(access, "backlog.create_pbi");
 
   return (
     <PlanningWorkspaceClient
@@ -102,6 +98,8 @@ async function PlanningContent({
       users={users}
       currentUserId={user.id}
       canManage={canManage}
+      canManagePhases={canManagePhases}
+      canManageRequirements={canManageRequirements}
       canCreatePbi={canCreatePbi}
       initialTab={parsePlanningTab(sp.tab)}
       initialFrId={sp.fr ?? null}

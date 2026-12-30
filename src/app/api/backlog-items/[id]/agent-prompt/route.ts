@@ -9,7 +9,7 @@ import {
 } from "@/lib/backlog-progress";
 import { chatMessageWhere } from "@/lib/chat-thread";
 import { prisma } from "@/lib/db";
-import { canCopyAgentPrompt } from "@/lib/permissions";
+import { requireProjectPermission } from "@/lib/services/projects";
 import { getBacklogItem } from "@/lib/services/backlog";
 import { resolveBacklogThread } from "@/lib/services/chat";
 import { ServiceError } from "@/lib/services/errors";
@@ -26,12 +26,14 @@ const MAX_TEST_CASES = 100;
 export async function GET(_req: Request, ctx: Ctx) {
   try {
     const user = await requireSession();
-    if (!canCopyAgentPrompt(user.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     const { id } = await ctx.params;
     const item = await getBacklogItem(id);
+    await requireProjectPermission(
+      user,
+      item.projectId,
+      "backlog.copy_agent_prompt",
+      "You do not have permission to copy agent prompts",
+    );
     const thread = await resolveBacklogThread(item.id);
     const taskIds = (item.tasks ?? []).map((t) => t.id);
 

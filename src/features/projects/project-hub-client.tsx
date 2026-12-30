@@ -12,16 +12,24 @@ import {
   Layers,
   Plus,
   Rocket,
+  RotateCcw,
   Search,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { IamPermissionMatrix } from "@/components/admin/iam-permission-matrix";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { ProjectSubNav } from "@/components/project-sub-nav";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
@@ -36,10 +44,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/locale-provider";
 import { roleLabel, mapApiError } from "@/i18n/labels";
 import {
+  IAM_PERMISSIONS,
+  permissionsEqual,
+  type IamPermission,
+} from "@/lib/iam";
+import {
   canViewProjectSection,
   defaultVisibleSectionsForRole,
   PROJECT_ROLE_VALUES,
-  PROJECT_SECTIONS,
   type ProjectAccess,
   type ProjectRole,
   type ProjectSection,
@@ -48,28 +60,23 @@ import type {
   GitHubConnectionSummary,
   ProjectRepositoryView,
 } from "@/lib/services/github";
+import type { IamRoleView } from "@/lib/services/iam-roles";
 import type { ProjectMemberView } from "@/lib/services/projects";
 import type { ProjectSummaryItem } from "./projects-list-client";
 import { ProjectReposSection } from "./project-repos-section";
 
 type MemberDraft = {
   role: ProjectRole;
+  iamRoleId: string | null;
   customRoleName: string;
+  useCustomPermissions: boolean;
+  permissions: IamPermission[];
   visibleSections: ProjectSection[];
-};
-
-const SECTION_LABEL_KEY: Record<ProjectSection, string> = {
-  tickets: "nav.tickets",
-  backlog: "nav.backlog",
-  sprints: "nav.sprints",
-  board: "nav.board",
-  releases: "nav.releases",
-  test_cases: "nav.testCases",
-  progress: "nav.progress",
 };
 
 function initialDrafts(
   members: ProjectMemberView[],
+  iamRoles: IamRoleView[],
 ): Record<string, MemberDraft> {
   const map: Record<string, MemberDraft> = {};
   for (const member of members) {
@@ -78,9 +85,21 @@ function initialDrafts(
       (PROJECT_ROLE_VALUES as readonly string[]).includes(member.projectRole)
         ? (member.projectRole as ProjectRole)
         : "DEVELOPER";
+    const matchedRole =
+      (member.iamRoleId
+        ? iamRoles.find((r) => r.id === member.iamRoleId)
+        : undefined) ??
+      iamRoles.find((r) => r.builtInKey === baseRole) ??
+      iamRoles[0];
+    const useCustomPermissions = Boolean(member.useCustomPermissions);
     map[member.id] = {
-      role: baseRole,
+      role: matchedRole?.baseRole ?? baseRole,
+      iamRoleId: matchedRole?.id ?? member.iamRoleId ?? null,
       customRoleName: member.customRoleName ?? "",
+      useCustomPermissions,
+      permissions: useCustomPermissions
+        ? [...(member.permissions ?? [])]
+        : [...(matchedRole?.permissions ?? member.permissions ?? [])],
       visibleSections:
         member.visibleSections ?? defaultVisibleSectionsForRole(baseRole),
     };
@@ -93,6 +112,7 @@ export function ProjectHubClient({
   access,
   members = [],
   availableUsers = [],
+  iamRoles = [],
   canManage,
   showProgress,
   repositories = [],
@@ -103,6 +123,7 @@ export function ProjectHubClient({
   access?: ProjectAccess;
   members?: ProjectMemberView[];
   availableUsers?: ProjectMemberView[];
+  iamRoles?: IamRoleView[];
   canManage: boolean;
   showProgress: boolean;
   repositories?: ProjectRepositoryView[];
@@ -115,8 +136,9 @@ export function ProjectHubClient({
   const [editingTeam, setEditingTeam] = useState(false);
   const [teamQuery, setTeamQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, MemberDraft>>(() =>
-    initialDrafts(members),
+    initialDrafts(members, iamRoles),
   );
+  const [permModalUserId, setPermModalUserId] = useState<string | null>(null);
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [pending, setPending] = useState(false);
@@ -190,7 +212,7 @@ export function ProjectHubClient({
   ];
 
   const supportingLinks = [
-    ...(canSee("backlog")
+    ...(canSee("planning")
       ? [
           {
             href: `/projects/${project.id}/phases`,
@@ -284,8 +306,9 @@ export function ProjectHubClient({
   }
 
   function onToggleTeamEdit() {
-    setDrafts(initialDrafts(members));
+    setDrafts(initialDrafts(members, iamRoles));
     setTeamQuery("");
+    setPermModalUserId(null);
     setEditingTeam((prev) => !prev);
   }
 
@@ -301,11 +324,16 @@ export function ProjectHubClient({
       ).includes(person.role)
         ? (person.role as ProjectRole)
         : "DEVELOPER";
+      const matchedRole =
+        iamRoles.find((r) => r.builtInKey === defaultRole) ?? iamRoles[0];
       return {
         ...prev,
         [person.id]: {
-          role: defaultRole,
+          role: matchedRole?.baseRole ?? defaultRole,
+          iamRoleId: matchedRole?.id ?? null,
           customRoleName: "",
+          useCustomPermissions: false,
+          permissions: [...(matchedRole?.permissions ?? [])],
           visibleSections: defaultVisibleSectionsForRole(defaultRole),
         },
       };
@@ -323,20 +351,40 @@ export function ProjectHubClient({
     });
   }
 
-  function toggleSection(userId: string, section: ProjectSection) {
-    setDrafts((prev) => {
-      const current = prev[userId];
-      if (!current) return prev;
-      const has = current.visibleSections.includes(section);
-      return {
-        ...prev,
-        [userId]: {
-          ...current,
-          visibleSections: has
-            ? current.visibleSections.filter((s) => s !== section)
-            : [...current.visibleSections, section],
-        },
-      };
+  function handleSelectMemberIamRole(userId: string, roleId: string) {
+    const iamRole = iamRoles.find((r) => r.id === roleId);
+    if (!iamRole) return;
+    updateMemberDraft(userId, {
+      role: iamRole.baseRole,
+      iamRoleId: iamRole.id,
+      useCustomPermissions: false,
+      permissions: [...iamRole.permissions],
+    });
+  }
+
+  function handleMemberPermissionsChange(
+    userId: string,
+    permissions: IamPermission[],
+  ) {
+    const current = drafts[userId];
+    if (!current) return;
+    const iamRole = iamRoles.find((r) => r.id === current.iamRoleId);
+    const matches = iamRole
+      ? permissionsEqual(permissions, iamRole.permissions)
+      : false;
+    updateMemberDraft(userId, {
+      useCustomPermissions: !matches,
+      permissions,
+    });
+  }
+
+  function handleResetMemberPermissions(userId: string) {
+    const current = drafts[userId];
+    if (!current) return;
+    const iamRole = iamRoles.find((r) => r.id === current.iamRoleId);
+    updateMemberDraft(userId, {
+      useCustomPermissions: false,
+      permissions: [...(iamRole?.permissions ?? [])],
     });
   }
 
@@ -347,7 +395,10 @@ export function ProjectHubClient({
     const payload = Object.entries(drafts).map(([userId, draft]) => ({
       userId,
       role: draft.role,
+      iamRoleId: draft.iamRoleId,
       customRoleName: draft.customRoleName.trim(),
+      useCustomPermissions: draft.useCustomPermissions,
+      permissions: draft.useCustomPermissions ? draft.permissions : [],
       visibleSections: draft.visibleSections,
     }));
     try {
@@ -690,28 +741,54 @@ export function ProjectHubClient({
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <Select
-                                    value={draft.role}
-                                    onValueChange={(value) =>
-                                      updateMemberDraft(person.id, {
-                                        role: value as ProjectRole,
-                                      })
-                                    }
-                                  >
-                                    <SelectTrigger
-                                      aria-label={t("projects.memberBaseRole")}
-                                      className="h-8 w-36 bg-[var(--surface)] text-[12px] font-medium"
+                                  {iamRoles.length > 0 ? (
+                                    <Select
+                                      value={draft.iamRoleId ?? undefined}
+                                      onValueChange={(value) =>
+                                        handleSelectMemberIamRole(
+                                          person.id,
+                                          value,
+                                        )
+                                      }
                                     >
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {PROJECT_ROLE_VALUES.map((r) => (
-                                        <SelectItem key={r} value={r}>
-                                          {roleLabel(r, t)}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
+                                      <SelectTrigger
+                                        aria-label={t("projects.memberBaseRole")}
+                                        className="h-8 w-40 bg-[var(--surface)] text-[12px] font-medium"
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {iamRoles.map((r) => (
+                                          <SelectItem key={r.id} value={r.id}>
+                                            {r.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  ) : (
+                                    <Select
+                                      value={draft.role}
+                                      onValueChange={(value) =>
+                                        updateMemberDraft(person.id, {
+                                          role: value as ProjectRole,
+                                        })
+                                      }
+                                    >
+                                      <SelectTrigger
+                                        aria-label={t("projects.memberBaseRole")}
+                                        className="h-8 w-36 bg-[var(--surface)] text-[12px] font-medium"
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {PROJECT_ROLE_VALUES.map((r) => (
+                                          <SelectItem key={r} value={r}>
+                                            {roleLabel(r, t)}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  )}
                                   <Input
                                     aria-label={t("projects.memberCustomRole")}
                                     value={draft.customRoleName}
@@ -738,31 +815,33 @@ export function ProjectHubClient({
                                   </Button>
                                 </div>
                               </div>
-                              <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2.5">
-                                <span className="mr-1 text-[11px] font-medium text-[var(--muted)]">
-                                  {t("projects.memberVisibility")}:
-                                </span>
-                                {PROJECT_SECTIONS.map((section) => {
-                                  const active =
-                                    draft.visibleSections.includes(section);
-                                  return (
-                                    <button
-                                      key={section}
-                                      type="button"
-                                      aria-pressed={active}
-                                      onClick={() =>
-                                        toggleSection(person.id, section)
-                                      }
-                                      className={
-                                        active
-                                          ? "rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--primary)] transition-colors"
-                                          : "rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
-                                      }
-                                    >
-                                      {t(SECTION_LABEL_KEY[section])}
-                                    </button>
-                                  );
-                                })}
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">
+                                    {t("iam.enabledCount", {
+                                      count: draft.useCustomPermissions
+                                        ? draft.permissions.length
+                                        : (iamRoles.find(
+                                            (r) => r.id === draft.iamRoleId,
+                                          )?.permissions.length ??
+                                          draft.permissions.length),
+                                      total: IAM_PERMISSIONS.length,
+                                    })}
+                                  </span>
+                                  {draft.useCustomPermissions ? (
+                                    <Badge className="border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]">
+                                      {t("iam.customOverrideBadge")}
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => setPermModalUserId(person.id)}
+                                >
+                                  {t("iam.editPermissions")}
+                                </Button>
                               </div>
                             </div>
                           );
@@ -838,6 +917,7 @@ export function ProjectHubClient({
                 </span>
                 <Badge>
                   {person.customRoleName?.trim() ||
+                    person.iamRoleName?.trim() ||
                     roleLabel(person.projectRole ?? person.role, t)}
                 </Badge>
               </div>
@@ -864,6 +944,79 @@ export function ProjectHubClient({
         onOpenChange={setArchiveOpen}
         onConfirm={() => onToggleStatus("ARCHIVED")}
       />
+
+      <Dialog
+        open={Boolean(permModalUserId)}
+        onOpenChange={(open) => {
+          if (!open) setPermModalUserId(null);
+        }}
+      >
+        <DialogContent className="max-h-[88dvh] w-[min(56rem,calc(100vw-2rem))] overflow-y-auto space-y-4">
+          {(() => {
+            const modalPerson = permModalUserId
+              ? availableUsers.find((u) => u.id === permModalUserId)
+              : null;
+            const modalDraft = permModalUserId
+              ? drafts[permModalUserId]
+              : null;
+            if (!modalPerson || !modalDraft) return null;
+            const modalRole = iamRoles.find(
+              (r) => r.id === modalDraft.iamRoleId,
+            );
+            return (
+              <>
+                <div>
+                  <DialogTitle>
+                    {t("iam.userAccessTitle", { name: modalPerson.name })}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {modalDraft.useCustomPermissions
+                      ? t("iam.customOverrideBadge")
+                      : t("iam.inheritingBadge", {
+                          role: modalRole?.name ?? roleLabel(modalDraft.role, t),
+                        })}
+                  </DialogDescription>
+                </div>
+                <div className="space-y-4 py-1">
+                  {modalDraft.useCustomPermissions ? (
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleResetMemberPermissions(modalPerson.id)
+                        }
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t("iam.resetToRole")}
+                      </Button>
+                    </div>
+                  ) : null}
+                  <IamPermissionMatrix
+                    value={
+                      modalDraft.useCustomPermissions
+                        ? modalDraft.permissions
+                        : (modalRole?.permissions ?? modalDraft.permissions)
+                    }
+                    onChange={(next) =>
+                      handleMemberPermissionsChange(modalPerson.id, next)
+                    }
+                  />
+                </div>
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="button"
+                    onClick={() => setPermModalUserId(null)}
+                  >
+                    {t("common.close")}
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

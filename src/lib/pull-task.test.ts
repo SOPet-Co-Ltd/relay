@@ -227,7 +227,7 @@ describe("pull requires active sprint membership (PMS-TSK-001)", () => {
         () => assertCanPull({ ...base, role }),
         (error: unknown) => {
           assert.ok(error instanceof PullTaskError);
-          assert.match(error.message, /delivery roles and admins/i);
+          assert.match(error.message, /permission to pull backlog items/i);
           return true;
         },
       );

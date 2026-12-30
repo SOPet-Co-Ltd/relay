@@ -3,13 +3,15 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { DetailLoading } from "@/components/page-loading";
 import { ProjectHubClient } from "@/features/projects/project-hub-client";
-import { canManageProjectRepos, canManageProjects } from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
+import { canManageProjects } from "@/lib/permissions";
 import { canViewProjectSection } from "@/lib/project-access";
 import { ServiceError } from "@/lib/services/errors";
 import {
   getGitHubConnectionSummary,
   listProjectRepositories,
 } from "@/lib/services/github";
+import { listWorkspaceIamRoles } from "@/lib/services/iam-roles";
 import {
   getProjectAccess,
   getProjectSummary,
@@ -55,11 +57,12 @@ async function ProjectHubContent({
   }
 
   const canManage = canManageProjects(role);
-  const canManageRepos = canManageProjectRepos(role);
-  const [members, availableUsers, repositories, githubConnection] =
+  const canManageRepos = hasPermission(access, "git.manage_repos");
+  const [members, availableUsers, iamRoles, repositories, githubConnection] =
     await Promise.all([
       listProjectMembers(project.id),
       canManage ? listWorkspaceUsersForProjects() : Promise.resolve([]),
+      canManage ? listWorkspaceIamRoles() : Promise.resolve([]),
       listProjectRepositories(project.id),
       getGitHubConnectionSummary(),
     ]);
@@ -70,6 +73,7 @@ async function ProjectHubContent({
       access={access}
       members={members}
       availableUsers={availableUsers}
+      iamRoles={iamRoles}
       canManage={canManage}
       showProgress={canViewProjectSection(access, "progress")}
       repositories={repositories}

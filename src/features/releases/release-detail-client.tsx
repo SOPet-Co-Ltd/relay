@@ -30,7 +30,12 @@ import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
 import { visibleTaskTitle } from "@/lib/create-task";
 import { backlogPlanningState } from "@/lib/backlog-progress";
-import { canManageReleases, canPlanReleaseDate } from "@/lib/permissions";
+import {
+  defaultPermissionsForRole,
+  hasAnyPermission,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import { nextReleaseStatuses, type ReleaseStatus } from "@/lib/release-rules";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
@@ -48,6 +53,7 @@ export function ReleaseDetailClient({
   candidateTasks,
   candidateItems,
   userRole,
+  permissions,
 }: {
   release: ReleaseDetail;
   tasks: ReleaseAssignedTask[];
@@ -55,12 +61,18 @@ export function ReleaseDetailClient({
   candidateTasks: ReleaseAssignedTask[];
   candidateItems: ReleaseCandidateItem[];
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
-  const canManage = canManageReleases(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canManage = hasPermission(effectivePermissions, "releases.manage");
   const canEditDate =
-    canPlanReleaseDate(userRole) && release.status === "PLANNED";
+    hasAnyPermission(effectivePermissions, [
+      "releases.plan",
+      "releases.manage",
+    ]) && release.status === "PLANNED";
   const canAssign = canManage && release.status !== "CANCELLED";
   const canUnassign = canManage && release.status === "PLANNED";
   const nextStatuses = nextReleaseStatuses(release.status);

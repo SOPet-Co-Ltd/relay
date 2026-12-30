@@ -1,9 +1,10 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DetailLoading } from "@/components/page-loading";
 import { getTestCaseDetail } from "@/lib/services/test-cases";
 import { ServiceError } from "@/lib/services/errors";
+import type { IamPermission } from "@/lib/iam";
 import type { AppRole } from "@/lib/types";
 import { TestCaseDetailClient } from "@/features/test-cases/test-case-detail-client";
 
@@ -43,6 +44,9 @@ async function TestCaseContent({
     if (error instanceof ServiceError && error.status === 404) {
       notFound();
     }
+    if (error instanceof ServiceError && error.status === 403) {
+      redirect("/projects");
+    }
     throw error;
   }
 
@@ -51,6 +55,7 @@ async function TestCaseContent({
       key={`${testCase.id}-${testCase.updatedAt}`}
       testCase={testCase}
       userRole={user.role as AppRole}
+      permissions={testCase.permissions as IamPermission[]}
     />
   );
 }

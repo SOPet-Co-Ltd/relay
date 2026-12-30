@@ -18,7 +18,11 @@ import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
-import { canPlanReleaseDate } from "@/lib/permissions";
+import {
+  defaultPermissionsForRole,
+  hasAnyPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import type { ReleaseStatus } from "@/lib/release-rules";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
@@ -42,6 +46,7 @@ export function ReleaseListClient({
   defaults,
   statusFilter,
   userRole,
+  permissions,
 }: {
   project: ReleaseProject;
   projects?: ProjectSwitcherOption[];
@@ -49,10 +54,16 @@ export function ReleaseListClient({
   defaults: ReleaseDefaults;
   statusFilter: StatusFilter;
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
-  const canManage = canPlanReleaseDate(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canManage = hasAnyPermission(effectivePermissions, [
+    "releases.plan",
+    "releases.manage",
+  ]);
   const [name, setName] = useState("");
   const [releaseDate, setReleaseDate] = useState(defaults.releaseDate ?? "");
   const [showCreate, setShowCreate] = useState(false);

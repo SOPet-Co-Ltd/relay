@@ -1,9 +1,12 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { NewTicketForm } from "@/features/tickets/new-ticket-form";
 import { PageLoading } from "@/components/page-loading";
-import { listProjects } from "@/lib/services/projects";
+import { hasPermission } from "@/lib/iam";
+import { listUserProjectNavs } from "@/lib/services/projects";
 import { listActiveUsersForTicket } from "@/lib/services/ticket-users";
+import type { AppRole } from "@/lib/types";
 import { DEFAULT_PROJECT_ID, DEFAULT_PROJECT_KEY } from "@/lib/workspace";
 
 export default function NewTicketPage({
@@ -23,20 +26,31 @@ async function NewTicketContent({
 }: {
   searchParams: Promise<{ project?: string }>;
 }) {
-  const [session, sp, projects, users] = await Promise.all([
+  const [session, sp, users] = await Promise.all([
     auth(),
     searchParams,
-    listProjects(),
     listActiveUsersForTicket(),
   ]);
   const userId = session!.user.id;
+  const role = session!.user.role as AppRole;
+  const projects = await listUserProjectNavs({ id: userId, role });
   const active = projects
-    .filter((project) => project.status === "ACTIVE")
+    .filter(
+      (project) =>
+        project.status === "ACTIVE" &&
+        hasPermission(
+          { isAdmin: role === "ADMIN", permissions: project.permissions },
+          "tickets.create",
+        ),
+    )
     .map((project) => ({
       id: project.id,
       key: project.key,
       name: project.name,
     }));
+  if (active.length === 0) {
+    redirect("/tickets");
+  }
 
   const requestedProjectId = sp.project
     ? active.find((p) => p.id === sp.project)?.id

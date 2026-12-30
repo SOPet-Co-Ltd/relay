@@ -1,5 +1,6 @@
 /** Per-actor task create rules and sheet-template defaults. */
 
+import { hasPermission, type IamPermission } from "@/lib/iam";
 import { canCreateBacklogTask, type SessionUser } from "@/lib/permissions";
 import {
   isActiveTaskStatus,
@@ -65,12 +66,16 @@ export function resolveCreateTaskAction(
 
 export function assertCanCreateTaskBase(input: {
   role: AppRole;
+  permissions?: readonly IamPermission[];
   projectStatus: string;
   sprintState: string | null;
 }): void {
-  if (!canCreateBacklogTask(input.role)) {
+  const allowed = input.permissions
+    ? hasPermission(input.permissions, "tasks.create")
+    : canCreateBacklogTask(input.role);
+  if (!allowed) {
     throw new PullTaskError(
-      "Only QA, developers, PM, and admins can create tasks",
+      "You do not have permission to create tasks",
     );
   }
   if (input.projectStatus !== "ACTIVE") {
@@ -85,6 +90,7 @@ export function assertCanCreateTaskBase(input: {
 
 export function assertCanCreateTask(input: {
   role: AppRole;
+  permissions?: readonly IamPermission[];
   projectStatus: string;
   itemSprintId: string | null;
   sprintState: string | null;

@@ -11,17 +11,14 @@ import {
 import { prisma } from "@/lib/db";
 import { parseOptionalCalendarDate } from "@/lib/issue-dates";
 import { notifyUsers } from "@/lib/notifications";
-import {
-  canAssignSprintItems,
-  canPlanSprint,
-  type SessionUser,
-} from "@/lib/permissions";
+import { type SessionUser } from "@/lib/permissions";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { Prisma } from "@/generated/prisma/client";
 import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
   getProject,
+  requireProjectPermission,
 } from "@/lib/services/projects";
 import {
   assertCanActivateSprint,
@@ -200,19 +197,22 @@ async function ensureCadenceSprints(projectId: string, cadence: SprintCadence) {
   }
 }
 
-function requirePlanner(user: SessionUser) {
-  if (!canPlanSprint(user.role)) {
-    throw new ServiceError("Only PM and admin can plan sprints", 403);
-  }
+async function requirePlanner(user: SessionUser, projectId: string) {
+  await requireProjectPermission(
+    user,
+    projectId,
+    "sprints.manage",
+    "You do not have permission to plan sprints",
+  );
 }
 
-function requireSprintItemPicker(user: SessionUser) {
-  if (!canAssignSprintItems(user.role)) {
-    throw new ServiceError(
-      "Only QA, developers, PM, and admin can pick sprint items",
-      403,
-    );
-  }
+async function requireSprintItemPicker(user: SessionUser, projectId: string) {
+  await requireProjectPermission(
+    user,
+    projectId,
+    "sprints.assign_items",
+    "You do not have permission to pick sprint items",
+  );
 }
 
 function revalidateSprintCaches(projectId: string, sprintId?: string) {
@@ -486,7 +486,7 @@ export async function saveSprintCadence(
   projectId: string,
   input: SprintCadenceInput,
 ) {
-  requirePlanner(user);
+  await requirePlanner(user, projectId);
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
   const snapped = snapSprintHorizon(
@@ -638,7 +638,7 @@ export async function createSprint(
   projectId: string,
   input: SprintCreateInput,
 ) {
-  requirePlanner(user);
+  await requirePlanner(user, projectId);
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
   const { startDate, endDate } = resolveCreateDates(input);
@@ -695,8 +695,8 @@ export async function updateSprint(
   id: string,
   input: SprintUpdateInput,
 ) {
-  requirePlanner(user);
   const existing = await getSprintRow(id);
+  await requirePlanner(user, existing.projectId);
   assertProjectAcceptsWrites(existing.project);
   const keys = Object.entries(input).filter(([, value]) => value !== undefined);
   if (keys.length === 0) {
@@ -757,8 +757,8 @@ export async function startSprint(
   id: string,
   input?: SprintStartInput,
 ) {
-  requirePlanner(user);
   const existing = await getSprintRow(id);
+  await requirePlanner(user, existing.projectId);
   assertProjectAcceptsWrites(existing.project);
   try {
     assertSprintTransition(existing.state, "ACTIVE");
@@ -943,8 +943,8 @@ export async function closeSprint(
   id: string,
   input: SprintCloseInput,
 ) {
-  requirePlanner(user);
   const existing = await getSprintRow(id);
+  await requirePlanner(user, existing.projectId);
   try {
     assertSprintTransition(existing.state, "CLOSED");
   } catch (error) {
@@ -1012,8 +1012,8 @@ export async function assignBacklogItems(
   sprintId: string,
   itemIds: string[],
 ) {
-  requireSprintItemPicker(user);
   const sprint = await getSprintRow(sprintId);
+  await requireSprintItemPicker(user, sprint.projectId);
   if (!canAssignItemsToSprint(sprint.state)) {
     throw new ServiceError("Cannot add items to a closed sprint", 400);
   }
@@ -1097,8 +1097,8 @@ export async function unassignBacklogItems(
   sprintId: string,
   itemIds: string[],
 ) {
-  requireSprintItemPicker(user);
   const sprint = await getSprintRow(sprintId);
+  await requireSprintItemPicker(user, sprint.projectId);
   assertProjectAcceptsWrites(sprint.project);
   if (!canAssignItemsToSprint(sprint.state)) {
     throw new ServiceError("Cannot remove items from a closed sprint", 400);

@@ -1,12 +1,13 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { TaskDetailClient } from "@/features/tasks/task-detail-client";
 import type { TaskDetail } from "@/features/tasks/task-types";
 import { ChatLoading, DetailLoading } from "@/components/page-loading";
 import { IssueChat } from "@/components/issue-chat";
-import { canChat } from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
 import { ServiceError } from "@/lib/services/errors";
+import { getProjectAccess } from "@/lib/services/projects";
 import {
   listThreadMessages,
   resolveTaskThread,
@@ -47,6 +48,19 @@ async function TaskContent({ params }: { params: Promise<{ id: string }> }) {
     throw error;
   }
 
+  const access = await getProjectAccess(
+    { id: user.id, role: user.role as AppRole },
+    task.projectId,
+  ).catch((error) => {
+    if (error instanceof ServiceError && (error.status === 403 || error.status === 404)) {
+      notFound();
+    }
+    throw error;
+  });
+  if (!hasPermission(access, "tasks.view")) {
+    redirect(`/projects/${task.projectId}`);
+  }
+
   const repositories = await listProjectRepositories(task.projectId);
 
   return (
@@ -54,14 +68,15 @@ async function TaskContent({ params }: { params: Promise<{ id: string }> }) {
       task={task as unknown as TaskDetail}
       users={users}
       userId={user.id}
-      userRole={user.role as AppRole}
+      userRole={access.effectiveRole}
+      permissions={access.permissions}
       repositories={repositories}
       chatSlot={
         <Suspense fallback={<ChatLoading />}>
           <TaskChatSection
             taskId={task.id}
             userId={user.id}
-            canPost={canChat(user.role as AppRole)}
+            canPost={hasPermission(access, "tasks.comment")}
           />
         </Suspense>
       }

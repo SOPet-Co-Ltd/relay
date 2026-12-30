@@ -95,7 +95,7 @@ describe("QA handoff (PMS-QA-002)", () => {
         }),
       (error: unknown) => {
         assert.ok(error instanceof QaLoopError);
-        assert.match(error.message, /owner or a developer/i);
+        assert.match(error.message, /permission to hand off to QA/i);
         return true;
       },
     );
@@ -200,7 +200,7 @@ describe("QA result transitions (PMS-QA-004, PMS-QA-005, PMS-TSK-004–005)", ()
         }),
       (error: unknown) => {
         assert.ok(error instanceof QaLoopError);
-        assert.match(error.message, /only qa and admins/i);
+        assert.match(error.message, /permission to record a QA result/i);
         return true;
       },
     );

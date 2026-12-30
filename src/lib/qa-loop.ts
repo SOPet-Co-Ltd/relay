@@ -1,7 +1,9 @@
 /** QA handoff and result rules (PMS-QA-*, PMS-TSK-004–005). */
 
+import { hasPermission, type IamPermission } from "@/lib/iam";
 import {
   canHandoffToQa,
+  canHandoffToQaWithIam,
   canTestTask,
 } from "@/lib/permissions";
 import {
@@ -45,6 +47,7 @@ export function qaResultStatus(result: QaResult): TaskStatus {
 
 export function assertCanHandoffToQa(input: {
   role: AppRole;
+  permissions?: readonly IamPermission[];
   ownerId: string | null;
   userId: string;
   from: TaskStatus;
@@ -59,14 +62,18 @@ export function assertCanHandoffToQa(input: {
   if (input.sprintState !== "ACTIVE") {
     throw new QaLoopError("Task can only change while the sprint is active");
   }
-  if (!canHandoffToQa(input.role, input.ownerId, input.userId)) {
-    throw new QaLoopError("Only the task owner or a developer can hand off to QA");
+  const allowed = input.permissions
+    ? canHandoffToQaWithIam(input.permissions, input.ownerId, input.userId)
+    : canHandoffToQa(input.role, input.ownerId, input.userId);
+  if (!allowed) {
+    throw new QaLoopError("You do not have permission to hand off to QA");
   }
   return qaHandoffStatus(input.from);
 }
 
 export function assertCanRecordQaResult(input: {
   role: AppRole;
+  permissions?: readonly IamPermission[];
   from: TaskStatus;
   result: QaResult;
   projectStatus: string;
@@ -80,8 +87,11 @@ export function assertCanRecordQaResult(input: {
   if (input.sprintState !== "ACTIVE") {
     throw new QaLoopError("Task can only change while the sprint is active");
   }
-  if (!canTestTask(input.role)) {
-    throw new QaLoopError("Only QA and admins can record a QA result");
+  const allowed = input.permissions
+    ? hasPermission(input.permissions, "tasks.qa_review")
+    : canTestTask(input.role);
+  if (!allowed) {
+    throw new QaLoopError("You do not have permission to record a QA result");
   }
   if (input.from !== "IN_QA" && input.from !== "IN_PROGRESS") {
     throw new QaLoopError("Task must be in QA before recording a result");

@@ -29,7 +29,11 @@ import {
   testCasePriorityLabel,
   testCaseStatusLabel,
 } from "@/i18n/labels";
-import { canManageTestCases } from "@/lib/permissions";
+import {
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import { workLinksFromBacklogOption } from "@/lib/qa-loop";
 import {
   TEST_CASE_PLATFORM_VALUES,
@@ -99,13 +103,18 @@ function FieldBlock({ label, value }: { label: string; value: string }) {
 export function TestCaseDetailClient({
   testCase: initial,
   userRole,
+  permissions,
 }: {
   testCase: Detail;
   userRole: AppRole;
+  permissions?: IamPermission[];
 }) {
   const t = useT();
   const router = useRouter();
-  const canManage = canManageTestCases(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canManage = hasPermission(effectivePermissions, "test_cases.edit");
+  const canDelete = hasPermission(effectivePermissions, "test_cases.delete");
   const isStructured = Boolean(initial.feature && initial.page);
   const [editing, setEditing] = useState(false);
   const [code, setCode] = useState(initial.code);
@@ -238,9 +247,9 @@ export function TestCaseDetailClient({
             </div>
           </div>
 
-          {canManage ? (
+          {canManage || canDelete ? (
             <div className="flex flex-wrap gap-2">
-              {!editing ? (
+              {canManage && !editing ? (
                 <Button
                   type="button"
                   size="sm"
@@ -250,15 +259,17 @@ export function TestCaseDetailClient({
                   {t("testCases.editTitle")}
                 </Button>
               ) : null}
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={deleting}
-                onClick={onDelete}
-              >
-                {t("testCases.delete")}
-              </Button>
+              {canDelete ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={deleting}
+                  onClick={onDelete}
+                >
+                  {t("testCases.delete")}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </div>

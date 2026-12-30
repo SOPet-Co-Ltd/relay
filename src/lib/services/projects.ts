@@ -1,5 +1,12 @@
 import { recordActivity } from "@/lib/activity-log";
 import { prisma } from "@/lib/db";
+import {
+  deriveVisibleSectionsFromPermissions,
+  hasAnyPermission,
+  hasPermission,
+  normalizeIamPermissions,
+  type IamPermission,
+} from "@/lib/iam";
 import { canManageProjects, isWorkspaceAdmin, type SessionUser } from "@/lib/permissions";
 import {
   normalizeVisibleSections,
@@ -11,8 +18,15 @@ import {
 import {
   revalidateIssueCaches,
   revalidateProjectNavCaches,
+  revalidateUserCaches,
 } from "@/lib/revalidate-issues";
 import { ServiceError } from "@/lib/services/errors";
+import {
+  ensureWorkspaceIamRoles,
+  getBuiltInRolePermissionsMap,
+  listWorkspaceIamRolesFresh,
+  type IamRoleView,
+} from "@/lib/services/iam-roles";
 import {
   fetchCurrentWorkspace,
   getCurrentWorkspace,
@@ -30,7 +44,11 @@ export type ProjectNavEntry = {
   name: string;
   status: ProjectStatus;
   effectiveRole: ProjectAccess["effectiveRole"];
+  iamRoleId: string | null;
+  iamRoleName: string;
   customRoleName: string;
+  useCustomPermissions: boolean;
+  permissions: IamPermission[];
   visibleSections: ProjectSection[];
 };
 
@@ -62,6 +80,7 @@ export const listUserProjectNavs = cache(async function listUserProjectNavs(
   return unstable_cache(
     async () => {
       const workspace = await fetchCurrentWorkspace();
+      const builtInPermsMap = await getBuiltInRolePermissionsMap(workspace.id);
       const isAdmin = isWorkspaceAdmin(user.role);
       const rows = await prisma.project.findMany({
         where: {
@@ -79,8 +98,19 @@ export const listUserProjectNavs = cache(async function listUserProjectNavs(
             take: 1,
             select: {
               role: true,
+              iamRoleId: true,
               customRoleName: true,
               visibleSections: true,
+              permissions: true,
+              useCustomPermissions: true,
+              iamRole: {
+                select: {
+                  id: true,
+                  name: true,
+                  baseRole: true,
+                  permissions: true,
+                },
+              },
             },
           },
         },
@@ -88,10 +118,14 @@ export const listUserProjectNavs = cache(async function listUserProjectNavs(
 
       const result: ProjectNavEntry[] = [];
       for (const row of rows) {
+        const membership = row.members[0] ?? null;
         const access = resolveProjectAccessFromMembership({
           userRole: user.role,
           projectId: row.id,
-          membership: row.members[0] ?? null,
+          membership,
+          builtInRolePermissions: membership
+            ? (builtInPermsMap.get(membership.role) ?? null)
+            : null,
         });
         if (!access) continue;
         result.push({
@@ -100,14 +134,18 @@ export const listUserProjectNavs = cache(async function listUserProjectNavs(
           name: row.name,
           status: row.status as ProjectStatus,
           effectiveRole: access.effectiveRole,
+          iamRoleId: access.iamRoleId,
+          iamRoleName: access.iamRoleName,
           customRoleName: access.customRoleName,
+          useCustomPermissions: access.useCustomPermissions,
+          permissions: access.permissions,
           visibleSections: access.visibleSections,
         });
       }
       return result;
     },
     ["user-project-navs", user.id, user.role],
-    { revalidate: 60, tags: ["project-navs", "projects"] },
+    { revalidate: 60, tags: ["project-navs", "projects", "iam-roles"] },
   )();
 });
 
@@ -169,6 +207,7 @@ export async function listProjectsWithCounts(
                   role: true,
                   customRoleName: true,
                   visibleSections: true,
+                  iamRole: { select: { name: true } },
                 },
               },
             }
@@ -196,6 +235,7 @@ export async function listProjectsWithCounts(
                 role: string;
                 customRoleName: string;
                 visibleSections: string[];
+                iamRole?: { name: string } | null;
               }
             | undefined)
         : undefined;
@@ -218,6 +258,7 @@ export async function listProjectsWithCounts(
       myMembership: memberRow
         ? {
             role: memberRow.role,
+            iamRoleName: memberRow.iamRole?.name ?? "",
             customRoleName: memberRow.customRoleName,
             visibleSections: memberRow.visibleSections,
           }
@@ -419,23 +460,42 @@ const getProjectAccessCached = cache(async function getProjectAccessCached(
   projectId: string,
 ): Promise<ProjectAccess> {
   const project = await getProject(projectId);
-  const membership = await prisma.projectMember.findUnique({
-    where: {
-      projectId_userId: {
-        projectId: project.id,
-        userId,
+  const [membership, builtInPermsMap] = await Promise.all([
+    prisma.projectMember.findUnique({
+      where: {
+        projectId_userId: {
+          projectId: project.id,
+          userId,
+        },
       },
-    },
-    select: {
-      role: true,
-      customRoleName: true,
-      visibleSections: true,
-    },
-  });
+      select: {
+        role: true,
+        iamRoleId: true,
+        customRoleName: true,
+        visibleSections: true,
+        permissions: true,
+        useCustomPermissions: true,
+        iamRole: {
+          select: {
+            id: true,
+            name: true,
+            baseRole: true,
+            permissions: true,
+          },
+        },
+      },
+    }),
+    userRole === "ADMIN"
+      ? Promise.resolve(new Map<string, IamPermission[]>())
+      : getBuiltInRolePermissionsMap(project.workspaceId),
+  ]);
   const access = resolveProjectAccessFromMembership({
     userRole,
     projectId: project.id,
     membership,
+    builtInRolePermissions: membership
+      ? (builtInPermsMap.get(membership.role) ?? null)
+      : null,
   });
   if (!access) {
     throw new ServiceError("You are not a member of this project", 403);
@@ -450,6 +510,62 @@ export async function getProjectAccess(
   return getProjectAccessCached(user.id, user.role, projectId);
 }
 
+export async function requireProjectPermission(
+  user: Pick<SessionUser, "id" | "role">,
+  projectId: string,
+  permission: IamPermission,
+  errorMessage?: string,
+): Promise<ProjectAccess> {
+  const access = await getProjectAccess(user, projectId);
+  if (!hasPermission(access, permission)) {
+    throw new ServiceError(
+      errorMessage ?? "You do not have permission for this action",
+      403,
+    );
+  }
+  return access;
+}
+
+export async function requireAnyProjectPermission(
+  user: Pick<SessionUser, "id" | "role">,
+  projectId: string,
+  permissions: readonly IamPermission[],
+  errorMessage?: string,
+): Promise<ProjectAccess> {
+  const access = await getProjectAccess(user, projectId);
+  if (!hasAnyPermission(access, permissions)) {
+    throw new ServiceError(
+      errorMessage ?? "You do not have permission for this action",
+      403,
+    );
+  }
+  return access;
+}
+
+/**
+ * Returns `null` for workspace ADMIN (all projects allowed),
+ * or the array of project IDs where `user` holds `permission`.
+ */
+export async function listProjectIdsWithPermission(
+  user: Pick<SessionUser, "id" | "role">,
+  permission: IamPermission,
+): Promise<string[] | null> {
+  if (isWorkspaceAdmin(user.role)) return null;
+  const navs = await listUserProjectNavs(user);
+  return navs
+    .filter((entry) => hasPermission({ isAdmin: false, permissions: entry.permissions }, permission))
+    .map((entry) => entry.id);
+}
+
+export async function userHasPermissionInAnyProject(
+  user: Pick<SessionUser, "id" | "role">,
+  permission: IamPermission,
+): Promise<boolean> {
+  if (isWorkspaceAdmin(user.role)) return true;
+  const ids = await listProjectIdsWithPermission(user, permission);
+  return ids !== null && ids.length > 0;
+}
+
 export type ProjectMemberView = {
   id: string;
   username: string;
@@ -457,14 +573,21 @@ export type ProjectMemberView = {
   role: string;
   active: boolean;
   projectRole?: string;
+  iamRoleId?: string | null;
+  iamRoleName?: string;
   customRoleName?: string;
+  useCustomPermissions?: boolean;
+  permissions?: IamPermission[];
   visibleSections?: ProjectSection[];
 };
 
 export type ProjectMemberAssignmentInput = {
   userId: string;
   role: ProjectRole;
+  iamRoleId?: string | null;
   customRoleName?: string;
+  useCustomPermissions?: boolean;
+  permissions?: IamPermission[];
   visibleSections?: ProjectSection[];
 };
 
@@ -472,25 +595,54 @@ export async function listProjectMembers(
   projectId: string,
 ): Promise<ProjectMemberView[]> {
   const project = await getProject(projectId);
-  const rows = await prisma.projectMember.findMany({
-    where: { projectId: project.id },
-    include: {
-      user: {
-        select: { id: true, username: true, name: true, role: true, active: true },
+  const [rows, builtInPermsMap] = await Promise.all([
+    prisma.projectMember.findMany({
+      where: { projectId: project.id },
+      include: {
+        user: {
+          select: { id: true, username: true, name: true, role: true, active: true },
+        },
+        iamRole: {
+          select: { id: true, name: true, baseRole: true, permissions: true },
+        },
       },
-    },
-    orderBy: [{ user: { role: "asc" } }, { user: { name: "asc" } }],
+      orderBy: [{ user: { role: "asc" } }, { user: { name: "asc" } }],
+    }),
+    getBuiltInRolePermissionsMap(project.workspaceId),
+  ]);
+  return rows.map((row) => {
+    const access = resolveProjectAccessFromMembership({
+      userRole: row.user.role,
+      projectId: project.id,
+      membership: {
+        role: row.role,
+        customRoleName: row.customRoleName,
+        visibleSections: row.visibleSections,
+        iamRoleId: row.iamRoleId,
+        permissions: row.permissions,
+        useCustomPermissions: row.useCustomPermissions,
+        iamRole: row.iamRole,
+      },
+      builtInRolePermissions: builtInPermsMap.get(row.role) ?? null,
+    });
+    const permissions = access?.permissions ?? [];
+    return {
+      id: row.user.id,
+      username: row.user.username,
+      name: row.user.name,
+      role: row.user.role,
+      active: row.user.active,
+      projectRole: row.iamRole?.baseRole ?? row.role,
+      iamRoleId: row.iamRoleId,
+      iamRoleName: row.iamRole?.name ?? "",
+      customRoleName: row.customRoleName,
+      useCustomPermissions: row.useCustomPermissions,
+      permissions,
+      visibleSections: row.useCustomPermissions || row.iamRole
+        ? (deriveVisibleSectionsFromPermissions(permissions) as ProjectSection[])
+        : normalizeVisibleSections(row.visibleSections, row.role),
+    };
   });
-  return rows.map((row) => ({
-    id: row.user.id,
-    username: row.user.username,
-    name: row.user.name,
-    role: row.user.role,
-    active: row.user.active,
-    projectRole: row.role,
-    customRoleName: row.customRoleName,
-    visibleSections: normalizeVisibleSections(row.visibleSections, row.role),
-  }));
 }
 
 export async function listWorkspaceUsersForProjects(): Promise<
@@ -510,6 +662,7 @@ export async function setProjectMembers(
 ): Promise<ProjectMemberView[]> {
   requireProjectManager(user);
   const project = await getProject(projectId);
+  await ensureWorkspaceIamRoles(project.workspaceId);
 
   const byUserId = new Map<string, ProjectMemberAssignmentInput>();
   for (const row of assignments) {
@@ -517,15 +670,27 @@ export async function setProjectMembers(
   }
   const uniqueIds = [...byUserId.keys()];
 
-  if (uniqueIds.length > 0) {
-    const found = await prisma.user.findMany({
-      where: { id: { in: uniqueIds } },
-      select: { id: true },
-    });
-    if (found.length !== uniqueIds.length) {
-      throw new ServiceError("One or more selected users were not found", 400);
-    }
+  const [foundUsers, workspaceRoles] = await Promise.all([
+    uniqueIds.length > 0
+      ? prisma.user.findMany({
+          where: { id: { in: uniqueIds } },
+          select: { id: true },
+        })
+      : Promise.resolve([]),
+    prisma.iamRole.findMany({
+      where: { workspaceId: project.workspaceId },
+      select: { id: true, builtInKey: true, baseRole: true, permissions: true },
+    }),
+  ]);
+  if (foundUsers.length !== uniqueIds.length) {
+    throw new ServiceError("One or more selected users were not found", 400);
   }
+  const roleById = new Map(workspaceRoles.map((r) => [r.id, r]));
+  const builtInRoleByKey = new Map(
+    workspaceRoles
+      .filter((r) => r.builtInKey != null)
+      .map((r) => [r.builtInKey as string, r]),
+  );
 
   await prisma.$transaction(async (tx) => {
     await tx.projectMember.deleteMany({
@@ -537,10 +702,27 @@ export async function setProjectMembers(
     await Promise.all(
       [...byUserId.values()].map((item) => {
         const customRoleName = (item.customRoleName ?? "").trim().slice(0, 40);
-        const visibleSections = normalizeVisibleSections(
-          item.visibleSections,
-          item.role,
-        );
+        const resolvedIamRole = item.iamRoleId
+          ? roleById.get(item.iamRoleId)
+          : builtInRoleByKey.get(item.role);
+        if (item.iamRoleId && !resolvedIamRole) {
+          throw new ServiceError("Selected IAM role was not found", 400);
+        }
+        const useCustomPermissions = Boolean(item.useCustomPermissions);
+        const permissions = useCustomPermissions
+          ? normalizeIamPermissions(item.permissions ?? [])
+          : [];
+        const effectivePermissions = useCustomPermissions
+          ? permissions
+          : normalizeIamPermissions(resolvedIamRole?.permissions ?? []);
+        const visibleSections =
+          useCustomPermissions || resolvedIamRole
+            ? (deriveVisibleSectionsFromPermissions(
+                effectivePermissions,
+              ) as ProjectSection[])
+            : normalizeVisibleSections(item.visibleSections, item.role);
+        const baseRole = (resolvedIamRole?.baseRole ?? item.role) as ProjectRole;
+
         return tx.projectMember.upsert({
           where: {
             projectId_userId: {
@@ -551,14 +733,20 @@ export async function setProjectMembers(
           create: {
             projectId: project.id,
             userId: item.userId,
-            role: item.role,
+            role: baseRole,
+            iamRoleId: resolvedIamRole?.id ?? null,
             customRoleName,
             visibleSections,
+            permissions,
+            useCustomPermissions,
           },
           update: {
-            role: item.role,
+            role: baseRole,
+            iamRoleId: resolvedIamRole?.id ?? null,
             customRoleName,
             visibleSections,
+            permissions,
+            useCustomPermissions,
           },
         });
       }),
@@ -573,6 +761,254 @@ export async function setProjectMembers(
     summary: `Updated team members for ${project.key} (${uniqueIds.length} member(s))`,
   });
   revalidateProjectNavCaches();
+  revalidateUserCaches();
   revalidatePath(`/projects/${project.id}`);
   return listProjectMembers(project.id);
+}
+
+export type UserProjectAccessEntry = {
+  projectId: string;
+  key: string;
+  name: string;
+  status: ProjectStatus;
+  isMember: boolean;
+  role: ProjectRole;
+  iamRoleId: string | null;
+  iamRoleName: string;
+  customRoleName: string;
+  useCustomPermissions: boolean;
+  permissions: IamPermission[];
+};
+
+export async function getUserProjectAccessForAdmin(
+  admin: SessionUser,
+  targetUserId: string,
+): Promise<{
+  user: {
+    id: string;
+    name: string;
+    username: string;
+    role: string;
+    active: boolean;
+  };
+  iamRoles: IamRoleView[];
+  projects: UserProjectAccessEntry[];
+}> {
+  requireProjectManager(admin);
+  const workspace = await getCurrentWorkspace();
+  const [targetUser, iamRoles, projects, memberships, builtInPermsMap] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          role: true,
+          active: true,
+        },
+      }),
+      listWorkspaceIamRolesFresh(workspace.id),
+      prisma.project.findMany({
+        where: { workspaceId: workspace.id },
+        orderBy: [{ status: "asc" }, { name: "asc" }],
+        select: { id: true, key: true, name: true, status: true },
+      }),
+      prisma.projectMember.findMany({
+        where: {
+          userId: targetUserId,
+          project: { workspaceId: workspace.id },
+        },
+        select: {
+          projectId: true,
+          role: true,
+          iamRoleId: true,
+          customRoleName: true,
+          visibleSections: true,
+          permissions: true,
+          useCustomPermissions: true,
+          iamRole: {
+            select: { id: true, name: true, baseRole: true, permissions: true },
+          },
+        },
+      }),
+      getBuiltInRolePermissionsMap(workspace.id),
+    ]);
+
+  if (!targetUser) {
+    throw new ServiceError("User not found", 404);
+  }
+
+  const membershipByProject = new Map(
+    memberships.map((m) => [m.projectId, m]),
+  );
+  const defaultRole =
+    iamRoles.find((r) => r.builtInKey === "DEVELOPER") ?? iamRoles[0] ?? null;
+
+  return {
+    user: targetUser,
+    iamRoles,
+    projects: projects.map((project) => {
+      const membership = membershipByProject.get(project.id) ?? null;
+      if (!membership) {
+        return {
+          projectId: project.id,
+          key: project.key,
+          name: project.name,
+          status: project.status as ProjectStatus,
+          isMember: false,
+          role: defaultRole?.baseRole ?? "DEVELOPER",
+          iamRoleId: defaultRole?.id ?? null,
+          iamRoleName: defaultRole?.name ?? "",
+          customRoleName: "",
+          useCustomPermissions: false,
+          permissions: defaultRole?.permissions ?? [],
+        };
+      }
+      const access = resolveProjectAccessFromMembership({
+        userRole: "MEMBER",
+        projectId: project.id,
+        membership,
+        builtInRolePermissions: builtInPermsMap.get(membership.role) ?? null,
+      });
+      return {
+        projectId: project.id,
+        key: project.key,
+        name: project.name,
+        status: project.status as ProjectStatus,
+        isMember: true,
+        role: (access?.effectiveRole ?? "DEVELOPER") as ProjectRole,
+        iamRoleId:
+          membership.iamRoleId ??
+          iamRoles.find((r) => r.builtInKey === membership.role)?.id ??
+          null,
+        iamRoleName: membership.iamRole?.name ?? "",
+        customRoleName: membership.customRoleName,
+        useCustomPermissions: membership.useCustomPermissions,
+        permissions: access?.permissions ?? [],
+      };
+    }),
+  };
+}
+
+export type UserProjectMembershipInput = {
+  projectId: string;
+  iamRoleId: string;
+  customRoleName?: string;
+  useCustomPermissions: boolean;
+  permissions: IamPermission[];
+};
+
+export async function setUserProjectAccess(
+  admin: SessionUser,
+  targetUserId: string,
+  memberships: UserProjectMembershipInput[],
+) {
+  requireProjectManager(admin);
+  const workspace = await getCurrentWorkspace();
+  await ensureWorkspaceIamRoles(workspace.id);
+
+  const [targetUser, workspaceProjects, workspaceRoles] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, name: true, username: true },
+    }),
+    prisma.project.findMany({
+      where: { workspaceId: workspace.id },
+      select: { id: true },
+    }),
+    prisma.iamRole.findMany({
+      where: { workspaceId: workspace.id },
+      select: { id: true, baseRole: true, permissions: true },
+    }),
+  ]);
+  if (!targetUser) {
+    throw new ServiceError("User not found", 404);
+  }
+
+  const validProjectIds = new Set(workspaceProjects.map((p) => p.id));
+  const roleById = new Map(workspaceRoles.map((r) => [r.id, r]));
+
+  const byProjectId = new Map<string, UserProjectMembershipInput>();
+  for (const item of memberships) {
+    if (!validProjectIds.has(item.projectId)) {
+      throw new ServiceError("One or more projects were not found", 400);
+    }
+    if (!roleById.has(item.iamRoleId)) {
+      throw new ServiceError("One or more selected IAM roles were not found", 400);
+    }
+    byProjectId.set(item.projectId, item);
+  }
+
+  const keepProjectIds = [...byProjectId.keys()];
+
+  await prisma.$transaction(async (tx) => {
+    await tx.projectMember.deleteMany({
+      where: {
+        userId: targetUserId,
+        project: { workspaceId: workspace.id },
+        ...(keepProjectIds.length > 0
+          ? { projectId: { notIn: keepProjectIds } }
+          : {}),
+      },
+    });
+    await Promise.all(
+      [...byProjectId.values()].map((item) => {
+        const iamRole = roleById.get(item.iamRoleId)!;
+        const customRoleName = (item.customRoleName ?? "").trim().slice(0, 40);
+        const useCustomPermissions = Boolean(item.useCustomPermissions);
+        const storedPerms = useCustomPermissions
+          ? normalizeIamPermissions(item.permissions)
+          : [];
+        const effectivePerms = useCustomPermissions
+          ? storedPerms
+          : normalizeIamPermissions(iamRole.permissions);
+        const visibleSections = deriveVisibleSectionsFromPermissions(
+          effectivePerms,
+        ) as ProjectSection[];
+
+        return tx.projectMember.upsert({
+          where: {
+            projectId_userId: {
+              projectId: item.projectId,
+              userId: targetUserId,
+            },
+          },
+          create: {
+            projectId: item.projectId,
+            userId: targetUserId,
+            role: iamRole.baseRole as ProjectRole,
+            iamRoleId: iamRole.id,
+            customRoleName,
+            visibleSections,
+            permissions: storedPerms,
+            useCustomPermissions,
+          },
+          update: {
+            role: iamRole.baseRole as ProjectRole,
+            iamRoleId: iamRole.id,
+            customRoleName,
+            visibleSections,
+            permissions: storedPerms,
+            useCustomPermissions,
+          },
+        });
+      }),
+    );
+  });
+
+  await recordActivity({
+    actorId: admin.id,
+    action: "user.access_update",
+    targetType: "user",
+    targetId: targetUserId,
+    summary: `Updated project IAM permissions for ${targetUser.name} (@${targetUser.username}) across ${keepProjectIds.length} project(s)`,
+  });
+
+  revalidateProjectNavCaches();
+  revalidateUserCaches();
+  for (const projectId of keepProjectIds) {
+    revalidatePath(`/projects/${projectId}`);
+  }
+  return getUserProjectAccessForAdmin(admin, targetUserId);
 }

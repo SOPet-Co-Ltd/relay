@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { IAM_PERMISSIONS } from "@/lib/iam";
 import { PROJECT_ROLE_VALUES, PROJECT_SECTIONS } from "@/lib/project-access";
 import {
   archiveProject,
@@ -49,7 +50,10 @@ import { getMcpUser, runTool } from "./helpers";
 const projectMemberItemSchema = z.object({
   userId: z.string().min(1),
   role: z.enum(PROJECT_ROLE_VALUES),
+  iamRoleId: z.string().min(1).nullable().optional(),
   customRoleName: z.string().trim().max(40).optional().default(""),
+  useCustomPermissions: z.boolean().optional(),
+  permissions: z.array(z.enum(IAM_PERMISSIONS)).optional(),
   visibleSections: z.array(z.enum(PROJECT_SECTIONS)).optional(),
 });
 

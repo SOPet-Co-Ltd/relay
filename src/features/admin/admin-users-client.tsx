@@ -1,9 +1,10 @@
 "use client";
 
 import { FormEvent, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FilterChipButton } from "@/components/ui/filter-chip";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,7 +27,7 @@ import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
 
 const ADMIN_GRID_COLS =
-  "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6.5rem_7rem_13rem]";
+  "grid-cols-[minmax(0,1.3fr)_minmax(0,0.85fr)_6rem_6.5rem_18rem]";
 
 const WORKSPACE_ROLES: AppRole[] = ["MEMBER", "ADMIN"];
 
@@ -37,7 +38,11 @@ type UserRow = {
   role: AppRole;
   active: boolean;
   createdAt: string;
-  _count: { issuesCreated: number; issuesAssigned: number };
+  _count: {
+    issuesCreated: number;
+    issuesAssigned: number;
+    projectMemberships?: number;
+  };
 };
 
 type RoleFilter = "ALL" | "MEMBER" | "ADMIN";
@@ -503,6 +508,17 @@ export function AdminUsersClient({ users: initial }: { users: UserRow[] }) {
                   })}
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  {user.role !== "ADMIN" ? (
+                    <Link
+                      href={`/admin/users/${user.id}/access`}
+                      className={cn(
+                        buttonVariants({ size: "sm", variant: "secondary" }),
+                        "w-full sm:w-auto",
+                      )}
+                    >
+                      {t("iam.permissionsButton")}
+                    </Link>
+                  ) : null}
                   <Button
                     type="button"
                     size="sm"
@@ -579,6 +595,18 @@ export function AdminUsersClient({ users: initial }: { users: UserRow[] }) {
                   colIndex={4}
                   display={
                     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
+                      {user.role !== "ADMIN" ? (
+                        <Link
+                          href={`/admin/users/${user.id}/access`}
+                          className={cn(
+                            buttonVariants({ size: "sm", variant: "secondary" }),
+                            "w-full sm:w-auto",
+                          )}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {t("iam.permissionsButton")}
+                        </Link>
+                      ) : null}
                       <Button
                         type="button"
                         size="sm"

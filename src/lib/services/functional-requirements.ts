@@ -2,7 +2,8 @@ import { revalidatePath } from "next/cache";
 import { formatCalendarDateString } from "@/lib/bangkok-calendar";
 import { prisma } from "@/lib/db";
 import { recordActivity } from "@/lib/activity-log";
-import { canEditPbiRequirements, type SessionUser } from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
+import { type SessionUser } from "@/lib/permissions";
 import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
@@ -105,14 +106,11 @@ function revalidateFrPaths(
 
 async function assertCanManageFr(user: SessionUser, projectId: string) {
   const access = await getProjectAccess(user, projectId);
-  if (
-    canEditPbiRequirements(user.role) ||
-    canEditPbiRequirements(access.effectiveRole)
-  ) {
+  if (hasPermission(access, "planning.manage_requirements")) {
     return;
   }
   throw new ServiceError(
-    "Only PM and admin can manage functional requirements",
+    "You do not have permission to manage functional requirements",
     403,
   );
 }

@@ -44,13 +44,13 @@ import {
   statusBarColor,
 } from "@/lib/issue-timeline";
 import {
-  canCreateBacklogTask,
-  canPullBacklogItem,
-  canTestTask,
-} from "@/lib/permissions";
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import {
   BOARD_TASK_STATUSES,
-  taskStatusOptionsFor,
+  taskStatusOptionsWithIam,
   type TaskStatus,
 } from "@/lib/pull-task";
 import { cn } from "@/lib/utils";
@@ -84,13 +84,21 @@ function boardHref(
 }
 
 function allowedBoardMovesFor(
-  role: AppRole,
+  permissions: readonly IamPermission[],
   task: BoardTask,
   userId: string,
 ): TaskStatus[] {
-  const base = taskStatusOptionsFor(role, task.status, task.ownerId, userId);
+  const base = taskStatusOptionsWithIam(
+    permissions,
+    task.status,
+    task.ownerId,
+    userId,
+  );
   const options = new Set<TaskStatus>(base);
-  if (canTestTask(role) && task.status === "IN_QA") {
+  if (
+    hasPermission(permissions, "tasks.qa_review") &&
+    task.status === "IN_QA"
+  ) {
     options.add("DONE");
     options.add("FAILED_QA");
   }
@@ -117,6 +125,7 @@ export function TasksBoardView({
   query = "",
   view = "board",
   userRole,
+  permissions,
   userId,
 }: BoardPayload & {
   projects?: ProjectSwitcherOption[];
@@ -125,10 +134,13 @@ export function TasksBoardView({
   query?: string;
   view?: BoardView;
   userRole: AppRole;
+  permissions?: IamPermission[];
   userId: string;
 }) {
   const t = useT();
   const router = useRouter();
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
   const [pending, setPending] = useState(false);
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
   const [searchText, setSearchText] = useState(query);
@@ -148,7 +160,7 @@ export function TasksBoardView({
   const [promptError, setPromptError] = useState<string | null>(null);
 
   const canPull =
-    (canPullBacklogItem(userRole) || canCreateBacklogTask(userRole)) &&
+    hasPermission(effectivePermissions, "tasks.create") &&
     sprint?.state === "ACTIVE";
   const canDrag = sprint?.state === "ACTIVE" && project.status === "ACTIVE";
 
@@ -206,7 +218,7 @@ export function TasksBoardView({
   async function moveTask(taskId: string, status: TaskStatus) {
     const task = tasks.find((row) => row.id === taskId);
     if (!task || task.status === status) return;
-    const allowed = allowedBoardMovesFor(userRole, task, userId);
+    const allowed = allowedBoardMovesFor(effectivePermissions, task, userId);
     if (!allowed.includes(status)) {
       toast.error(t("tasks.boardTransitionDenied"));
       return;
@@ -579,7 +591,7 @@ export function TasksBoardView({
                         <ul className="flex min-h-24 flex-col gap-2 p-2">
                           {columnTasks.map((task) => {
                             const allowedMoves = canDrag
-                              ? allowedBoardMovesFor(userRole, task, userId)
+                              ? allowedBoardMovesFor(effectivePermissions, task, userId)
                               : [];
                             return (
                               <TaskCard
@@ -609,6 +621,7 @@ export function TasksBoardView({
               canDrag={canDrag}
               pending={pending}
               userRole={userRole}
+              effectivePermissions={effectivePermissions}
               userId={userId}
               onMove={(id, status) => void moveTask(id, status)}
             />
@@ -703,6 +716,7 @@ function TasksListSubView({
   canDrag,
   pending,
   userRole,
+  effectivePermissions,
   userId,
   onMove,
 }: {
@@ -710,9 +724,11 @@ function TasksListSubView({
   canDrag: boolean;
   pending: boolean;
   userRole: AppRole;
+  effectivePermissions: readonly IamPermission[];
   userId: string;
   onMove: (taskId: string, status: TaskStatus) => void;
 }) {
+  void userRole;
   const t = useT();
   if (tasks.length === 0) {
     return <EmptyState title={t("tasks.unpulledEmpty")} />;
@@ -742,7 +758,7 @@ function TasksListSubView({
           {tasks.map((task) => {
             const allowedMoves =
               canDrag && !pending
-                ? allowedBoardMovesFor(userRole, task, userId)
+                ? allowedBoardMovesFor(effectivePermissions, task, userId)
                 : [];
             return (
               <tr

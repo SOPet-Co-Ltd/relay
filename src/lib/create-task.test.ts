@@ -125,7 +125,7 @@ describe("per-actor create (sprint sheet)", () => {
     for (const role of ALL_ROLES.filter((r) => !canCreateBacklogTask(r))) {
       assert.throws(
         () => assertCanCreateTask({ ...sprintReady, role }),
-        /QA, developers, PM, and admins/i,
+        /permission to create tasks/i,
         role,
       );
     }
@@ -254,7 +254,7 @@ describe("automated task status", () => {
           projectStatus: "ACTIVE",
           sprintState: "ACTIVE",
         }),
-      /QA, developers, PM, and admins/i,
+      /permission to create tasks/i,
     );
   });
 

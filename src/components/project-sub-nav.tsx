@@ -13,7 +13,9 @@ import {
   Rocket,
 } from "lucide-react";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
+import { useNavProjects } from "@/components/layout/active-project-context";
 import { useT } from "@/i18n/locale-provider";
+import { hasPermission } from "@/lib/iam";
 import { cn } from "@/lib/utils";
 
 export type ProjectSubNavActive =
@@ -49,6 +51,12 @@ export function ProjectSubNav({
   className?: string;
 }) {
   const t = useT();
+  const { projects, isAdmin } = useNavProjects();
+  const project = projects.find((p) => p.id === projectId) ?? null;
+  const canSee = (perm: NonNullable<typeof project>["permissions"][number]) =>
+    isAdmin ||
+    !project ||
+    hasPermission({ isAdmin: false, permissions: project.permissions }, perm);
 
   const tabs: TabDef[] = [
     {
@@ -57,53 +65,81 @@ export function ProjectSubNav({
       labelKey: "projects.navOverview",
       icon: FolderKanban,
     },
-    {
-      key: "tickets",
-      href: `/tickets?project=${projectId}`,
-      labelKey: "nav.tickets",
-      icon: Inbox,
-      flowArrowAfter: true,
-    },
-    {
-      key: "backlog",
-      href: `/projects/${projectId}/backlog`,
-      labelKey: "nav.backlog",
-      icon: Layers,
-      flowArrowAfter: true,
-    },
-    {
-      key: "sprints",
-      href: `/projects/${projectId}/sprints`,
-      labelKey: "nav.sprints",
-      icon: CalendarRange,
-      flowArrowAfter: true,
-    },
-    {
-      key: "board",
-      href: `/projects/${projectId}/board`,
-      labelKey: "nav.board",
-      icon: Columns3,
-      flowArrowAfter: true,
-    },
-    {
-      key: "releases",
-      href: `/projects/${projectId}/releases`,
-      labelKey: "nav.releases",
-      icon: Rocket,
-    },
-    {
-      key: "phases",
-      href: `/projects/${projectId}/phases`,
-      labelKey: "nav.planning",
-      icon: GanttChartSquare,
-    },
-    {
-      key: "test_cases",
-      href: `/projects/${projectId}/test-cases`,
-      labelKey: "nav.testCases",
-      icon: ClipboardList,
-    },
-    ...(showProgress
+    ...(canSee("tickets.view")
+      ? [
+          {
+            key: "tickets" as const,
+            href: `/tickets?project=${projectId}`,
+            labelKey: "nav.tickets",
+            icon: Inbox,
+            flowArrowAfter: true,
+          },
+        ]
+      : []),
+    ...(canSee("backlog.view")
+      ? [
+          {
+            key: "backlog" as const,
+            href: `/projects/${projectId}/backlog`,
+            labelKey: "nav.backlog",
+            icon: Layers,
+            flowArrowAfter: true,
+          },
+        ]
+      : []),
+    ...(canSee("sprints.view")
+      ? [
+          {
+            key: "sprints" as const,
+            href: `/projects/${projectId}/sprints`,
+            labelKey: "nav.sprints",
+            icon: CalendarRange,
+            flowArrowAfter: true,
+          },
+        ]
+      : []),
+    ...(canSee("tasks.view")
+      ? [
+          {
+            key: "board" as const,
+            href: `/projects/${projectId}/board`,
+            labelKey: "nav.board",
+            icon: Columns3,
+            flowArrowAfter: true,
+          },
+        ]
+      : []),
+    ...(canSee("releases.view")
+      ? [
+          {
+            key: "releases" as const,
+            href: `/projects/${projectId}/releases`,
+            labelKey: "nav.releases",
+            icon: Rocket,
+          },
+        ]
+      : []),
+    ...(canSee("planning.view")
+      ? [
+          {
+            key: "phases" as const,
+            href: `/projects/${projectId}/phases`,
+            labelKey: "nav.planning",
+            icon: GanttChartSquare,
+          },
+        ]
+      : []),
+    ...(canSee("test_cases.view")
+      ? [
+          {
+            key: "test_cases" as const,
+            href: `/projects/${projectId}/test-cases`,
+            labelKey: "nav.testCases",
+            icon: ClipboardList,
+          },
+        ]
+      : []),
+    ...(showProgress && canSee("progress.view")
       ? [
           {
             key: "progress" as const,

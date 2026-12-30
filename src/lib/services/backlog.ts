@@ -27,16 +27,8 @@ import { getIssueCreateSettings } from "@/lib/app-settings";
 import { notifyUsers } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { parseReportingEffortMinutes } from "@/lib/ticket-workflow";
-import {
-  canAssignSprintItems,
-  canChangeBacklogStatus,
-  canCreateBacklogItem,
-  canEditBugFields,
-  canEditPbiRequirements,
-  canManageEpics,
-  canReorderBacklog,
-  type SessionUser,
-} from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
+import { type SessionUser } from "@/lib/permissions";
 import {
   assignBacklogItems,
   unassignBacklogItems,
@@ -45,6 +37,8 @@ import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
   getProject,
+  getProjectAccess,
+  requireProjectPermission,
 } from "@/lib/services/projects";
 import { effortMinutesToHours } from "@/lib/ticket-workflow";
 import {
@@ -426,11 +420,17 @@ export async function listProjectBacklog(
 export async function searchWorkspaceBacklogItems(filters: {
   q?: string;
   page?: number;
+  allowedProjectIds?: string[] | null;
 }) {
   const workspace = await getCurrentWorkspace();
   const page = Math.max(1, filters.page ?? 1);
   const skip = (page - 1) * SEARCH_PAGE_SIZE;
-  const where = backlogSearchWhere(workspace.id, filters.q);
+  const where = {
+    ...backlogSearchWhere(workspace.id, filters.q),
+    ...(filters.allowedProjectIds != null
+      ? { projectId: { in: filters.allowedProjectIds } }
+      : {}),
+  };
 
   const [items, total] = await Promise.all([
     prisma.backlogItem.findMany({
@@ -534,9 +534,16 @@ export async function createBacklogItem(
   projectId: string,
   input: BacklogCreateInput,
 ) {
-  if (!canCreateBacklogItem(user.role, input.kind)) {
-    throw new ServiceError("You cannot create this backlog item", 403);
-  }
+  const requiredPerm =
+    input.kind === "PBI" ? "backlog.create_pbi" : "backlog.create_bug";
+  const access = await requireProjectPermission(
+    user,
+    projectId,
+    requiredPerm,
+    input.kind === "PBI"
+      ? "You do not have permission to create PBIs in this project"
+      : "You do not have permission to create bugs in this project",
+  );
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
   await assertEpicInProject(input.epicId ?? null, project.id);
@@ -550,7 +557,7 @@ export async function createBacklogItem(
   let reportingEffort: number | null = null;
   if (input.kind === "BUG") {
     const { requireMedia } = await getIssueCreateSettings();
-    const requireReportingEffort = user.role === "QA";
+    const requireReportingEffort = access.effectiveRole === "QA";
     const fieldError = createBugBacklogFieldError({
       scope: input.scope ?? "",
       description: input.description ?? "",
@@ -660,6 +667,7 @@ export async function updateBacklogItem(
   input: BacklogUpdateInput,
 ) {
   const existing = await getBacklogItemOrThrow(id);
+  const access = await getProjectAccess(user, existing.projectId);
   assertProjectAcceptsWrites(existing.project);
   const keys = definedKeys(input);
   if (keys.length === 0) {
@@ -699,9 +707,9 @@ export async function updateBacklogItem(
     if (existing.kind !== "PBI") {
       throw new ServiceError("PBI fields only apply to PBI items", 400);
     }
-    if (!canEditPbiRequirements(user.role)) {
+    if (!hasPermission(access, "backlog.edit_pbi")) {
       throw new ServiceError(
-        "Only PM and admin can edit PBI requirements",
+        "You do not have permission to edit PBI requirements",
         403,
       );
     }
@@ -710,8 +718,8 @@ export async function updateBacklogItem(
     if (existing.kind !== "BUG") {
       throw new ServiceError("BUG fields only apply to BUG items", 400);
     }
-    if (!canEditBugFields(user.role)) {
-      throw new ServiceError("You cannot edit BUG fields", 403);
+    if (!hasPermission(access, "backlog.edit_bug")) {
+      throw new ServiceError("You do not have permission to edit BUG fields", 403);
     }
   }
   if (
@@ -727,31 +735,31 @@ export async function updateBacklogItem(
   if (wantsCommon) {
     const allowed =
       existing.kind === "PBI"
-        ? canEditPbiRequirements(user.role)
-        : canEditBugFields(user.role);
+        ? hasPermission(access, "backlog.edit_pbi")
+        : hasPermission(access, "backlog.edit_bug");
     if (!allowed) {
       throw new ServiceError("You cannot edit this backlog item", 403);
     }
   }
-  if (wantsEpic && !canManageEpics(user.role)) {
-    throw new ServiceError("Only PM and admin can assign epics", 403);
+  if (wantsEpic && !hasPermission(access, "backlog.manage_epics")) {
+    throw new ServiceError("You do not have permission to assign epics", 403);
   }
-  if (wantsReorder && !canReorderBacklog(user.role)) {
+  if (wantsReorder && !hasPermission(access, "backlog.reorder")) {
     throw new ServiceError(
-      "Only delivery roles and admin can reorder the backlog",
+      "You do not have permission to reorder the backlog",
       403,
     );
   }
-  if (wantsSprint && !canAssignSprintItems(user.role)) {
+  if (wantsSprint && !hasPermission(access, "sprints.assign_items")) {
     throw new ServiceError(
-      "Only QA, developers, PM, and admin can pick sprint items",
+      "You do not have permission to pick sprint items",
       403,
     );
   }
   if (wantsStatus) {
-    if (!canChangeBacklogStatus(user.role)) {
+    if (!hasPermission(access, "backlog.change_status")) {
       throw new ServiceError(
-        "Only PM, QA, developer, and admin can change backlog status",
+        "You do not have permission to change backlog status",
         403,
       );
     }
@@ -955,9 +963,12 @@ export async function createEpic(
   projectId: string,
   input: { title: string; status?: "OPEN" | "CLOSED" },
 ) {
-  if (!canManageEpics(user.role)) {
-    throw new ServiceError("Only PM and admin can manage epics", 403);
-  }
+  await requireProjectPermission(
+    user,
+    projectId,
+    "backlog.manage_epics",
+    "You do not have permission to manage epics",
+  );
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
   const epic = await prisma.epic.create({
@@ -987,9 +998,6 @@ export async function updateEpic(
   id: string,
   input: { title?: string; status?: "OPEN" | "CLOSED" },
 ) {
-  if (!canManageEpics(user.role)) {
-    throw new ServiceError("Only PM and admin can manage epics", 403);
-  }
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.epic.findFirst({
     where: { id, project: { workspaceId: workspace.id } },
@@ -998,6 +1006,12 @@ export async function updateEpic(
   if (!existing) {
     throw new ServiceError("Epic not found", 404);
   }
+  await requireProjectPermission(
+    user,
+    existing.projectId,
+    "backlog.manage_epics",
+    "You do not have permission to manage epics",
+  );
   assertProjectAcceptsWrites(existing.project);
   if (input.title === undefined && input.status === undefined) {
     throw new ServiceError("Nothing to update", 400);

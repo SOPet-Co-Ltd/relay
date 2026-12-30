@@ -17,7 +17,7 @@ export async function GET(
     const user = await requireSession();
     const { id } = await context.params;
     const access = await getProjectAccess(user, id);
-    if (!access || !canViewProjectSection(access, "backlog")) {
+    if (!access || !canViewProjectSection(access, "planning")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const result = await listFunctionalRequirements(id);

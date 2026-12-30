@@ -18,6 +18,7 @@ import {
   ScrollText,
   Settings,
   Settings2,
+  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -31,7 +32,10 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ActiveProjectProvider } from "@/components/layout/active-project-context";
+import {
+  ActiveProjectProvider,
+  NavProjectsProvider,
+} from "@/components/layout/active-project-context";
 import { AppearanceToggles } from "@/components/appearance-toggles";
 import { NotificationBell } from "@/components/notification-bell";
 import { PendingNavLink } from "@/components/hover-prefetch-link";
@@ -41,7 +45,7 @@ import { useT } from "@/i18n/locale-provider";
 import { roleLabel } from "@/i18n/labels";
 import { cn } from "@/lib/utils";
 import { homePathForRole } from "@/lib/home-path";
-import { canViewProjectSection } from "@/lib/project-access";
+import { hasPermission } from "@/lib/iam";
 import type { ProjectNavEntry } from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 
@@ -72,14 +76,8 @@ function buildProjectNavItems(
   project: ProjectNavEntry,
   isAdmin: boolean,
 ): NavItem[] {
-  const canSee = (
-    section: ProjectNavEntry["visibleSections"][number],
-  ) =>
-    isAdmin ||
-    canViewProjectSection(
-      { isAdmin: false, visibleSections: project.visibleSections },
-      section,
-    );
+  const canSee = (perm: ProjectNavEntry["permissions"][number]) =>
+    isAdmin || hasPermission({ isAdmin: false, permissions: project.permissions }, perm);
 
   const items: NavItem[] = [
     {
@@ -91,7 +89,7 @@ function buildProjectNavItems(
     },
   ];
 
-  if (canSee("tickets")) {
+  if (canSee("tickets.view")) {
     items.push({
       href: `/tickets?project=${project.id}`,
       labelKey: "nav.tickets",
@@ -101,7 +99,7 @@ function buildProjectNavItems(
         pathname === "/tickets" || pathname.startsWith("/tickets/"),
     });
   }
-  if (canSee("backlog")) {
+  if (canSee("backlog.view")) {
     items.push({
       href: `/projects/${project.id}/backlog`,
       labelKey: "nav.backlog",
@@ -114,7 +112,7 @@ function buildProjectNavItems(
         pathname.startsWith("/backlog/"),
     });
   }
-  if (canSee("sprints")) {
+  if (canSee("sprints.view")) {
     items.push({
       href: `/projects/${project.id}/sprints`,
       labelKey: "nav.sprints",
@@ -125,7 +123,7 @@ function buildProjectNavItems(
         pathname.startsWith("/sprints/"),
     });
   }
-  if (canSee("board")) {
+  if (canSee("tasks.view")) {
     items.push({
       href: `/projects/${project.id}/board`,
       labelKey: "nav.board",
@@ -135,7 +133,7 @@ function buildProjectNavItems(
         pathname === `/projects/${project.id}/board` || pathname === "/board",
     });
   }
-  if (canSee("releases")) {
+  if (canSee("releases.view")) {
     items.push({
       href: `/projects/${project.id}/releases`,
       labelKey: "nav.releases",
@@ -146,7 +144,7 @@ function buildProjectNavItems(
         pathname.startsWith("/releases/"),
     });
   }
-  if (canSee("backlog")) {
+  if (canSee("planning.view")) {
     items.push({
       href: `/projects/${project.id}/phases`,
       labelKey: "nav.planning",
@@ -158,7 +156,7 @@ function buildProjectNavItems(
         pathname === "/requirements",
     });
   }
-  if (canSee("test_cases")) {
+  if (canSee("test_cases.view")) {
     items.push({
       href: `/projects/${project.id}/test-cases`,
       labelKey: "nav.testCases",
@@ -170,7 +168,7 @@ function buildProjectNavItems(
         pathname.startsWith("/test-cases/"),
     });
   }
-  if (canSee("progress")) {
+  if (canSee("progress.view")) {
     items.push({
       href: `/progress?project=${project.id}`,
       labelKey: "nav.progress",
@@ -316,7 +314,16 @@ const links: NavItem[] = [
     icon: Users,
     roles: ["ADMIN"],
     section: "manage",
-    match: (pathname) => pathname === "/admin",
+    match: (pathname) =>
+      pathname === "/admin" || pathname.startsWith("/admin/users/"),
+  },
+  {
+    href: "/admin/roles",
+    labelKey: "nav.roles",
+    icon: ShieldCheck,
+    roles: ["ADMIN"],
+    section: "manage",
+    match: (pathname) => pathname.startsWith("/admin/roles"),
   },
   {
     href: "/admin/activity",
@@ -432,6 +439,7 @@ function SideNav({
                 </div>
                 <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]">
                   {activeProject.customRoleName ||
+                    activeProject.iamRoleName ||
                     roleLabel(activeProject.effectiveRole, t)}
                 </p>
               </div>
@@ -649,9 +657,18 @@ export function AppShell({
       return [...workItems, ...projectItems, ...rest];
     }
 
-    const workLinks = links.filter(
-      (link) => link.href === "/projects" || link.href === "/work-log",
-    );
+    const hasInAny = (perm: ProjectNavEntry["permissions"][number]) =>
+      projects.some((p) =>
+        hasPermission({ isAdmin: false, permissions: p.permissions }, perm),
+      );
+    const workLinks = links.filter((link) => {
+      if (link.href === "/projects") return true;
+      if (link.href === "/dashboard") return hasInAny("reports.dashboard_view");
+      if (link.href === "/report") return hasInAny("reports.qa_view");
+      if (link.href === "/progress") return hasInAny("progress.view");
+      if (link.href === "/work-log") return hasInAny("work_log.view");
+      return false;
+    });
     const settingsLink = links.filter((link) => link.href === "/settings");
     if (!activeProject) {
       return [...workLinks, ...settingsLink];
@@ -661,7 +678,7 @@ export function AppShell({
       ...buildProjectNavItems(activeProject, false),
       ...settingsLink,
     ];
-  }, [user.role, activeProject]);
+  }, [user.role, activeProject, projects]);
 
   const closeDrawer = (restoreFocus = false) => {
     setOpen(false);
@@ -784,9 +801,13 @@ export function AppShell({
             className="min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--panel)] outline-none"
           >
             <div className="px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
-              <ActiveProjectProvider value={setContextProjectId}>
-                {children}
-              </ActiveProjectProvider>
+              <NavProjectsProvider
+                value={{ projects, isAdmin: user.role === "ADMIN" }}
+              >
+                <ActiveProjectProvider value={setContextProjectId}>
+                  {children}
+                </ActiveProjectProvider>
+              </NavProjectsProvider>
             </div>
           </main>
         </div>

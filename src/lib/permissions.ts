@@ -1,3 +1,4 @@
+import { hasPermission, type IamPermission } from "@/lib/iam";
 import {
   canTransitionTicket,
   type TicketStatus,
@@ -504,5 +505,127 @@ export function canManageTaskGit(
 export function canSyncTaskGit(role: AppRole): boolean {
   return (
     role === "ADMIN" || role === "DEVELOPER" || role === "PM" || role === "QA"
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* IAM permission helpers (ownership + composite rules)                       */
+/* -------------------------------------------------------------------------- */
+
+export type IamPermissionSource =
+  | { isAdmin?: boolean; permissions: readonly string[] }
+  | readonly IamPermission[]
+  | readonly string[];
+
+export function canBeginAcknowledgingWithIam(
+  perms: IamPermissionSource,
+  ticket: TicketAckClaim,
+  userId: string,
+): boolean {
+  if (!hasPermission(perms, "tickets.acknowledge")) return false;
+  if (ticket.status === "OPEN" || ticket.status === "NEEDS_INFO") {
+    return true;
+  }
+  if (ticket.status === "ACKNOWLEDGING" && ticket.acknowledgingById === userId) {
+    return true;
+  }
+  return false;
+}
+
+export function canReleaseAcknowledgingWithIam(
+  perms: IamPermissionSource,
+  ticket: TicketAckClaim,
+  userId: string,
+): boolean {
+  if (ticket.status !== "ACKNOWLEDGING") return false;
+  if (hasPermission(perms, "tickets.release_any_claim")) return true;
+  return canCompleteAcknowledging(ticket, userId);
+}
+
+export function canCancelTicketWithIam(
+  perms: IamPermissionSource,
+  userId: string,
+  openedById: string,
+  status: TicketStatus,
+): boolean {
+  if (!canTransitionTicket(status, "CANCELLED")) return false;
+  if (
+    userId === openedById &&
+    (status === "OPEN" || status === "NEEDS_INFO") &&
+    hasPermission(perms, "tickets.create")
+  ) {
+    return true;
+  }
+  return hasPermission(perms, "tickets.cancel_any");
+}
+
+export function canUpdateTaskWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (hasPermission(perms, "tasks.edit_any")) return true;
+  return ownerId != null && ownerId === userId && hasPermission(perms, "tasks.edit_own");
+}
+
+export function canDeleteTaskWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (hasPermission(perms, "tasks.delete_any")) return true;
+  return ownerId != null && ownerId === userId && hasPermission(perms, "tasks.delete_own");
+}
+
+export function canClaimTaskWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+): boolean {
+  if (ownerId !== null) return false;
+  return hasPermission(perms, "tasks.claim");
+}
+
+export function canReleaseTaskWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (ownerId === null) return false;
+  if (hasPermission(perms, "tasks.assign_any")) return true;
+  return ownerId === userId && hasPermission(perms, "tasks.edit_own");
+}
+
+export function canAssignTaskWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (hasPermission(perms, "tasks.assign_any")) return true;
+  return (
+    (ownerId === null || ownerId === userId) &&
+    hasPermission(perms, "tasks.edit_own")
+  );
+}
+
+export function canHandoffToQaWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (!hasPermission(perms, "tasks.handoff_qa")) return false;
+  return ownerId === userId || hasPermission(perms, "tasks.edit_any");
+}
+
+export function canManageTaskGitWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (hasPermission(perms, "git.manage_task")) return true;
+  return (
+    ownerId != null &&
+    ownerId === userId &&
+    hasPermission(perms, "tasks.edit_own") &&
+    hasPermission(perms, "git.sync_task")
   );
 }

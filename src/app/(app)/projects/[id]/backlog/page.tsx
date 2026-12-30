@@ -150,7 +150,8 @@ async function BacklogContent({
       view={view}
       laneBy={laneBy}
       total={result.total}
-      userRole={user.role as AppRole}
+      userRole={access.effectiveRole}
+      permissions={access.permissions}
     />
   );
 }

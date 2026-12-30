@@ -71,13 +71,10 @@ import {
 } from "@/lib/backlog-progress";
 import type { TicketUserOption } from "@/lib/services/ticket-users";
 import {
-  canChangeBacklogStatus,
-  canCopyAgentPrompt,
-  canCreateBacklogTask,
-  canEditBugFields,
-  canEditPbiRequirements,
-  canManageEpics,
-} from "@/lib/permissions";
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
 import {
   defaultTaskStatus,
   defaultTaskTitle,
@@ -98,6 +95,7 @@ export function BacklogDetailClient({
   projectRequirements = [],
   userId,
   userRole,
+  permissions,
   chatSlot,
 }: {
   item: BacklogDetail;
@@ -125,6 +123,7 @@ export function BacklogDetailClient({
   }>;
   userId: string;
   userRole: AppRole;
+  permissions?: IamPermission[];
   chatSlot?: ReactNode;
 }) {
   const t = useT();
@@ -134,10 +133,23 @@ export function BacklogDetailClient({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const canPbi = canEditPbiRequirements(userRole) && item.kind === "PBI";
-  const canBug = canEditBugFields(userRole) && item.kind === "BUG";
-  const canChangeStatus = canChangeBacklogStatus(userRole);
-  const canEpic = canManageEpics(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canPbi =
+    hasPermission(effectivePermissions, "backlog.edit_pbi") &&
+    item.kind === "PBI";
+  const canBug =
+    hasPermission(effectivePermissions, "backlog.edit_bug") &&
+    item.kind === "BUG";
+  const canChangeStatus = hasPermission(
+    effectivePermissions,
+    "backlog.change_status",
+  );
+  const canEpic = hasPermission(effectivePermissions, "backlog.manage_epics");
+  const canCopyPrompt = hasPermission(
+    effectivePermissions,
+    "backlog.copy_agent_prompt",
+  );
   const planning = backlogPlanningState({
     sprintId: item.sprintId,
     sprintCompletedId: item.sprintCompletedId,
@@ -181,7 +193,8 @@ export function BacklogDetailClient({
     item.mediaUrls.length > 0 ? item.mediaUrls : [""],
   );
   const canCreateTask =
-    canCreateBacklogTask(userRole) && item.sprint?.state !== "CLOSED";
+    hasPermission(effectivePermissions, "tasks.create") &&
+    item.sprint?.state !== "CLOSED";
   const myActiveTask = (item.tasks ?? []).find(
     (task) =>
       task.owner?.id === userId &&
@@ -445,7 +458,7 @@ export function BacklogDetailClient({
           </span>
         }
         actions={
-          canCopyAgentPrompt(userRole) ? (
+          canCopyPrompt ? (
             <CopyBacklogPromptButton itemId={item.id} />
           ) : undefined
         }

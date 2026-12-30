@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
-import { canViewTestCases } from "@/lib/permissions";
 import { testCaseUpdateSchema } from "@/lib/validators";
 import {
   deleteTestCase,
@@ -14,9 +13,6 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Params) {
   try {
     const user = await requireSession();
-    if (!canViewTestCases(user.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
     const { id } = await params;
     const testCase = await getTestCaseDetail(user, id);
     return NextResponse.json({ testCase });

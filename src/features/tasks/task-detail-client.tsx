@@ -43,16 +43,18 @@ import {
   visibleTaskTitle,
 } from "@/lib/create-task";
 import {
-  canAssignTask,
-  canClaimTask,
-  canDeleteTask,
-  canManageTaskGit,
-  canManageTestCases,
-  canPullBacklogItem,
-  canReleaseTask,
-  canSyncTaskGit,
-  canTestTask,
-  canUpdateTask,
+  defaultPermissionsForRole,
+  hasPermission,
+  type IamPermission,
+} from "@/lib/iam";
+import {
+  canAssignTaskWithIam,
+  canClaimTaskWithIam,
+  canDeleteTaskWithIam,
+  canHandoffToQaWithIam,
+  canManageTaskGitWithIam,
+  canReleaseTaskWithIam,
+  canUpdateTaskWithIam,
 } from "@/lib/permissions";
 import type { ProjectRepositoryView } from "@/lib/services/github";
 import type { AppRole } from "@/lib/types";
@@ -68,6 +70,7 @@ export function TaskDetailClient({
   users = [],
   userId,
   userRole,
+  permissions,
   repositories = [],
   chatSlot,
 }: {
@@ -75,6 +78,7 @@ export function TaskDetailClient({
   users?: TicketUserOption[];
   userId: string;
   userRole: AppRole;
+  permissions?: IamPermission[];
   repositories?: ProjectRepositoryView[];
   chatSlot?: ReactNode;
 }) {
@@ -99,16 +103,45 @@ export function TaskDetailClient({
     (task.relatedLinks ?? []).join("\n"),
   );
 
-  const canResult = canTestTask(userRole);
-  const canPull = canPullBacklogItem(userRole);
-  const canEdit = canUpdateTask(userRole, task.ownerId, userId);
-  const canDelete = canDeleteTask(userRole, task.ownerId, userId);
-  const canClaim = canClaimTask(userRole, task.kind, task.ownerId);
-  const canRelease = canReleaseTask(userRole, task.ownerId, userId);
-  const canAssign = canAssignTask(userRole, task.ownerId, userId);
-  const canLinkCases = canManageTestCases(userRole);
-  const canManageGit = canManageTaskGit(userRole, task.ownerId, userId);
-  const canSyncGit = canSyncTaskGit(userRole);
+  const effectivePermissions =
+    permissions ?? defaultPermissionsForRole(userRole);
+  const canResult = hasPermission(effectivePermissions, "tasks.qa_review");
+  const canPull = hasPermission(effectivePermissions, "tasks.create");
+  const canEdit = canUpdateTaskWithIam(
+    effectivePermissions,
+    task.ownerId,
+    userId,
+  );
+  const canDelete = canDeleteTaskWithIam(
+    effectivePermissions,
+    task.ownerId,
+    userId,
+  );
+  const canClaim = canClaimTaskWithIam(effectivePermissions, task.ownerId);
+  const canRelease = canReleaseTaskWithIam(
+    effectivePermissions,
+    task.ownerId,
+    userId,
+  );
+  const canAssign = canAssignTaskWithIam(
+    effectivePermissions,
+    task.ownerId,
+    userId,
+  );
+  const canLinkCases =
+    hasPermission(effectivePermissions, "test_cases.edit") ||
+    hasPermission(effectivePermissions, "test_cases.create");
+  const canManageGit = canManageTaskGitWithIam(
+    effectivePermissions,
+    task.ownerId,
+    userId,
+  );
+  const canSyncGit = hasPermission(effectivePermissions, "git.sync_task");
+  const canHandoffQa = canHandoffToQaWithIam(
+    effectivePermissions,
+    task.ownerId,
+    userId,
+  );
   const showUatPending =
     task.kind !== "QA" && task.status === "DEPLOY_UAT_PENDING";
   const isPbiHandoff = canCreateUnassignedQaTask(task.backlogItem.kind);
@@ -811,7 +844,7 @@ export function TaskDetailClient({
               {t("git.uatPendingHint")}
             </p>
           </div>
-          {canEdit ? (
+          {canHandoffQa ? (
             <Button
               type="button"
               disabled={pending}

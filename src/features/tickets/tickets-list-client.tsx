@@ -52,6 +52,7 @@ export function TicketsListClient({
   query = "",
   hasPrev,
   hasNext,
+  canCreate = true,
 }: {
   tickets: TicketListItem[];
   total: number;
@@ -63,6 +64,7 @@ export function TicketsListClient({
   query?: string;
   hasPrev: boolean;
   hasNext: boolean;
+  canCreate?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -92,12 +94,14 @@ export function TicketsListClient({
         title={t("tickets.title")}
         description={t("tickets.subtitle")}
         actions={
-          <HoverPrefetchLink
-            href={projectId ? `/tickets/new?project=${projectId}` : "/tickets/new"}
-            className={buttonVariants()}
-          >
-            {t("tickets.newTicket")}
-          </HoverPrefetchLink>
+          canCreate ? (
+            <HoverPrefetchLink
+              href={projectId ? `/tickets/new?project=${projectId}` : "/tickets/new"}
+              className={buttonVariants()}
+            >
+              {t("tickets.newTicket")}
+            </HoverPrefetchLink>
+          ) : undefined
         }
       />
 
@@ -173,12 +177,14 @@ export function TicketsListClient({
         <EmptyState
           title={total === 0 ? t("tickets.emptyFirst") : t("tickets.empty")}
           action={
-            <HoverPrefetchLink
-              href={projectId ? `/tickets/new?project=${projectId}` : "/tickets/new"}
-              className={buttonVariants({ variant: "secondary" })}
-            >
-              {t("tickets.newTicket")}
-            </HoverPrefetchLink>
+            canCreate ? (
+              <HoverPrefetchLink
+                href={projectId ? `/tickets/new?project=${projectId}` : "/tickets/new"}
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                {t("tickets.newTicket")}
+              </HoverPrefetchLink>
+            ) : undefined
           }
         />
       ) : (

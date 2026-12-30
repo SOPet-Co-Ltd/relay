@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { ServiceError } from "@/lib/services/errors";
-import { getTicket, updateTicket } from "@/lib/services/tickets";
+import { getTicketForUser, updateTicket } from "@/lib/services/tickets";
 import { ticketUpdateSchema } from "@/lib/validators";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
   try {
-    await requireSession();
+    const user = await requireSession();
     const { id } = await ctx.params;
-    const ticket = await getTicket(id);
+    const { ticket } = await getTicketForUser(user, id);
     return NextResponse.json({ ticket });
   } catch (error) {
     if (error instanceof Response) return error;

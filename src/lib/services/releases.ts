@@ -6,11 +6,7 @@ import {
   parseCalendarDateString,
 } from "@/lib/bangkok-calendar";
 import { prisma } from "@/lib/db";
-import {
-  canManageReleases,
-  canPlanReleaseDate,
-  type SessionUser,
-} from "@/lib/permissions";
+import { type SessionUser } from "@/lib/permissions";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import {
   ReleaseRuleError,
@@ -25,6 +21,8 @@ import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
   getProject,
+  requireAnyProjectPermission,
+  requireProjectPermission,
 } from "@/lib/services/projects";
 import { getCurrentWorkspace } from "@/lib/workspace";
 import { revalidatePath } from "next/cache";
@@ -89,22 +87,22 @@ function wrapRule(error: unknown): never {
   throw error;
 }
 
-function requireManager(user: SessionUser) {
-  if (!canManageReleases(user.role)) {
-    throw new ServiceError(
-      "Only PM and admin can manage releases",
-      403,
-    );
-  }
+async function requireManager(user: SessionUser, projectId: string) {
+  return requireProjectPermission(
+    user,
+    projectId,
+    "releases.manage",
+    "You do not have permission to manage releases",
+  );
 }
 
-function requireReleaseDatePlanner(user: SessionUser) {
-  if (!canPlanReleaseDate(user.role)) {
-    throw new ServiceError(
-      "Only developers, PM, and admin can plan release dates",
-      403,
-    );
-  }
+async function requireReleaseDatePlanner(user: SessionUser, projectId: string) {
+  await requireAnyProjectPermission(
+    user,
+    projectId,
+    ["releases.plan", "releases.manage"],
+    "You do not have permission to plan release dates",
+  );
 }
 
 function revalidateReleaseCaches(projectId: string, releaseId?: string) {
@@ -329,9 +327,10 @@ export async function createRelease(
   projectId: string,
   input: ReleaseCreateInput,
 ) {
-  requireReleaseDatePlanner(user);
-  if (input.status && input.status !== "PLANNED" && !canManageReleases(user.role)) {
-    throw new ServiceError("Only PM and admin can manage releases", 403);
+  if (input.status && input.status !== "PLANNED") {
+    await requireManager(user, projectId);
+  } else {
+    await requireReleaseDatePlanner(user, projectId);
   }
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
@@ -371,9 +370,9 @@ export async function updateRelease(
   const changingStatus =
     input.status !== undefined && input.status !== existing.status;
   if (changingStatus) {
-    requireManager(user);
+    await requireManager(user, existing.projectId);
   } else {
-    requireReleaseDatePlanner(user);
+    await requireReleaseDatePlanner(user, existing.projectId);
   }
   assertProjectAcceptsWrites(existing.project);
   const keys = Object.entries(input).filter(([, value]) => value !== undefined);
@@ -446,8 +445,8 @@ export async function assignReleaseWork(
   id: string,
   input: ReleaseAssignInput,
 ) {
-  requireManager(user);
   const release = await getReleaseRow(id);
+  const access = await requireManager(user, release.projectId);
   assertProjectAcceptsWrites(release.project);
 
   const taskIds = [...new Set(input.taskIds ?? [])];
@@ -512,7 +511,8 @@ export async function assignReleaseWork(
   for (const task of tasks) {
     try {
       assertCanAssignRelease({
-        role: user.role,
+        role: access.effectiveRole,
+        permissions: access.permissions,
         projectStatus: release.project.status,
         release,
         target: toTaskTarget(task),
@@ -534,7 +534,8 @@ export async function assignReleaseWork(
   for (const item of items) {
     try {
       assertCanAssignRelease({
-        role: user.role,
+        role: access.effectiveRole,
+        permissions: access.permissions,
         projectStatus: release.project.status,
         release,
         target: toItemTarget(item, item.tasks.length > 0),
@@ -593,8 +594,8 @@ export async function unassignReleaseWork(
   id: string,
   input: ReleaseAssignInput,
 ) {
-  requireManager(user);
   const release = await getReleaseRow(id);
+  await requireManager(user, release.projectId);
   assertProjectAcceptsWrites(release.project);
   if (release.status !== "PLANNED") {
     throw new ServiceError(

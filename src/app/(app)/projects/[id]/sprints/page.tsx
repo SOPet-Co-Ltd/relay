@@ -86,7 +86,8 @@ async function SprintsContent({
       defaults={result.defaults}
       stateFilter={state ?? "all"}
       sort={sort}
-      userRole={user.role as AppRole}
+      userRole={access.effectiveRole}
+      permissions={access.permissions}
     />
   );
 }

@@ -28,6 +28,16 @@ export function revalidateUserCaches() {
   revalidateTag("project-navs", "max");
 }
 
+export function revalidateIamRoleCaches() {
+  revalidateTag("iam-roles", "max");
+  revalidateTag("project-navs", "max");
+  revalidateTag("projects", "max");
+  revalidateTag("users", "max");
+  revalidatePath("/admin/roles");
+  revalidatePath("/admin");
+  revalidatePath("/projects");
+}
+
 export function revalidateSettingsCaches() {
   revalidateTag("app-settings", "max");
   revalidateTag("workspace", "max");

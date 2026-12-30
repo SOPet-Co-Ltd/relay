@@ -82,7 +82,8 @@ async function ReleasesContent({
       releases={result.releases as ReleaseListItem[]}
       defaults={result.defaults}
       statusFilter={status ?? "all"}
-      userRole={user.role as AppRole}
+      userRole={access.effectiveRole}
+      permissions={access.permissions}
     />
   );
 }

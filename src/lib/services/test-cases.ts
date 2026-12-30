@@ -1,10 +1,7 @@
 import { recordActivity } from "@/lib/activity-log";
 import { prisma } from "@/lib/db";
-import {
-  canManageTestCases,
-  canViewTestCases,
-  type SessionUser,
-} from "@/lib/permissions";
+import { hasPermission } from "@/lib/iam";
+import { type SessionUser } from "@/lib/permissions";
 import { revalidateTestCaseCaches } from "@/lib/revalidate-issues";
 import {
   codePrefix,
@@ -27,7 +24,11 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { testCaseCreateSchema, testCaseUpdateSchema } from "@/lib/validators";
 import { ServiceError } from "@/lib/services/errors";
-import { assertProjectAcceptsWrites } from "@/lib/services/projects";
+import {
+  assertProjectAcceptsWrites,
+  requireProjectPermission,
+  userHasPermissionInAnyProject,
+} from "@/lib/services/projects";
 import { Prisma } from "@/generated/prisma/client";
 import {
   getCurrentWorkspace,
@@ -159,7 +160,7 @@ export async function getTestCaseCodeParts(
     page?: string;
   },
 ) {
-  if (!canViewTestCases(user.role)) {
+  if (!(await userHasPermissionInAnyProject(user, "test_cases.view"))) {
     throw new ServiceError("Forbidden", 403);
   }
 
@@ -304,6 +305,7 @@ export async function listTestCases(filters: {
   taskId?: string;
   backlogItemId?: string;
   projectId?: string;
+  allowedProjectIds?: string[] | null;
 }) {
   const page = Math.max(1, filters.page ?? 1);
   const skip = (page - 1) * PAGE_SIZE;
@@ -311,7 +313,25 @@ export async function listTestCases(filters: {
   const workspace = await getCurrentWorkspace();
   const scopeWhere: Prisma.TestCaseWhereInput = filters.projectId?.trim()
     ? testCaseInProjectWhere(filters.projectId.trim())
-    : testCaseInWorkspaceWhere(workspace.id);
+    : filters.allowedProjectIds != null
+      ? {
+          AND: [
+            testCaseInWorkspaceWhere(workspace.id),
+            {
+              OR: [
+                { backlogItem: { projectId: { in: filters.allowedProjectIds } } },
+                { task: { projectId: { in: filters.allowedProjectIds } } },
+                {
+                  AND: [
+                    { backlogItemId: null },
+                    { taskId: null },
+                  ],
+                },
+              ],
+            },
+          ],
+        }
+      : testCaseInWorkspaceWhere(workspace.id);
   const andConditions: Prisma.TestCaseWhereInput[] = [scopeWhere];
   const where: Prisma.TestCaseWhereInput = {
     AND: andConditions,
@@ -388,10 +408,6 @@ export async function listTestCases(filters: {
 }
 
 export async function getTestCaseDetail(user: SessionUser, id: string) {
-  if (!canViewTestCases(user.role)) {
-    throw new ServiceError("Forbidden", 403);
-  }
-
   const workspace = await getCurrentWorkspace();
   const testCase = await prisma.testCase.findFirst({
     where: { id, AND: [testCaseInWorkspaceWhere(workspace.id)] },
@@ -407,13 +423,44 @@ export async function getTestCaseDetail(user: SessionUser, id: string) {
     testCase.issue?.backlogItem?.projectId ??
     null;
 
+  let permissions: string[] = [];
+  let canManage = false;
+  if (projectId) {
+    const access = await requireProjectPermission(
+      user,
+      projectId,
+      "test_cases.view",
+      "You do not have permission to view test cases in this project",
+    );
+    permissions = access.permissions;
+    canManage = hasPermission(access, "test_cases.edit");
+  } else {
+    const [canView, canCreate, canEdit, canDelete] = await Promise.all([
+      userHasPermissionInAnyProject(user, "test_cases.view"),
+      userHasPermissionInAnyProject(user, "test_cases.create"),
+      userHasPermissionInAnyProject(user, "test_cases.edit"),
+      userHasPermissionInAnyProject(user, "test_cases.delete"),
+    ]);
+    if (!canView) {
+      throw new ServiceError("Forbidden", 403);
+    }
+    permissions = [
+      "test_cases.view",
+      ...(canCreate ? ["test_cases.create"] : []),
+      ...(canEdit ? ["test_cases.edit"] : []),
+      ...(canDelete ? ["test_cases.delete"] : []),
+    ];
+    canManage = canEdit;
+  }
+
   return {
     ...testCase,
     projectId,
+    permissions,
     testedAt: testCase.testedAt?.toISOString() ?? null,
     createdAt: testCase.createdAt.toISOString(),
     updatedAt: testCase.updatedAt.toISOString(),
-    canManage: canManageTestCases(user.role),
+    canManage,
   };
 }
 
@@ -421,10 +468,6 @@ export async function createTestCase(
   user: SessionUser,
   input: TestCaseCreateInput,
 ) {
-  if (!canManageTestCases(user.role)) {
-    throw new ServiceError("Only QA and admins can create test cases", 403);
-  }
-
   const workspace = await getCurrentWorkspace();
   const linkedIssueStatus = await assertIssueExists(
     input.issueId ?? null,
@@ -438,6 +481,32 @@ export async function createTestCase(
     },
     workspace.id,
   );
+  let targetProjectId: string | null = null;
+  if (workLinks.taskId) {
+    const task = await prisma.task.findUnique({
+      where: { id: workLinks.taskId },
+      select: { projectId: true },
+    });
+    targetProjectId = task?.projectId ?? null;
+  } else if (workLinks.backlogItemId) {
+    const item = await prisma.backlogItem.findUnique({
+      where: { id: workLinks.backlogItemId },
+      select: { projectId: true },
+    });
+    targetProjectId = item?.projectId ?? null;
+  }
+  if (targetProjectId) {
+    await requireProjectPermission(
+      user,
+      targetProjectId,
+      "test_cases.create",
+      "You do not have permission to create test cases in this project",
+    );
+  } else if (
+    !(await userHasPermissionInAnyProject(user, "test_cases.create"))
+  ) {
+    throw new ServiceError("You do not have permission to create test cases", 403);
+  }
 
   const maxSort = await prisma.testCase.aggregate({
     where: { suite: input.suite },
@@ -529,10 +598,6 @@ export async function updateTestCase(
   id: string,
   input: TestCaseUpdateInput,
 ) {
-  if (!canManageTestCases(user.role)) {
-    throw new ServiceError("Only QA and admins can update test cases", 403);
-  }
-
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.testCase.findFirst({
     where: { id, AND: [testCaseInWorkspaceWhere(workspace.id)] },
@@ -545,12 +610,24 @@ export async function updateTestCase(
       taskId: true,
       backlogItemId: true,
       status: true,
-      task: { select: { project: { select: { status: true } } } },
-      backlogItem: { select: { project: { select: { status: true } } } },
+      task: { select: { projectId: true, project: { select: { status: true } } } },
+      backlogItem: { select: { projectId: true, project: { select: { status: true } } } },
     },
   });
   if (!existing) {
     throw new ServiceError("Not found", 404);
+  }
+  const projectId =
+    existing.task?.projectId ?? existing.backlogItem?.projectId ?? null;
+  if (projectId) {
+    await requireProjectPermission(
+      user,
+      projectId,
+      "test_cases.edit",
+      "You do not have permission to edit test cases in this project",
+    );
+  } else if (!(await userHasPermissionInAnyProject(user, "test_cases.edit"))) {
+    throw new ServiceError("You do not have permission to edit test cases", 403);
   }
   if (existing.task) {
     assertProjectAcceptsWrites(existing.task.project);
@@ -751,22 +828,30 @@ export async function updateTestCase(
 }
 
 export async function deleteTestCase(user: SessionUser, id: string) {
-  if (!canManageTestCases(user.role)) {
-    throw new ServiceError("Only QA and admins can delete test cases", 403);
-  }
-
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.testCase.findFirst({
     where: { id, AND: [testCaseInWorkspaceWhere(workspace.id)] },
     select: {
       id: true,
       code: true,
-      task: { select: { project: { select: { status: true } } } },
-      backlogItem: { select: { project: { select: { status: true } } } },
+      task: { select: { projectId: true, project: { select: { status: true } } } },
+      backlogItem: { select: { projectId: true, project: { select: { status: true } } } },
     },
   });
   if (!existing) {
     throw new ServiceError("Not found", 404);
+  }
+  const projectId =
+    existing.task?.projectId ?? existing.backlogItem?.projectId ?? null;
+  if (projectId) {
+    await requireProjectPermission(
+      user,
+      projectId,
+      "test_cases.delete",
+      "You do not have permission to delete test cases in this project",
+    );
+  } else if (!(await userHasPermissionInAnyProject(user, "test_cases.delete"))) {
+    throw new ServiceError("You do not have permission to delete test cases", 403);
   }
   if (existing.task) {
     assertProjectAcceptsWrites(existing.task.project);
