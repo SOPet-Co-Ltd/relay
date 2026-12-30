@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { prisma } from "@/lib/db";
 import {
   buildPushPayload,
@@ -44,7 +44,7 @@ function ensureVapidConfigured(): boolean {
   const subject = normalizeVapidSubject(process.env.VAPID_SUBJECT);
   const signature = `${subject}|${publicKey}|${privateKey}`;
   if (configuredKeySignature !== signature) {
-    webpush.setVapidDetails(subject, publicKey, privateKey);
+    setVapidDetails(subject, publicKey, privateKey);
     configuredKeySignature = signature;
   }
   return true;
@@ -66,7 +66,7 @@ export async function sendPushToSubscriptions(
   const results = await Promise.allSettled(
     subscriptions.map(async (sub) => {
       const payload = buildPayloadForSub(sub);
-      await webpush.sendNotification(
+      await sendNotification(
         {
           endpoint: sub.endpoint,
           keys: {
