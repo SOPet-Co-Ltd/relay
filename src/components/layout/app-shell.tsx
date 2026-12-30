@@ -753,7 +753,7 @@ export function AppShell({
         </aside>
 
         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-4 pt-[env(safe-area-inset-top)] shadow-[var(--nav-shadow)]">
+          <header className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-4 pt-[env(safe-area-inset-top)] shadow-[var(--nav-shadow)]">
             <Button
               ref={menuToggleRef}
               type="button"
