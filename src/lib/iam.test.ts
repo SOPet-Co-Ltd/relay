@@ -7,18 +7,23 @@ import {
   hasPermission,
   IAM_MODULES,
   IAM_PERMISSIONS,
+  READ_ONLY_PERMISSIONS,
   resolveEffectivePermissions,
   togglePermissionWithDependencies,
 } from "./iam";
+import {
+  canEditTaskEffortWithIam,
+  canEditWorkLogEffortWithIam,
+} from "./permissions";
 import {
   canViewProjectSection,
   resolveProjectAccessFromMembership,
 } from "./project-access";
 
 describe("IAM catalog and resolution", () => {
-  it("contains 48 unique permission keys mapped across 9 modules", () => {
+  it("contains 49 unique permission keys mapped across 9 modules", () => {
     assert.equal(IAM_MODULES.length, 9);
-    assert.equal(IAM_PERMISSIONS.length, 48);
+    assert.equal(IAM_PERMISSIONS.length, 49);
     assert.equal(new Set(IAM_PERMISSIONS).size, IAM_PERMISSIONS.length);
 
     const moduleKeys = IAM_MODULES.flatMap((m) =>
@@ -28,7 +33,7 @@ describe("IAM catalog and resolution", () => {
     assert.deepEqual(new Set(moduleKeys), new Set(IAM_PERMISSIONS));
   });
 
-  it("grants workspace ADMIN all 48 permissions regardless of membership", () => {
+  it("grants workspace ADMIN all 49 permissions regardless of membership", () => {
     const perms = resolveEffectivePermissions({
       userRole: "ADMIN",
       membership: null,
@@ -37,6 +42,78 @@ describe("IAM catalog and resolution", () => {
     assert.equal(hasPermission(perms, "backlog.create_bug"), true);
     assert.equal(hasPermission(perms, "tickets.triage"), true);
     assert.equal(hasPermission(perms, "releases.manage"), true);
+    assert.equal(hasPermission(perms, "tasks.edit_own_effort"), true);
+  });
+
+  it("grants tasks.edit_own_effort to QA, DEVELOPER, and PM presets only", () => {
+    assert.equal(
+      BUILT_IN_ROLE_DEFAULTS.QA.permissions.includes("tasks.edit_own_effort"),
+      true,
+    );
+    assert.equal(
+      BUILT_IN_ROLE_DEFAULTS.DEVELOPER.permissions.includes(
+        "tasks.edit_own_effort",
+      ),
+      true,
+    );
+    assert.equal(
+      BUILT_IN_ROLE_DEFAULTS.PM.permissions.includes("tasks.edit_own_effort"),
+      true,
+    );
+    assert.equal(
+      BUILT_IN_ROLE_DEFAULTS.MANAGEMENT.permissions.includes(
+        "tasks.edit_own_effort",
+      ),
+      false,
+    );
+    assert.equal(READ_ONLY_PERMISSIONS.includes("tasks.edit_own_effort"), false);
+  });
+
+  it("enforces tasks.edit_own_effort dependencies and ownership checks", () => {
+    const enabled = togglePermissionWithDependencies(
+      [],
+      "tasks.edit_own_effort",
+      true,
+    );
+    assert.equal(enabled.includes("tasks.view"), true);
+    assert.equal(enabled.includes("tasks.edit_own_effort"), true);
+    assert.deepEqual(
+      togglePermissionWithDependencies(enabled, "tasks.view", false),
+      [],
+    );
+
+    assert.equal(
+      canEditWorkLogEffortWithIam(["tasks.edit_own_effort"], "u1", "u1"),
+      true,
+    );
+    assert.equal(
+      canEditTaskEffortWithIam(["tasks.edit_own_effort"], "u1", "u1"),
+      true,
+    );
+    assert.equal(
+      canEditWorkLogEffortWithIam(["tasks.edit_own"], "u1", "u1"),
+      false,
+    );
+    assert.equal(
+      canEditTaskEffortWithIam(["tasks.edit_own"], "u1", "u1"),
+      false,
+    );
+    assert.equal(
+      canEditWorkLogEffortWithIam(["tasks.edit_own_effort"], "u2", "u1"),
+      false,
+    );
+    assert.equal(
+      canEditTaskEffortWithIam(["tasks.edit_own_effort"], "u2", "u1"),
+      false,
+    );
+    assert.equal(
+      canEditWorkLogEffortWithIam(["tasks.edit_any"], "u2", "u1"),
+      true,
+    );
+    assert.equal(
+      canEditTaskEffortWithIam(["tasks.edit_any"], "u2", "u1"),
+      true,
+    );
   });
 
   it("inherits live permissions from assigned IamRole when useCustomPermissions is false", () => {

@@ -22,6 +22,7 @@ export type WorkLogDetailRow = {
   projectId: string;
   projectKey: string;
   projectName: string;
+  projectStatus: string;
   actorId: string;
   actorName: string;
   role: AppRole;
@@ -127,7 +128,11 @@ export async function getWorkLogReport(
       ? filterOptions.projects
       : filterOptions.projects.filter((p) => allowedProjectIds.includes(p.id));
 
-  if (allowedProjectIds !== null && allowedProjectIds.length === 0) {
+  if (
+    allowedProjectIds !== null &&
+    (allowedProjectIds.length === 0 ||
+      (filters.projectId && !allowedProjectIds.includes(filters.projectId)))
+  ) {
     return {
       totals: {
         rounds: 0,
@@ -144,7 +149,7 @@ export async function getWorkLogReport(
       totalLogs: 0,
       totalPages: 1,
       users: filterOptions.users,
-      projects: [],
+      projects: visibleProjects,
     };
   }
 
@@ -202,7 +207,7 @@ export async function getWorkLogReport(
         actor: { select: { id: true, name: true } },
         task: { select: { id: true, code: true } },
         backlogItem: { select: { id: true, code: true, title: true } },
-        project: { select: { id: true, key: true, name: true } },
+        project: { select: { id: true, key: true, name: true, status: true } },
       },
       orderBy: { createdAt: "desc" },
       take: WORK_LOG_PAGE_SIZE,
@@ -296,6 +301,7 @@ export async function getWorkLogReport(
       projectId: r.project.id,
       projectKey: r.project.key,
       projectName: r.project.name,
+      projectStatus: r.project.status,
       actorId: r.actor.id,
       actorName: r.actor.name,
       role: r.role as AppRole,

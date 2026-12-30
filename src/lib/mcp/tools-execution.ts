@@ -25,6 +25,7 @@ import {
   resendTaskToDeveloper,
   sendTaskToQa,
   updateTask,
+  updateTaskWorkLogEffort,
 } from "@/lib/services/tasks";
 import { importTestCases } from "@/lib/services/test-case-import";
 import {
@@ -51,6 +52,7 @@ import {
   taskSendToQaSchema,
   taskStatusSchema,
   taskUpdateSchema,
+  taskWorkLogEffortUpdateSchema,
   testCaseCreateSchema,
   testCaseUpdateSchema,
 } from "@/lib/validators";
@@ -205,7 +207,7 @@ export function registerExecutionTools(server: McpServer) {
     {
       title: "Update task",
       description:
-        "Update task title, description, relatedLinks, startDate, endDate, effortMinutes, developerEffortHours, or ownerId.",
+        "Update task title, description, relatedLinks, startDate, endDate, effortMinutes, developerEffortHours, or ownerId. Updating effortMinutes/developerEffortHours requires tasks.edit_own_effort (or tasks.edit_any) and only applies once effort has been submitted.",
       inputSchema: taskUpdateSchema.extend({
         taskId: z.string().min(1),
       }),
@@ -215,6 +217,30 @@ export function registerExecutionTools(server: McpServer) {
         const user = getMcpUser(ctx);
         const { taskId, ...rest } = args;
         return updateTask(user, taskId, taskUpdateSchema.parse(rest));
+      }),
+  );
+
+  server.registerTool(
+    "update_task_work_log_effort",
+    {
+      title: "Update task work log effort",
+      description:
+        "Edit effortMinutes on a submitted task work log entry at any time. Requires tasks.edit_own_effort for your own entries or tasks.edit_any for any entry.",
+      inputSchema: taskWorkLogEffortUpdateSchema.extend({
+        taskId: z.string().min(1),
+        workLogId: z.string().min(1),
+      }),
+    },
+    async (args, ctx) =>
+      runTool(async () => {
+        const user = getMcpUser(ctx);
+        const { taskId, workLogId, ...rest } = args;
+        return updateTaskWorkLogEffort(
+          user,
+          taskId,
+          workLogId,
+          taskWorkLogEffortUpdateSchema.parse(rest),
+        );
       }),
   );
 

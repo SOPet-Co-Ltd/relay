@@ -568,6 +568,28 @@ export function canUpdateTaskWithIam(
   return ownerId != null && ownerId === userId && hasPermission(perms, "tasks.edit_own");
 }
 
+export function canEditWorkLogEffortWithIam(
+  perms: IamPermissionSource,
+  actorId: string,
+  userId: string,
+): boolean {
+  if (hasPermission(perms, "tasks.edit_any")) return true;
+  return actorId === userId && hasPermission(perms, "tasks.edit_own_effort");
+}
+
+export function canEditTaskEffortWithIam(
+  perms: IamPermissionSource,
+  ownerId: string | null,
+  userId: string,
+): boolean {
+  if (hasPermission(perms, "tasks.edit_any")) return true;
+  return (
+    ownerId != null &&
+    ownerId === userId &&
+    hasPermission(perms, "tasks.edit_own_effort")
+  );
+}
+
 export function canDeleteTaskWithIam(
   perms: IamPermissionSource,
   ownerId: string | null,

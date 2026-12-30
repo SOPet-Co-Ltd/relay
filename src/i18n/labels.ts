@@ -323,6 +323,10 @@ export function mapApiError(message: string, t: TranslateFn): string {
       "errors.ackSessionExceeded",
     "Project not found": "errors.projectNotFound",
     "Project key already in use": "errors.projectKeyInUse",
+    "You do not have permission to edit this effort": "errors.cannotEditEffort",
+    "Effort can only be edited after it has been submitted":
+      "errors.effortMustBeSubmittedFirst",
+    "Work log entry not found": "errors.workLogNotFound",
   };
   const key = known[message];
   return key ? t(key) : message;

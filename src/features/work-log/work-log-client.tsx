@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
+import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
+import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -15,8 +19,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/i18n/locale-provider";
-import { roleLabel } from "@/i18n/labels";
-import type { WorkLogReportResult } from "@/lib/services/work-logs";
+import { mapApiError, roleLabel } from "@/i18n/labels";
+import type { WorkLogDetailRow, WorkLogReportResult } from "@/lib/services/work-logs";
 import { formatMinutesAsHours } from "@/lib/work-log-report";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
@@ -46,10 +50,14 @@ function buildHref(filters: {
 export function WorkLogClient({
   report,
   currentUserId,
+  editOwnProjectIds = [],
+  editAnyProjectIds = [],
   filters,
 }: {
   report: WorkLogReportResult;
   currentUserId: string;
+  editOwnProjectIds?: string[] | null;
+  editAnyProjectIds?: string[] | null;
   filters: {
     from: string;
     to: string;
@@ -60,6 +68,55 @@ export function WorkLogClient({
 }) {
   const t = useT();
   const router = useRouter();
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  const [editingMinutes, setEditingMinutes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function canEditRow(log: WorkLogDetailRow): boolean {
+    if (log.projectStatus !== "ACTIVE") return false;
+    if (editAnyProjectIds === null || editAnyProjectIds.includes(log.projectId)) {
+      return true;
+    }
+    return (
+      log.actorId === currentUserId &&
+      (editOwnProjectIds === null || editOwnProjectIds.includes(log.projectId))
+    );
+  }
+
+  async function saveEffort(log: WorkLogDetailRow) {
+    const minutes = Number(editingMinutes);
+    if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 10_080) {
+      toast.error(t("errors.effortMustBePositive"));
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/tasks/${log.taskId}/work-logs/${log.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ effortMinutes: minutes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("errors.updateFailed"),
+            t,
+          ),
+        );
+        return;
+      }
+      setEditingLogId(null);
+      toast.success(t("toasts.effortUpdated"));
+      router.refresh();
+    } catch {
+      toast.error(t("errors.updateFailed"));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const hasFilters = Boolean(
     filters.from ||
@@ -416,7 +473,69 @@ export function WorkLogClient({
                       {log.note || "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-[var(--ink)]">
-                      {log.effortMinutes}m
+                      {editingLogId === log.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void saveEffort(log);
+                          }}
+                          className="inline-flex items-center justify-end gap-1"
+                        >
+                          <NumberInput
+                            className="w-24"
+                            min={1}
+                            max={10_080}
+                            step={1}
+                            value={editingMinutes}
+                            onChange={setEditingMinutes}
+                            aria-label={t("workLog.colDuration")}
+                            disabled={saving}
+                          />
+                          <Button
+                            type="submit"
+                            size="icon"
+                            variant="secondary"
+                            className="h-8 w-8 shrink-0"
+                            disabled={saving}
+                            aria-label={t("common.save")}
+                            title={t("common.save")}
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 shrink-0"
+                            disabled={saving}
+                            aria-label={t("common.cancel")}
+                            title={t("common.cancel")}
+                            onClick={() => setEditingLogId(null)}
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </form>
+                      ) : (
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <span>{log.effortMinutes}m</span>
+                          {canEditRow(log) ? (
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 shrink-0 text-[var(--muted)] hover:text-[var(--ink)]"
+                              aria-label={t("tasks.editEffort")}
+                              title={t("tasks.editEffort")}
+                              onClick={() => {
+                                setEditingLogId(log.id);
+                                setEditingMinutes(String(log.effortMinutes));
+                              }}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

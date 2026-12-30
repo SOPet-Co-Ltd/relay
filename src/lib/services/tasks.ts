@@ -23,6 +23,8 @@ import {
   canAssignTaskWithIam,
   canClaimTaskWithIam,
   canDeleteTaskWithIam,
+  canEditTaskEffortWithIam,
+  canEditWorkLogEffortWithIam,
   canHandoffToQaWithIam,
   canReleaseTaskWithIam,
   type SessionUser,
@@ -38,7 +40,12 @@ import {
   requireProjectPermission,
 } from "@/lib/services/projects";
 import { formatBacklogTaskCode, formatTaskCode } from "@/lib/task-code";
-import { nextWorkLogRound, summarizeWorkLogs } from "@/lib/task-work-log";
+import {
+  computeTaskEffortFromWorkLogs,
+  isQaWorkLogEntry,
+  nextWorkLogRound,
+  summarizeWorkLogs,
+} from "@/lib/task-work-log";
 import {
   ACTIVE_TASK_STATUSES,
   assertCanChangeTaskStatus,
@@ -226,6 +233,7 @@ function revalidateTaskCaches(
   revalidatePath("/progress");
   revalidatePath("/dashboard");
   revalidatePath("/report");
+  revalidatePath("/work-log");
   if (sprintId) revalidatePath(`/sprints/${sprintId}`);
   if (taskId) revalidatePath(`/tasks/${taskId}`);
 }
@@ -1065,6 +1073,86 @@ export async function pullBacklogItem(
   return createBacklogTask(user, backlogItemId);
 }
 
+export async function updateTaskWorkLogEffort(
+  user: SessionUser,
+  taskId: string,
+  workLogId: string,
+  input: { effortMinutes: number },
+) {
+  const existing = await getTaskRow(taskId);
+  const access = await getProjectAccess(user, existing.projectId);
+  assertProjectAcceptsWrites(existing.project);
+
+  const workLog = await prisma.taskWorkLog.findFirst({
+    where: { id: workLogId, taskId: existing.id },
+    include: { actor: { select: userSelect } },
+  });
+  if (!workLog) {
+    throw new ServiceError("Work log entry not found", 404);
+  }
+  if (!canEditWorkLogEffortWithIam(access, workLog.actorId, user.id)) {
+    throw new ServiceError("You do not have permission to edit this effort", 403);
+  }
+
+  const effortMinutes = parseTaskEffortMinutes(input.effortMinutes);
+  const { updatedLog, updatedTask } = await prisma.$transaction(async (tx) => {
+    const log = await tx.taskWorkLog.update({
+      where: { id: workLog.id },
+      data: { effortMinutes },
+      include: { actor: { select: userSelect } },
+    });
+    const allLogs = await tx.taskWorkLog.findMany({
+      where: { taskId: existing.id },
+      select: { action: true, role: true, effortMinutes: true },
+    });
+    const computed = computeTaskEffortFromWorkLogs(existing.kind, allLogs);
+    const task = await tx.task.update({
+      where: { id: existing.id },
+      data: {
+        ...(computed.developerEffort !== undefined
+          ? { developerEffort: computed.developerEffort }
+          : {}),
+        ...(computed.qaEffort !== undefined
+          ? { qaEffort: computed.qaEffort }
+          : {}),
+        ...(computed.effort !== undefined ? { effort: computed.effort } : {}),
+      },
+      include: taskInclude,
+    });
+    return { updatedLog: log, updatedTask: task };
+  });
+
+  await recordActivity({
+    actorId: user.id,
+    action: "task.effort_update",
+    targetType: "task",
+    targetId: existing.id,
+    summary: `Updated effort on ${existing.code} (round #${workLog.round}): ${workLog.effortMinutes}m → ${effortMinutes}m`,
+  });
+  revalidateTaskCaches(existing.projectId, existing.sprintId, existing.id);
+  for (const ft of existing.followUpTasks) {
+    revalidatePath(`/tasks/${ft.id}`);
+  }
+  if (existing.sourceTaskId) {
+    revalidatePath(`/tasks/${existing.sourceTaskId}`);
+  }
+  revalidatePath(`/backlog/${existing.backlogItemId}`);
+  return {
+    workLog: {
+      id: updatedLog.id,
+      taskId: updatedLog.taskId,
+      role: updatedLog.role,
+      action: updatedLog.action,
+      effortMinutes: updatedLog.effortMinutes,
+      note: updatedLog.note,
+      round: updatedLog.round,
+      createdAt: updatedLog.createdAt.toISOString(),
+      actor: updatedLog.actor,
+    },
+    task: serializeTask(updatedTask),
+  };
+}
+
 export async function updateTask(
   user: SessionUser,
   id: string,
@@ -1076,8 +1164,17 @@ export async function updateTask(
   if (keys.length === 0) {
     throw new ServiceError("Nothing to update", 400);
   }
-  const hasNonOwnerUpdates = keys.some(([key]) => key !== "ownerId");
-  if (hasNonOwnerUpdates) {
+  const wantsOwnerChange = input.ownerId !== undefined;
+  const wantsEffortChange =
+    input.effortMinutes !== undefined ||
+    input.developerEffortHours !== undefined;
+  const hasOtherFieldUpdates = keys.some(
+    ([key]) =>
+      key !== "ownerId" &&
+      key !== "effortMinutes" &&
+      key !== "developerEffortHours",
+  );
+  if (hasOtherFieldUpdates) {
     try {
       assertCanUpdateTaskFields(
         user,
@@ -1092,9 +1189,35 @@ export async function updateTask(
     assertProjectAcceptsWrites(existing.project);
   }
 
+  const targetQaBucket =
+    input.developerEffortHours !== undefined
+      ? false
+      : existing.kind === "QA";
+
+  let nextEffortMinutes: number | undefined;
+  if (wantsEffortChange) {
+    if (!canEditTaskEffortWithIam(access, existing.ownerId, user.id)) {
+      throw new ServiceError("You do not have permission to edit this effort", 403);
+    }
+    const hasSubmittedEffortForBucket = targetQaBucket
+      ? existing.qaEffort != null ||
+        (existing.kind === "QA" && existing.effort != null)
+      : existing.developerEffort != null ||
+        (existing.kind !== "QA" && existing.effort != null);
+    if (!hasSubmittedEffortForBucket) {
+      throw new ServiceError(
+        "Effort can only be edited after it has been submitted",
+        400,
+      );
+    }
+    nextEffortMinutes =
+      input.effortMinutes !== undefined
+        ? parseTaskEffortMinutes(input.effortMinutes)
+        : parseEffortHours(input.developerEffortHours!);
+  }
+
   let nextOwnerId = existing.ownerId;
   const requestedOwnerId = input.ownerId;
-  const wantsOwnerChange = requestedOwnerId !== undefined;
   if (requestedOwnerId !== undefined) {
     if (requestedOwnerId === null) {
       if (!canReleaseTaskWithIam(access, existing.ownerId, user.id)) {
@@ -1130,39 +1253,107 @@ export async function updateTask(
     }
   }
 
-  const task = await prisma.task.update({
-    where: { id },
-    data: {
-      ...(input.title !== undefined ? { title: input.title } : {}),
-      ...(input.description !== undefined
-        ? { description: input.description }
-        : {}),
-      ...(input.relatedLinks !== undefined
-        ? { relatedLinks: input.relatedLinks }
-        : {}),
-      ...(wantsDates ? { startDate, endDate } : {}),
-      ...(wantsOwnerChange ? { ownerId: nextOwnerId } : {}),
-      ...(input.effortMinutes !== undefined
-        ? effortFieldsForKind(
-            existing.kind,
-            parseTaskEffortMinutes(input.effortMinutes),
-          )
-        : {}),
-      ...(input.developerEffortHours !== undefined
-        ? {
-            developerEffort: parseEffortHours(input.developerEffortHours),
-            effort: parseEffortHours(input.developerEffortHours),
+  const baseData = {
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.description !== undefined
+      ? { description: input.description }
+      : {}),
+    ...(input.relatedLinks !== undefined
+      ? { relatedLinks: input.relatedLinks }
+      : {}),
+    ...(wantsDates ? { startDate, endDate } : {}),
+    ...(wantsOwnerChange ? { ownerId: nextOwnerId } : {}),
+  };
+
+  const task =
+    wantsEffortChange && nextEffortMinutes !== undefined
+      ? await prisma.$transaction(async (tx) => {
+          const allLogs = await tx.taskWorkLog.findMany({
+            where: { taskId: existing.id },
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              actorId: true,
+              action: true,
+              role: true,
+              effortMinutes: true,
+            },
+          });
+          const bucketLogs = allLogs.filter(
+            (log) => isQaWorkLogEntry(log, existing.kind) === targetQaBucket,
+          );
+          const ownMatch = bucketLogs.find((log) => log.actorId === user.id);
+          const targetLog =
+            ownMatch ??
+            (hasPermission(access, "tasks.edit_any") ? bucketLogs[0] : undefined);
+
+          if (bucketLogs.length > 0 && !targetLog) {
+            throw new ServiceError(
+              "You do not have permission to edit this effort",
+              403,
+            );
           }
-        : {}),
-    },
-    include: taskInclude,
-  });
+
+          if (targetLog) {
+            await tx.taskWorkLog.update({
+              where: { id: targetLog.id },
+              data: { effortMinutes: nextEffortMinutes },
+            });
+            const updatedLogs = allLogs.map((log) =>
+              log.id === targetLog.id
+                ? { ...log, effortMinutes: nextEffortMinutes }
+                : log,
+            );
+            const computed = computeTaskEffortFromWorkLogs(
+              existing.kind,
+              updatedLogs,
+            );
+            return tx.task.update({
+              where: { id },
+              data: {
+                ...baseData,
+                ...(computed.developerEffort !== undefined
+                  ? { developerEffort: computed.developerEffort }
+                  : {}),
+                ...(computed.qaEffort !== undefined
+                  ? { qaEffort: computed.qaEffort }
+                  : {}),
+                ...(computed.effort !== undefined
+                  ? { effort: computed.effort }
+                  : {}),
+              },
+              include: taskInclude,
+            });
+          }
+
+          return tx.task.update({
+            where: { id },
+            data: {
+              ...baseData,
+              ...(input.effortMinutes !== undefined
+                ? effortFieldsForKind(existing.kind, nextEffortMinutes)
+                : {
+                    developerEffort: nextEffortMinutes,
+                    effort: nextEffortMinutes,
+                  }),
+            },
+            include: taskInclude,
+          });
+        })
+      : await prisma.task.update({
+          where: { id },
+          data: baseData,
+          include: taskInclude,
+        });
+
   let summary = `Updated task for ${task.backlogItem.code}`;
-  if (wantsOwnerChange && !hasNonOwnerUpdates) {
+  if (wantsOwnerChange && !hasOtherFieldUpdates && !wantsEffortChange) {
     summary =
       nextOwnerId === null
         ? `Released ${task.code}`
         : `Assigned ${task.code} to ${task.owner?.name ?? nextOwnerId}`;
+  } else if (wantsEffortChange && !hasOtherFieldUpdates && !wantsOwnerChange) {
+    summary = `Updated effort on ${task.code} (${nextEffortMinutes}m)`;
   }
   await recordActivity({
     actorId: user.id,

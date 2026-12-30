@@ -2,7 +2,7 @@
 
 import { FormEvent, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { UserMinus, UserPlus, X } from "lucide-react";
+import { Check, Pencil, UserMinus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { SeverityBadge } from "@/components/severity-badge";
@@ -51,11 +51,14 @@ import {
   canAssignTaskWithIam,
   canClaimTaskWithIam,
   canDeleteTaskWithIam,
+  canEditTaskEffortWithIam,
+  canEditWorkLogEffortWithIam,
   canHandoffToQaWithIam,
   canManageTaskGitWithIam,
   canReleaseTaskWithIam,
   canUpdateTaskWithIam,
 } from "@/lib/permissions";
+import { isQaWorkLogEntry } from "@/lib/task-work-log";
 import type { ProjectRepositoryView } from "@/lib/services/github";
 import type { AppRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -97,6 +100,13 @@ export function TaskDetailClient({
   const [qaFailConfirmOpen, setQaFailConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  const [editingLogMinutes, setEditingLogMinutes] = useState("");
+  const [editingSidebarField, setEditingSidebarField] = useState<
+    "dev" | "qa" | null
+  >(null);
+  const [editingSidebarMinutes, setEditingSidebarMinutes] = useState("");
+  const [effortSaving, setEffortSaving] = useState(false);
   const [title, setTitle] = useState(task.title ?? "");
   const [details, setDetails] = useState(task.description ?? "");
   const [relatedLinks, setRelatedLinks] = useState(
@@ -396,6 +406,230 @@ export function TaskDetailClient({
       },
       result === "pass" ? "toasts.taskQaPassed" : "toasts.taskQaFailed",
       t("errors.failedToRecordQa"),
+    );
+  }
+
+  async function saveWorkLogEffort(
+    logTaskId: string,
+    logId: string,
+    rawMinutes: string,
+  ) {
+    const minutes = Number(rawMinutes);
+    if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 10_080) {
+      const msg = t("errors.effortMustBePositive");
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+    setEffortSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tasks/${logTaskId}/work-logs/${logId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ effortMinutes: minutes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = mapApiError(
+          typeof data.error === "string"
+            ? data.error
+            : t("errors.updateFailed"),
+          t,
+        );
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+      setEditingLogId(null);
+      setEditingSidebarField(null);
+      toast.success(t("toasts.effortUpdated"));
+      router.refresh();
+    } catch {
+      const msg = t("errors.updateFailed");
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setEffortSaving(false);
+    }
+  }
+
+  async function saveLegacyTaskEffort(rawMinutes: string) {
+    const minutes = Number(rawMinutes);
+    if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 10_080) {
+      const msg = t("errors.effortMustBePositive");
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+    setEffortSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ effortMinutes: minutes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = mapApiError(
+          typeof data.error === "string"
+            ? data.error
+            : t("errors.updateFailed"),
+          t,
+        );
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+      setEditingSidebarField(null);
+      toast.success(t("toasts.effortUpdated"));
+      router.refresh();
+    } catch {
+      const msg = t("errors.updateFailed");
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setEffortSaving(false);
+    }
+  }
+
+  const isProjectActive = task.project.status === "ACTIVE";
+
+  function renderSidebarEffortRow(bucket: "dev" | "qa") {
+    const rawMinutes =
+      bucket === "dev"
+        ? (task.developerEffort ??
+          (task.developerEffortHours != null
+            ? Math.round(task.developerEffortHours * 60)
+            : null))
+        : (task.qaEffort ??
+          (task.qaEffortHours != null
+            ? Math.round(task.qaEffortHours * 60)
+            : null));
+    if (rawMinutes == null) {
+      return t("tasks.effortEmpty");
+    }
+
+    const taskLogs = (task.workLogs ?? []).filter(
+      (log) =>
+        log.taskId === task.id &&
+        (bucket === "qa"
+          ? isQaWorkLogEntry(log, task.kind)
+          : !isQaWorkLogEntry(log, task.kind)),
+    );
+    const editableLogs = taskLogs.filter((log) =>
+      canEditWorkLogEffortWithIam(effectivePermissions, log.actor.id, userId),
+    );
+    const canEditLegacy =
+      taskLogs.length === 0 &&
+      canEditTaskEffortWithIam(effectivePermissions, task.ownerId, userId) &&
+      (bucket === "qa" ? task.kind === "QA" : task.kind !== "QA");
+    const canEditBucket =
+      isProjectActive && (editableLogs.length > 0 || canEditLegacy);
+
+    if (editingSidebarField === bucket) {
+      const targetLog =
+        taskLogs.length === 1 && editableLogs.length === 1
+          ? editableLogs[0]
+          : null;
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (targetLog) {
+              void saveWorkLogEffort(
+                targetLog.taskId,
+                targetLog.id,
+                editingSidebarMinutes,
+              );
+            } else {
+              void saveLegacyTaskEffort(editingSidebarMinutes);
+            }
+          }}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <NumberInput
+            className="w-24"
+            min={1}
+            max={10_080}
+            step={1}
+            value={editingSidebarMinutes}
+            onChange={setEditingSidebarMinutes}
+            aria-label={t("tasks.colEffort")}
+            disabled={effortSaving}
+          />
+          <Button
+            type="submit"
+            size="icon"
+            variant="secondary"
+            className="h-8 w-8 shrink-0"
+            disabled={effortSaving}
+            aria-label={t("common.save")}
+            title={t("common.save")}
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 shrink-0"
+            disabled={effortSaving}
+            aria-label={t("common.cancel")}
+            title={t("common.cancel")}
+            onClick={() => {
+              setEditingSidebarField(null);
+              setError(null);
+            }}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </form>
+      );
+    }
+
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span className="tabular-nums">
+          {t("tasks.effortMinutes", { minutes: rawMinutes })}
+        </span>
+        {canEditBucket ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0 text-[var(--muted)] hover:text-[var(--ink)]"
+            aria-label={t("tasks.editEffort")}
+            title={t("tasks.editEffort")}
+            onClick={() => {
+              setError(null);
+              if (taskLogs.length > 1 && editableLogs.length > 0) {
+                const latest = editableLogs[editableLogs.length - 1];
+                setEditingSidebarField(null);
+                setEditingLogId(latest.id);
+                setEditingLogMinutes(String(latest.effortMinutes));
+                const el = document.getElementById("task-work-logs");
+                if (el && typeof el.scrollIntoView === "function") {
+                  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }
+                return;
+              }
+              setEditingLogId(null);
+              setEditingSidebarField(bucket);
+              setEditingSidebarMinutes(
+                String(
+                  taskLogs.length === 1 && editableLogs.length === 1
+                    ? editableLogs[0].effortMinutes
+                    : rawMinutes,
+                ),
+              );
+            }}
+          >
+            <Pencil className="h-3 w-3" aria-hidden="true" />
+          </Button>
+        ) : null}
+      </span>
     );
   }
 
@@ -724,22 +958,10 @@ export function TaskDetailClient({
               {task.endDate ?? "—"}
             </DetailRow>
             <DetailRow label={t("tasks.developerEffortLabel")}>
-              {task.developerEffort != null
-                ? t("tasks.effortMinutes", { minutes: task.developerEffort })
-                : task.developerEffortHours != null
-                  ? t("tasks.effortMinutes", {
-                      minutes: Math.round(task.developerEffortHours * 60),
-                    })
-                  : t("tasks.effortEmpty")}
+              {renderSidebarEffortRow("dev")}
             </DetailRow>
             <DetailRow label={t("tasks.qaEffortLabel")}>
-              {task.qaEffort != null
-                ? t("tasks.effortMinutes", { minutes: task.qaEffort })
-                : task.qaEffortHours != null
-                  ? t("tasks.effortMinutes", {
-                      minutes: Math.round(task.qaEffortHours * 60),
-                    })
-                  : t("tasks.effortEmpty")}
+              {renderSidebarEffortRow("qa")}
             </DetailRow>
           </DetailCard>
         }
@@ -1188,7 +1410,10 @@ export function TaskDetailClient({
       </section>
 
       {(task.workLogs ?? []).length > 0 ? (
-        <section className="rounded-[var(--radius-panel)] border border-[var(--border)]">
+        <section
+          id="task-work-logs"
+          className="rounded-[var(--radius-panel)] border border-[var(--border)]"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold">
@@ -1222,37 +1447,114 @@ export function TaskDetailClient({
             ) : null}
           </div>
           <ul className="divide-y divide-[var(--border)]">
-            {(task.workLogs ?? []).map((log) => (
-              <li
-                key={log.id}
-                className="flex flex-col gap-1 px-4 py-3 text-[13px]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)]">
-                      #{log.round}
-                    </span>
-                    <span className="font-medium text-[var(--ink)]">
-                      {t(`tasks.workLogAction.${log.action}`)}
-                    </span>
-                    <span className="text-xs text-[var(--muted)]">
-                      {log.actor.name}
-                    </span>
+            {(task.workLogs ?? []).map((log) => {
+              const canEditLog =
+                isProjectActive &&
+                canEditWorkLogEffortWithIam(
+                  effectivePermissions,
+                  log.actor.id,
+                  userId,
+                );
+              const isEditingLog = editingLogId === log.id;
+              return (
+                <li
+                  key={log.id}
+                  className="flex flex-col gap-1 px-4 py-3 text-[13px]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)]">
+                        #{log.round}
+                      </span>
+                      <span className="font-medium text-[var(--ink)]">
+                        {t(`tasks.workLogAction.${log.action}`)}
+                      </span>
+                      <span className="text-xs text-[var(--muted)]">
+                        {log.actor.name}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-[var(--muted)]">
+                      {isEditingLog ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void saveWorkLogEffort(
+                              log.taskId,
+                              log.id,
+                              editingLogMinutes,
+                            );
+                          }}
+                          className="flex items-center gap-1.5"
+                        >
+                          <NumberInput
+                            className="w-28"
+                            min={1}
+                            max={10_080}
+                            step={1}
+                            value={editingLogMinutes}
+                            onChange={setEditingLogMinutes}
+                            aria-label={t("tasks.colEffort")}
+                            disabled={effortSaving}
+                          />
+                          <Button
+                            type="submit"
+                            size="sm"
+                            variant="secondary"
+                            className="h-8 px-2.5 text-xs"
+                            disabled={effortSaving}
+                          >
+                            {t("common.save")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-xs"
+                            disabled={effortSaving}
+                            onClick={() => {
+                              setEditingLogId(null);
+                              setError(null);
+                            }}
+                          >
+                            {t("common.cancel")}
+                          </Button>
+                        </form>
+                      ) : (
+                        <>
+                          <span className="font-medium text-[var(--ink)]">
+                            {log.effortMinutes}m
+                          </span>
+                          {canEditLog ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 shrink-0 text-[var(--muted)] hover:text-[var(--ink)]"
+                              aria-label={t("tasks.editEffort")}
+                              title={t("tasks.editEffort")}
+                              onClick={() => {
+                                setError(null);
+                                setEditingSidebarField(null);
+                                setEditingLogId(log.id);
+                                setEditingLogMinutes(String(log.effortMinutes));
+                              }}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </>
+                      )}
+                      <span>{log.createdAt.slice(0, 16).replace("T", " ")}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-xs tabular-nums text-[var(--muted)]">
-                    <span className="font-medium text-[var(--ink)]">
-                      {log.effortMinutes}m
-                    </span>
-                    <span>{log.createdAt.slice(0, 16).replace("T", " ")}</span>
-                  </div>
-                </div>
-                {log.note ? (
-                  <p className="whitespace-pre-wrap text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
-                    {log.note}
-                  </p>
-                ) : null}
-              </li>
-            ))}
+                  {log.note ? (
+                    <p className="whitespace-pre-wrap text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
+                      {log.note}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

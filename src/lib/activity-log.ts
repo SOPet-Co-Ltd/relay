@@ -48,6 +48,7 @@ export const ACTIVITY_ACTIONS = [
   "sprint.unassign",
   "task.pull",
   "task.update",
+  "task.effort_update",
   "task.delete",
   "task.status",
   "task.complete_dev",

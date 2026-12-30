@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageLoading } from "@/components/page-loading";
 import { WorkLogClient } from "@/features/work-log/work-log-client";
-import { userHasPermissionInAnyProject } from "@/lib/services/projects";
+import {
+  listProjectIdsWithPermission,
+  userHasPermissionInAnyProject,
+} from "@/lib/services/projects";
 import { getWorkLogReport } from "@/lib/services/work-logs";
 import type { AppRole } from "@/lib/types";
 
@@ -53,24 +56,36 @@ async function WorkLogContent({
     redirect("/projects");
   }
 
-  const report = await getWorkLogReport(
-    user.id,
-    {
-      from: from || undefined,
-      to: to || undefined,
-      projectId: projectId || undefined,
-      actorId: actorId || undefined,
-      role: roleFilter || undefined,
-      page,
-    },
-    userRole,
-  );
+  const [report, editOwnProjectIds, editAnyProjectIds] = await Promise.all([
+    getWorkLogReport(
+      user.id,
+      {
+        from: from || undefined,
+        to: to || undefined,
+        projectId: projectId || undefined,
+        actorId: actorId || undefined,
+        role: roleFilter || undefined,
+        page,
+      },
+      userRole,
+    ),
+    listProjectIdsWithPermission(
+      { id: user.id, role: userRole },
+      "tasks.edit_own_effort",
+    ),
+    listProjectIdsWithPermission(
+      { id: user.id, role: userRole },
+      "tasks.edit_any",
+    ),
+  ]);
 
   return (
     <WorkLogClient
       key={`${from}|${to}`}
       report={report}
       currentUserId={user.id}
+      editOwnProjectIds={editOwnProjectIds}
+      editAnyProjectIds={editAnyProjectIds}
       filters={{ from, to, projectId, actorId, role: roleFilter }}
     />
   );

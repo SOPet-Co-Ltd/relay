@@ -668,6 +668,10 @@ export const taskUpdateSchema = z.object({
   ownerId: z.string().trim().min(1).nullable().optional(),
 });
 
+export const taskWorkLogEffortUpdateSchema = z.object({
+  effortMinutes: z.number().int().positive().max(10_080),
+});
+
 export const taskCompleteSchema = z.object({
   effortMinutes: z.number().int().positive().max(10_080),
 });
