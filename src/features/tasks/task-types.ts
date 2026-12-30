@@ -150,6 +150,8 @@ export type TaskBacklogContext = BoardTask["backlogItem"] & {
   severity?: import("@/lib/severity").WorkSeverity | null;
   createdById?: string;
   createdBy?: { id: string; name: string; username: string; role: string };
+  releaseId?: string | null;
+  release?: TaskReleaseRef | null;
 };
 
 export type TaskSourceTicket = {

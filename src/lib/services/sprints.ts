@@ -26,6 +26,7 @@ import {
   assertSprintTransition,
   canAssignItemsToSprint,
   closeSprintItemPatches,
+  closeSprintTaskTargetSprintId,
   isSprintWorkComplete,
   SprintRuleError,
   type CloseSprintItemPatch,
@@ -375,6 +376,7 @@ async function closeSprintInTx(
   closingSprintId: string,
   patches: CloseSprintItemPatch[],
   unfinishedIds: string[],
+  unfinishedTaskSprintId: string | null,
 ) {
   const groups = new Map<
     string,
@@ -411,7 +413,7 @@ async function closeSprintInTx(
         backlogItemId: { in: unfinishedIds },
         status: { in: [...ACTIVE_TASK_STATUSES] },
       },
-      data: { status: "CANCELLED" },
+      data: { sprintId: unfinishedTaskSprintId },
     });
   }
   await tx.sprint.update({
@@ -884,7 +886,13 @@ export async function startSprint(
 
   try {
     const sprint = await prisma.$transaction(async (tx) => {
-      await closeSprintInTx(tx, activeRow.id, patches, unfinishedIds);
+      await closeSprintInTx(
+        tx,
+        activeRow.id,
+        patches,
+        unfinishedIds,
+        closeSprintTaskTargetSprintId(unfinished),
+      );
       return tx.sprint.update({
         where: { id: existing.id },
         data: { state: "ACTIVE" },
@@ -994,7 +1002,13 @@ export async function closeSprint(
     .map((patch) => patch.id);
 
   await prisma.$transaction(async (tx) => {
-    await closeSprintInTx(tx, existing.id, patches, unfinishedIds);
+    await closeSprintInTx(
+      tx,
+      existing.id,
+      patches,
+      unfinishedIds,
+      closeSprintTaskTargetSprintId(unfinished),
+    );
   });
   await recordActivity({
     actorId: user.id,
@@ -1004,6 +1018,9 @@ export async function closeSprint(
     summary: `Closed sprint “${existing.name}”`,
   });
   revalidateSprintCaches(existing.projectId, existing.id);
+  if (unfinished.kind === "planned_sprint") {
+    revalidatePath(`/sprints/${unfinished.targetSprintId}`);
+  }
   return getSprint(existing.id);
 }
 
@@ -1051,7 +1068,16 @@ export async function assignBacklogItems(
       data: { sprintId: sprint.id },
     }),
     prisma.task.updateMany({
-      where: { backlogItemId: { in: uniqueIds }, sprintId: null },
+      where: {
+        backlogItemId: { in: uniqueIds },
+        OR: [
+          { sprintId: null },
+          {
+            sprintId: { not: sprint.id },
+            status: { in: [...ACTIVE_TASK_STATUSES] },
+          },
+        ],
+      },
       data: { sprintId: sprint.id },
     }),
   ]);
@@ -1121,7 +1147,7 @@ export async function unassignBacklogItems(
       where: {
         backlogItemId: { in: matchingIds },
         sprintId: sprint.id,
-        status: { not: "DONE" },
+        status: { in: [...ACTIVE_TASK_STATUSES] },
       },
       data: { sprintId: null },
     });

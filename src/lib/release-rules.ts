@@ -1,5 +1,8 @@
 /** Release traceability rules (PMS-REL-*). */
 
+import { isParentWorkDone } from "@/lib/backlog-progress";
+import { ACTIVE_TASK_STATUSES } from "@/lib/pull-task";
+
 export const RELEASE_STATUS_VALUES = [
   "PLANNED",
   "SHIPPED",
@@ -85,6 +88,18 @@ export function isShippedItemTraceable(item: {
   );
 }
 
+/** Ready to ship when evaluated across ALL tasks on the backlog item (not scoped to one sprint). */
+export function isBacklogItemReadyToShip(input: {
+  sprintCompletedId?: string | null;
+  taskStatuses: readonly string[];
+}): boolean {
+  const hasActive = input.taskStatuses.some((status) =>
+    (ACTIVE_TASK_STATUSES as readonly string[]).includes(status),
+  );
+  if (hasActive) return false;
+  return isParentWorkDone(input.taskStatuses) || input.sprintCompletedId != null;
+}
+
 export type ReleaseAssignmentTarget = {
   kind: "task" | "backlog_item";
   id: string;
@@ -96,6 +111,7 @@ export type ReleaseAssignmentTarget = {
   itemKind: "PBI" | "BUG";
   itemStatus: string;
   hasDoneTask: boolean;
+  currentReleaseStatus?: ReleaseStatus | null;
 };
 
 export function assertCanAssignRelease(input: {
@@ -123,6 +139,18 @@ export function assertCanAssignRelease(input: {
   }
   if (input.target.projectId !== input.release.projectId) {
     throw new ReleaseRuleError("Work must belong to the same project");
+  }
+  if (input.target.currentReleaseStatus === "SHIPPED") {
+    throw new ReleaseRuleError(
+      "Items in a shipped release cannot be moved or unassigned",
+    );
+  }
+  // Simplified planning: PLANNED releases accept any backlog item in the project anytime.
+  if (input.release.status === "PLANNED") {
+    if (input.target.kind === "task" && input.target.status === "CANCELLED") {
+      throw new ReleaseRuleError("Cancelled tasks cannot be assigned to a release");
+    }
+    return;
   }
   if (
     !hasSprintTraceability(
@@ -153,6 +181,78 @@ export function assertCanAssignRelease(input: {
         : "Backlog item is not complete enough to assign to a release",
     );
   }
+}
+
+export type UnfinishedReleaseDisposition =
+  | { kind: "unassign" }
+  | { kind: "planned_release"; targetReleaseId: string };
+
+export type ShipTargetRelease = {
+  id: string;
+  status: ReleaseStatus;
+  projectId: string;
+};
+
+export type ShipReleaseItemPatch = {
+  id: string;
+  ready: boolean;
+  releaseId: string | null;
+};
+
+export function assertShipDisposition(
+  unfinished: UnfinishedReleaseDisposition,
+  target: ShipTargetRelease | null,
+  shippingProjectId: string,
+  shippingReleaseId: string,
+): void {
+  if (unfinished.kind === "unassign") return;
+  if (!unfinished.targetReleaseId) {
+    throw new ReleaseRuleError("Choose a planned release for unfinished items");
+  }
+  if (!target || target.id !== unfinished.targetReleaseId) {
+    throw new ReleaseRuleError("Target release not found");
+  }
+  if (target.projectId !== shippingProjectId) {
+    throw new ReleaseRuleError("Target release must belong to the same project");
+  }
+  if (target.status !== "PLANNED") {
+    throw new ReleaseRuleError(
+      "Unfinished items can only move to a planned release",
+    );
+  }
+  if (unfinished.targetReleaseId === shippingReleaseId) {
+    throw new ReleaseRuleError(
+      "Cannot move unfinished items onto the shipping release",
+    );
+  }
+}
+
+export function shipReleaseItemPatches(
+  items: Array<{
+    id: string;
+    sprintCompletedId?: string | null;
+    taskStatuses: readonly string[];
+  }>,
+  shippingReleaseId: string,
+  unfinished: UnfinishedReleaseDisposition,
+): ShipReleaseItemPatch[] {
+  return items.map((item) => {
+    if (isBacklogItemReadyToShip(item)) {
+      return {
+        id: item.id,
+        ready: true,
+        releaseId: shippingReleaseId,
+      };
+    }
+    return {
+      id: item.id,
+      ready: false,
+      releaseId:
+        unfinished.kind === "planned_release"
+          ? unfinished.targetReleaseId
+          : null,
+    };
+  });
 }
 
 export function releaseAssignmentStamps(input: {

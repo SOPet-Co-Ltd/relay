@@ -92,6 +92,7 @@ const NONE = "__none__";
 export function BacklogDetailClient({
   item,
   epics,
+  releases = [],
   users = [],
   linkedRequirements = [],
   projectRequirements = [],
@@ -102,6 +103,12 @@ export function BacklogDetailClient({
 }: {
   item: BacklogDetail;
   epics: BacklogEpicRef[];
+  releases?: Array<{
+    id: string;
+    name: string;
+    releaseDate: string | null;
+    status: string;
+  }>;
   users?: TicketUserOption[];
   linkedRequirements?: Array<{
     id: string;
@@ -152,6 +159,15 @@ export function BacklogDetailClient({
     effectivePermissions,
     "backlog.copy_agent_prompt",
   );
+  const canManageReleases = hasPermission(
+    effectivePermissions,
+    "releases.manage",
+  );
+  const releaseLocked = item.release?.status === "SHIPPED";
+  const releaseOptions =
+    item.release && !releases.some((r) => r.id === item.release!.id)
+      ? [item.release, ...releases]
+      : releases;
   const planning = backlogPlanningState({
     sprintId: item.sprintId,
     sprintCompletedId: item.sprintCompletedId,
@@ -649,16 +665,83 @@ export function BacklogDetailClient({
                 </HoverPrefetchLink>
               </DetailRow>
             ) : null}
-            {item.release ? (
-              <DetailRow label={t("backlog.releaseLabel")}>
-                <HoverPrefetchLink
-                  href={`/releases/${item.release.id}`}
-                  className="text-[var(--primary)] hover:underline"
-                >
-                  {item.release.name}
-                </HoverPrefetchLink>
-              </DetailRow>
-            ) : null}
+            <DetailRow label={t("backlog.releaseLabel")}>
+              {canManageReleases && !releaseLocked ? (
+                <div className="space-y-1">
+                  <Select
+                    value={item.release?.id ?? NONE}
+                    disabled={pending}
+                    onValueChange={(value) => {
+                      const nextId = value === NONE ? null : value;
+                      void (async () => {
+                        setPending(true);
+                        const res = await fetch(`/api/backlog-items/${item.id}`, {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ releaseId: nextId }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        setPending(false);
+                        if (!res.ok) {
+                          toast.error(
+                            mapApiError(
+                              typeof data.error === "string"
+                                ? data.error
+                                : t("errors.updateFailed"),
+                              t,
+                            ),
+                          );
+                          return;
+                        }
+                        toast.success(
+                          nextId
+                            ? t("toasts.releaseAssigned")
+                            : t("toasts.releaseUnassigned"),
+                        );
+                        router.refresh();
+                      })();
+                    }}
+                  >
+                    <SelectTrigger className="h-8 text-[12px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>
+                        {t("releases.noRelease")}
+                      </SelectItem>
+                      {releaseOptions.map((rel) => (
+                        <SelectItem key={rel.id} value={rel.id}>
+                          {rel.name}
+                          {rel.releaseDate ? ` · ${rel.releaseDate}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {item.release ? (
+                    <HoverPrefetchLink
+                      href={`/releases/${item.release.id}`}
+                      className="inline-block text-[11px] text-[var(--primary)] hover:underline"
+                    >
+                      {item.release.name}
+                    </HoverPrefetchLink>
+                  ) : null}
+                </div>
+              ) : item.release ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <HoverPrefetchLink
+                    href={`/releases/${item.release.id}`}
+                    className="text-[var(--primary)] hover:underline"
+                  >
+                    {item.release.name}
+                  </HoverPrefetchLink>
+                  <StatusBadge status={item.release.status} kind="release" />
+                </div>
+              ) : (
+                <span className="text-[var(--muted)]">
+                  {t("releases.noRelease")}
+                </span>
+              )}
+            </DetailRow>
             {item.severity ? (
               <DetailRow label={t("tickets.severity")}>
                 <SeverityBadge severity={item.severity} />

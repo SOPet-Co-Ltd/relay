@@ -38,6 +38,7 @@ import {
   assignBacklogItems,
   unassignBacklogItems,
 } from "@/lib/services/sprints";
+import { setBacklogItemRelease } from "@/lib/services/releases";
 import { ServiceError } from "@/lib/services/errors";
 import {
   assertProjectAcceptsWrites,
@@ -763,6 +764,7 @@ export async function updateBacklogItem(
   const wantsStatus = input.status !== undefined;
   const wantsAssignee = input.assigneeId !== undefined;
   const wantsSprint = input.sprintId !== undefined;
+  const wantsRelease = input.releaseId !== undefined;
   const wantsCommon =
     input.feature !== undefined ||
     input.page !== undefined ||
@@ -813,6 +815,22 @@ export async function updateBacklogItem(
     throw new ServiceError(
       "You do not have permission to pick sprint items",
       403,
+    );
+  }
+  if (wantsRelease && !hasPermission(access, "releases.manage")) {
+    throw new ServiceError(
+      "You do not have permission to manage releases",
+      403,
+    );
+  }
+  if (
+    wantsRelease &&
+    (input.releaseId ?? null) !== existing.releaseId &&
+    existing.release?.status === "SHIPPED"
+  ) {
+    throw new ServiceError(
+      "Items in a shipped release cannot be moved or unassigned",
+      400,
     );
   }
   if (wantsStatus) {
@@ -1035,10 +1053,15 @@ export async function updateBacklogItem(
       await unassignBacklogItems(user, existing.sprintId, [id]);
     }
   }
+  if (wantsRelease) {
+    await setBacklogItemRelease(user, id, input.releaseId ?? null);
+  }
 
   revalidateBacklogCaches(existing.projectId, id);
   return serializeBacklogItem(
-    wantsReorder || wantsSprint ? await getBacklogItemOrThrow(id) : updated,
+    wantsReorder || wantsSprint || wantsRelease
+      ? await getBacklogItemOrThrow(id)
+      : updated,
   );
 }
 

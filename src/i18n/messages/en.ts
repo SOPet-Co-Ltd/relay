@@ -887,7 +887,7 @@ const en = {
     switchUnfinishedLabel: "Unfinished items in {activeName}",
     switchMoveToNew: "Move to {nextName}",
     switchActiveTasksNote:
-      "Active tasks on unfinished items will be cancelled when closing {activeName}.",
+      "Completed tasks stay recorded on {activeName}. Active tasks on unfinished items move forward with their status kept.",
     switchConfirm: "Close & start sprint",
     closeTitle: "Close this sprint",
     closeHint:
@@ -1080,11 +1080,14 @@ const en = {
 
   releases: {
     title: "Releases",
-    subtitle: "Ship completed sprint work with a release date.",
+    subtitle: "Plan backlog items into a release date and ship when ready.",
     loading: "Loading releases",
     filterAll: "All",
+    filterReady: "Ready to ship",
+    filterInSprint: "In sprint",
+    filterNoRelease: "No release",
     empty: "No releases yet.",
-    emptyHint: "Create a release, then assign DONE tasks and completed items.",
+    emptyHint: "Create a release, then add backlog items anytime to plan what ships together.",
     create: "Create release",
     fieldName: "Name",
     fieldDate: "Release date",
@@ -1094,41 +1097,72 @@ const en = {
     colStatus: "Status",
     colItem: "Item",
     colSprint: "Sprint",
-    colWorkStatus: "Status",
+    colWorkStatus: "Readiness",
     counts: "{items} items · {tasks} tasks",
+    countsReady: "{ready}/{total} ready",
+    countsItems: "{count} items",
+    readySummary: "{ready}/{total} ready",
+    readyBadge: "Ready",
+    unfinishedBadge: "In progress",
+    notStartedBadge: "Not started",
+    tasksDoneRatio: "{done}/{total} done",
+    noTasksYet: "No tasks yet",
+    inBacklog: "Backlog",
+    expandTasks: "Show child tasks",
+    collapseTasks: "Hide child tasks",
+    viewBacklog: "Backlog",
     viewSprints: "Sprints",
     viewBoard: "Task board",
     dateLine: "Release date {date}",
     markShipped: "Mark shipped",
     markCancelled: "Cancel release",
-    assign: "Assign",
-    assignSelected: "Assign selected ({count})",
+    assign: "Add",
+    assignSelected: "Add selected ({count})",
     selectedCount: "{count} selected",
     clearSelection: "Clear",
-    selectAllItems: "Select all completed backlog items",
-    unassign: "Unassign",
+    selectAllItems: "Select all matching backlog items",
+    unassign: "Remove",
     shipConfirmTitle: "Mark release as shipped?",
     shipConfirmBody:
       "Shipped releases lock traceability for assigned work and automatically mark linked backlog items (except closed ones) as Resolved.",
+    shipSummaryReady:
+      "{count} ready item(s) will ship in {name} and be marked Resolved.",
+    shipSummaryUnfinished:
+      "{count} item(s) in this release are not finished yet.",
+    shipUnfinishedLabel: "Unfinished items",
+    shipUnfinishedUnassign: "Remove from release (no release)",
+    shipUnfinishedPlanned: "Move to another planned release",
+    shipTargetRelease: "Target planned release",
+    noOtherPlannedRelease: "No other planned release",
+    shipUnfinishedNote:
+      "Tasks on unfinished items stay active and move with their item.",
     cancelConfirmTitle: "Cancel this release?",
     cancelConfirmBody:
       "Cancelled releases cannot accept new work.",
+    plannedItems: "Planned items ({count})",
+    shippedItems: "Shipped items ({count})",
     assignedItems: "Backlog items ({count})",
     assignedTasks: "Done tasks ({count})",
-    noAssignedItems: "Nothing assigned yet.",
+    noAssignedItems: "No backlog items in this release yet.",
     noAssignedItemsHint:
-      "Assign DONE tasks or completed backlog items so they trace to this release.",
+      "Add backlog items below, or assign a release directly from a backlog item or task.",
     noAssignedTasks: "No done tasks assigned yet.",
+    addItemsTitle: "Add backlog items ({count})",
+    addItemsHint:
+      "Add any backlog item anytime. Child tasks follow automatically.",
+    searchCandidates: "Search code or title",
+    moveFromRelease: "In {name}",
     candidateTasks: "Completed tasks ({count})",
     candidateItems: "Completed backlog items ({count})",
     candidateHint:
       "Only DONE tasks and completed items in a sprint can be assigned.",
     noCandidates: "No unassigned DONE tasks.",
-    noCandidateItems: "No unassigned completed backlog items.",
+    noCandidateItems: "No matching backlog items.",
     fieldRelease: "Release",
     noRelease: "No release",
+    sharedWithBacklog: "Shared with {code} and its tasks.",
     editDateHint:
-      "Target ship date can be adjusted while this release is still planned.",
+      "Name and target ship date can be adjusted while this release is planned.",
   },
 
   issues: {
@@ -2104,6 +2138,15 @@ const en = {
     testCaseTaskMismatch:
       "Test case task must belong to the linked backlog item",
     onlyPmAdminReleases: "Only PM and admin can manage releases",
+    shippedReleaseLocked:
+      "Items in a shipped release cannot be moved or unassigned",
+    cancelledTaskRelease: "Cancelled tasks cannot be assigned to a release",
+    choosePlannedRelease: "Choose a planned release for unfinished items",
+    targetReleaseNotFound: "Target release not found",
+    unfinishedNeedPlannedRelease:
+      "Unfinished items can only move to a planned release",
+    cannotMoveToShippingRelease:
+      "Cannot move unfinished items onto the shipping release",
     onlyDevPmAdminReleaseDates:
       "Only developers, PM, and admin can plan release dates",
     onlyActorsPickSprintItems:

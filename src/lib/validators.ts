@@ -449,6 +449,7 @@ export const backlogItemUpdateSchema = z.object({
   beforeId: backlogItemIdSchema.optional(),
   afterId: backlogItemIdSchema.optional(),
   sprintId: z.string().min(1).nullable().optional(),
+  releaseId: z.string().min(1).nullable().optional(),
   assigneeId: z.string().cuid().nullable().optional(),
 });
 
@@ -730,6 +731,8 @@ export const releaseUpdateSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   releaseDate: sprintCalendarDate.optional(),
   status: z.enum(["PLANNED", "SHIPPED", "CANCELLED"]).optional(),
+  unfinished: z.enum(["unassign", "planned_release"]).optional(),
+  targetReleaseId: z.string().min(1).optional(),
 });
 
 export const projectCreateSchema = z.object({

@@ -241,11 +241,15 @@ export function ReleaseListClient({
                   <td className="hidden px-3 py-2.5 text-[var(--muted)] sm:table-cell">
                     {release.releaseDate ?? "—"}
                   </td>
-                  <td className="hidden px-3 py-2.5 text-[var(--muted)] md:table-cell">
-                    {t("releases.counts", {
-                      items: release.itemCount,
-                      tasks: release.taskCount,
-                    })}
+                  <td className="hidden px-3 py-2.5 tabular-nums text-[var(--muted)] md:table-cell">
+                    {release.status === "PLANNED" && release.itemCount > 0
+                      ? t("releases.countsReady", {
+                          ready: release.readyCount,
+                          total: release.itemCount,
+                        })
+                      : t("releases.countsItems", {
+                          count: release.itemCount,
+                        })}
                   </td>
                   <td className="px-3 py-2.5 text-right sm:px-5 lg:px-6">
                     <StatusBadge status={release.status} kind="release" />

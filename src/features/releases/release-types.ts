@@ -1,5 +1,6 @@
 import type { ReleaseStatus } from "@/lib/release-rules";
 import type { TaskStatus } from "@/lib/pull-task";
+import type { WorkSeverity } from "@/lib/severity";
 import type { AppIssueStatus } from "@/lib/types";
 
 export type ReleaseProject = {
@@ -19,9 +20,16 @@ export type ReleaseListItem = {
   updatedAt: string;
   itemCount: number;
   taskCount: number;
+  readyCount: number;
 };
 
 export type ReleaseDefaults = {
+  name: string;
+  releaseDate: string | null;
+};
+
+export type ReleasePlannedOption = {
+  id: string;
   name: string;
   releaseDate: string | null;
 };
@@ -30,6 +38,17 @@ export type ReleaseSprintRef = {
   id: string;
   name: string;
   state: string;
+};
+
+export type ReleaseChildTask = {
+  id: string;
+  code: string;
+  kind: string;
+  title: string;
+  status: TaskStatus;
+  completedAt: string | null;
+  owner: { id: string; name: string } | null;
+  sprint: ReleaseSprintRef | null;
 };
 
 export type ReleaseAssignedTask = {
@@ -64,20 +83,29 @@ export type ReleaseAssignedItem = {
   code: string;
   title: string;
   status: AppIssueStatus;
+  severity: WorkSeverity | null;
+  storyPoints: number | null;
   sprintId: string | null;
   sprintCompletedId: string | null;
   releaseId: string | null;
-  sprint: { id: string; name: string } | null;
+  sprint: { id: string; name: string; state?: string } | null;
   sprintCompleted: { id: string; name: string } | null;
+  release?: { id: string; name: string; status: string } | null;
   taskStatuses: string[];
-};
-
-export type ReleaseCandidateItem = ReleaseAssignedItem & {
-  hasDoneTask: boolean;
+  readyToShip: boolean;
   doneTaskCount: number;
+  totalTaskCount: number;
+  tasks: ReleaseChildTask[];
 };
 
-export type ReleaseDetail = Omit<ReleaseListItem, "itemCount" | "taskCount"> & {
+export type ReleaseCandidateItem = Omit<ReleaseAssignedItem, "tasks"> & {
+  hasDoneTask: boolean;
+};
+
+export type ReleaseDetail = Omit<
+  ReleaseListItem,
+  "itemCount" | "taskCount" | "readyCount"
+> & {
   project: ReleaseProject;
 };
 
@@ -89,4 +117,5 @@ export type ReleaseDetailPayload = {
     tasks: ReleaseAssignedTask[];
     items: ReleaseCandidateItem[];
   };
+  plannedReleases: ReleasePlannedOption[];
 };

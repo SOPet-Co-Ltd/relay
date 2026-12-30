@@ -31,6 +31,7 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { TicketUserOption } from "@/lib/services/ticket-users";
@@ -75,6 +76,7 @@ export function TaskDetailClient({
   userRole,
   permissions,
   repositories = [],
+  releases = [],
   chatSlot,
 }: {
   task: TaskDetail;
@@ -83,6 +85,12 @@ export function TaskDetailClient({
   userRole: AppRole;
   permissions?: IamPermission[];
   repositories?: ProjectRepositoryView[];
+  releases?: Array<{
+    id: string;
+    name: string;
+    releaseDate: string | null;
+    status: string;
+  }>;
   chatSlot?: ReactNode;
 }) {
   const t = useT();
@@ -147,6 +155,16 @@ export function TaskDetailClient({
     userId,
   );
   const canSyncGit = hasPermission(effectivePermissions, "git.sync_task");
+  const canManageReleases = hasPermission(
+    effectivePermissions,
+    "releases.manage",
+  );
+  const effectiveRelease = task.release ?? task.backlogItem.release ?? null;
+  const releaseLocked = effectiveRelease?.status === "SHIPPED";
+  const releaseOptions =
+    effectiveRelease && !releases.some((r) => r.id === effectiveRelease.id)
+      ? [effectiveRelease, ...releases]
+      : releases;
   const canHandoffQa = canHandoffToQaWithIam(
     effectivePermissions,
     task.ownerId,
@@ -811,14 +829,87 @@ export function TaskDetailClient({
               )}
             </DetailRow>
             <DetailRow label={t("releases.fieldRelease")}>
-              {task.release ? (
+              {canManageReleases &&
+              !releaseLocked &&
+              (releaseOptions.length > 0 || effectiveRelease) ? (
+                <div className="space-y-1">
+                  <Select
+                    value={effectiveRelease?.id ?? NONE}
+                    disabled={pending}
+                    onValueChange={(value) => {
+                      const nextId = value === NONE ? null : value;
+                      void (async () => {
+                        setPending(true);
+                        const res = await fetch(
+                          `/api/backlog-items/${task.backlogItemId}`,
+                          {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ releaseId: nextId }),
+                          },
+                        );
+                        const data = await res.json().catch(() => ({}));
+                        setPending(false);
+                        if (!res.ok) {
+                          toast.error(
+                            mapApiError(
+                              typeof data.error === "string"
+                                ? data.error
+                                : t("errors.updateFailed"),
+                              t,
+                            ),
+                          );
+                          return;
+                        }
+                        toast.success(
+                          nextId
+                            ? t("toasts.releaseAssigned")
+                            : t("toasts.releaseUnassigned"),
+                        );
+                        router.refresh();
+                      })();
+                    }}
+                  >
+                    <SelectTrigger className="h-8 text-[12px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>
+                        {t("releases.noRelease")}
+                      </SelectItem>
+                      {releaseOptions.map((rel) => (
+                        <SelectItem key={rel.id} value={rel.id}>
+                          {rel.name}
+                          {rel.releaseDate ? ` · ${rel.releaseDate}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {effectiveRelease ? (
+                    <HoverPrefetchLink
+                      href={`/releases/${effectiveRelease.id}`}
+                      className="inline-block text-[11px] text-[var(--primary)] hover:underline"
+                    >
+                      {effectiveRelease.name}
+                      {effectiveRelease.releaseDate
+                        ? ` · ${effectiveRelease.releaseDate}`
+                        : ""}
+                    </HoverPrefetchLink>
+                  ) : null}
+                  <p className="text-[11px] text-[var(--muted)]">
+                    {t("releases.sharedWithBacklog", {
+                      code: task.backlogItem.code,
+                    })}
+                  </p>
+                </div>
+              ) : effectiveRelease ? (
                 <HoverPrefetchLink
-                  href={`/releases/${task.release.id}`}
+                  href={`/releases/${effectiveRelease.id}`}
                   className="text-[var(--primary)] hover:underline"
                 >
-                  {task.release.name}
-                  {task.release.releaseDate
-                    ? ` · ${task.release.releaseDate}`
+                  {effectiveRelease.name}
+                  {effectiveRelease.releaseDate
+                    ? ` · ${effectiveRelease.releaseDate}`
                     : ""}
                 </HoverPrefetchLink>
               ) : (

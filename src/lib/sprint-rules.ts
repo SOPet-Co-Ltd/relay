@@ -104,6 +104,12 @@ export function closeSprintItemPatches(
   });
 }
 
+export function closeSprintTaskTargetSprintId(
+  unfinished: UnfinishedDisposition,
+): string | null {
+  return unfinished.kind === "planned_sprint" ? unfinished.targetSprintId : null;
+}
+
 export type CloseTargetSprint = {
   id: string;
   state: SprintState;

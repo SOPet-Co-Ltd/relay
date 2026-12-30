@@ -319,6 +319,21 @@ export function mapApiError(message: string, t: TranslateFn): string {
     "New tasks cannot start in DONE or FAILED_QA": "errors.newTaskCannotBeDone",
     "Only PLANNED releases can have work unassigned":
       "errors.cannotUnassignShippedRelease",
+    "Items in a shipped release cannot be moved or unassigned":
+      "errors.shippedReleaseLocked",
+    "Cancelled tasks cannot be assigned to a release":
+      "errors.cancelledTaskRelease",
+    "Choose a planned release for unfinished items":
+      "errors.choosePlannedRelease",
+    "Target release not found": "errors.targetReleaseNotFound",
+    "Unfinished items can only move to a planned release":
+      "errors.unfinishedNeedPlannedRelease",
+    "Cannot move unfinished items onto the shipping release":
+      "errors.cannotMoveToShippingRelease",
+    "Target release must belong to the same project":
+      "errors.workWrongProject",
+    "You do not have permission to manage releases":
+      "errors.onlyPmAdminReleases",
     "Acknowledgement session exceeded 7 days (10,080 minutes). Release the claim and restart acknowledging.":
       "errors.ackSessionExceeded",
     "Project not found": "errors.projectNotFound",

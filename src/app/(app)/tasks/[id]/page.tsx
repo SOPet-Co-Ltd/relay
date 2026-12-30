@@ -13,6 +13,7 @@ import {
   resolveTaskThread,
 } from "@/lib/services/chat";
 import { listProjectRepositories } from "@/lib/services/github";
+import { listAssignableReleasesForProject } from "@/lib/services/releases";
 import { getTask } from "@/lib/services/tasks";
 import { listActiveUsersForTicket } from "@/lib/services/ticket-users";
 import type { AppRole } from "@/lib/types";
@@ -61,7 +62,10 @@ async function TaskContent({ params }: { params: Promise<{ id: string }> }) {
     redirect(`/projects/${task.projectId}`);
   }
 
-  const repositories = await listProjectRepositories(task.projectId);
+  const [repositories, releases] = await Promise.all([
+    listProjectRepositories(task.projectId),
+    listAssignableReleasesForProject(task.projectId),
+  ]);
 
   return (
     <TaskDetailClient
@@ -71,6 +75,7 @@ async function TaskContent({ params }: { params: Promise<{ id: string }> }) {
       userRole={access.effectiveRole}
       permissions={access.permissions}
       repositories={repositories}
+      releases={releases}
       chatSlot={
         <Suspense fallback={<ChatLoading />}>
           <TaskChatSection

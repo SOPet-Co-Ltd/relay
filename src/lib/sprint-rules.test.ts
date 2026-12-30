@@ -8,6 +8,7 @@ import {
   canAssignItemsToSprint,
   canTransitionSprint,
   closeSprintItemPatches,
+  closeSprintTaskTargetSprintId,
   hasActiveSprintConflict,
   isSprintWorkComplete,
   SPRINT_STATE_VALUES,
@@ -166,6 +167,17 @@ describe("close sprint unfinished handling (PMS-SPR-005, PMS-SPR-006)", () => {
 
   it("accepts backlog disposition without a target sprint", () => {
     assertCloseDisposition({ kind: "backlog" }, null, "prj_a", "spr_1");
+  });
+
+  it("maps unfinished task target sprint id without cancelling active tasks", () => {
+    assert.equal(closeSprintTaskTargetSprintId({ kind: "backlog" }), null);
+    assert.equal(
+      closeSprintTaskTargetSprintId({
+        kind: "planned_sprint",
+        targetSprintId: "spr_2",
+      }),
+      "spr_2",
+    );
   });
 });
 

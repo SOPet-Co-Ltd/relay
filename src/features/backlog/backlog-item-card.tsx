@@ -38,10 +38,12 @@ export function BacklogItemCard({
   item,
   compact = false,
   showPlanning = true,
+  showRelease = true,
 }: {
   item: BacklogListItem;
   compact?: boolean;
   showPlanning?: boolean;
+  showRelease?: boolean;
 }) {
   const t = useT();
   const planningState = backlogPlanningState({
@@ -116,6 +118,14 @@ export function BacklogItemCard({
           <span className="inline-flex max-w-[10rem] truncate rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] text-[var(--ink)]">
             {item.epic.title}
           </span>
+        ) : null}
+        {showRelease && item.release ? (
+          <HoverPrefetchLink
+            href={`/releases/${item.release.id}`}
+            className="inline-flex max-w-[10rem] truncate rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 text-[11px] text-[var(--primary)] hover:underline"
+          >
+            {item.release.name}
+          </HoverPrefetchLink>
         ) : null}
       </div>
 

@@ -9,14 +9,17 @@ import {
   ReleaseRuleError,
   assertCanAssignRelease,
   assertReleaseTransition,
+  assertShipDisposition,
   canAssignWorkToRelease,
   canTransitionRelease,
   hasSprintTraceability,
+  isBacklogItemReadyToShip,
   isBacklogItemReleaseEligible,
   isReleaseAssignable,
   isShippedItemTraceable,
   isTaskReleaseEligible,
   releaseAssignmentStamps,
+  shipReleaseItemPatches,
   type ReleaseStatus,
 } from "./release-rules";
 import type { AppRole } from "./types";
@@ -239,13 +242,70 @@ describe("assertCanAssignRelease (PMS-REL-002–004)", () => {
     }
   });
 
-  it("rejects incomplete tasks", () => {
+  it("allows planning any backlog item on a PLANNED release anytime", () => {
+    assertCanAssignRelease({
+      role: "PM",
+      projectStatus: "ACTIVE",
+      release: baseRelease,
+      target: {
+        kind: "backlog_item",
+        id: "bli_unplanned",
+        backlogItemId: "bli_unplanned",
+        projectId: "prj_1",
+        status: "OPEN",
+        sprintId: null,
+        sprintCompletedId: null,
+        itemKind: "PBI",
+        itemStatus: "OPEN",
+        hasDoneTask: false,
+      },
+    });
+  });
+
+  it("rejects moving an item out of a SHIPPED release", () => {
     assert.throws(
       () =>
         assertCanAssignRelease({
           role: "PM",
           projectStatus: "ACTIVE",
           release: baseRelease,
+          target: {
+            ...doneTask,
+            currentReleaseStatus: "SHIPPED",
+          },
+        }),
+      (error: unknown) => {
+        assert.ok(error instanceof ReleaseRuleError);
+        assert.match(error.message, /shipped release/i);
+        return true;
+      },
+    );
+  });
+
+  it("rejects cancelled tasks on a PLANNED release", () => {
+    assert.throws(
+      () =>
+        assertCanAssignRelease({
+          role: "PM",
+          projectStatus: "ACTIVE",
+          release: baseRelease,
+          target: { ...doneTask, status: "CANCELLED" },
+        }),
+      (error: unknown) => {
+        assert.ok(error instanceof ReleaseRuleError);
+        assert.match(error.message, /cancelled/i);
+        return true;
+      },
+    );
+  });
+
+  it("rejects incomplete tasks on a SHIPPED release", () => {
+    assert.throws(
+      () =>
+        assertCanAssignRelease({
+          role: "PM",
+          projectStatus: "ACTIVE",
+          release: { ...baseRelease, status: "SHIPPED" },
           target: { ...doneTask, status: "IN_QA" },
         }),
       (error: unknown) => {
@@ -290,13 +350,13 @@ describe("assertCanAssignRelease (PMS-REL-002–004)", () => {
     );
   });
 
-  it("rejects work without sprint traceability", () => {
+  it("rejects work without sprint traceability on a SHIPPED release", () => {
     assert.throws(
       () =>
         assertCanAssignRelease({
           role: "PM",
           projectStatus: "ACTIVE",
-          release: baseRelease,
+          release: { ...baseRelease, status: "SHIPPED" },
           target: { ...doneTask, sprintId: null, sprintCompletedId: null },
         }),
       (error: unknown) => {
@@ -372,13 +432,13 @@ describe("assertCanAssignRelease (PMS-REL-002–004)", () => {
     );
   });
 
-  it("rejects a PBI without a DONE task", () => {
+  it("rejects a PBI without a DONE task on a SHIPPED release", () => {
     assert.throws(
       () =>
         assertCanAssignRelease({
           role: "PM",
           projectStatus: "ACTIVE",
-          release: baseRelease,
+          release: { ...baseRelease, status: "SHIPPED" },
           target: {
             kind: "backlog_item",
             id: "bli_pbi",
@@ -397,6 +457,103 @@ describe("assertCanAssignRelease (PMS-REL-002–004)", () => {
         assert.match(error.message, /qa pass|done task/i);
         return true;
       },
+    );
+  });
+});
+
+describe("release readiness and ship disposition", () => {
+  it("evaluates ready-to-ship across all tasks on the item", () => {
+    assert.equal(isBacklogItemReadyToShip({ taskStatuses: ["DONE"] }), true);
+    assert.equal(
+      isBacklogItemReadyToShip({ taskStatuses: ["DONE", "DONE"] }),
+      true,
+    );
+    assert.equal(
+      isBacklogItemReadyToShip({ taskStatuses: ["DONE", "CANCELLED"] }),
+      true,
+    );
+    assert.equal(
+      isBacklogItemReadyToShip({ taskStatuses: ["DONE", "IN_PROGRESS"] }),
+      false,
+    );
+    assert.equal(
+      isBacklogItemReadyToShip({ taskStatuses: ["IN_QA"] }),
+      false,
+    );
+    assert.equal(isBacklogItemReadyToShip({ taskStatuses: [] }), false);
+    assert.equal(
+      isBacklogItemReadyToShip({
+        sprintCompletedId: "spr_closed",
+        taskStatuses: [],
+      }),
+      true,
+    );
+  });
+
+  it("validates ship unfinished disposition", () => {
+    assertShipDisposition({ kind: "unassign" }, null, "prj_1", "rel_1");
+    assertShipDisposition(
+      { kind: "planned_release", targetReleaseId: "rel_2" },
+      { id: "rel_2", status: "PLANNED", projectId: "prj_1" },
+      "prj_1",
+      "rel_1",
+    );
+    assert.throws(
+      () =>
+        assertShipDisposition(
+          { kind: "planned_release", targetReleaseId: "rel_2" },
+          { id: "rel_2", status: "SHIPPED", projectId: "prj_1" },
+          "prj_1",
+          "rel_1",
+        ),
+      ReleaseRuleError,
+    );
+    assert.throws(
+      () =>
+        assertShipDisposition(
+          { kind: "planned_release", targetReleaseId: "rel_2" },
+          { id: "rel_2", status: "PLANNED", projectId: "prj_other" },
+          "prj_1",
+          "rel_1",
+        ),
+      ReleaseRuleError,
+    );
+    assert.throws(
+      () =>
+        assertShipDisposition(
+          { kind: "planned_release", targetReleaseId: "rel_1" },
+          { id: "rel_1", status: "PLANNED", projectId: "prj_1" },
+          "prj_1",
+          "rel_1",
+        ),
+      ReleaseRuleError,
+    );
+  });
+
+  it("splits ready vs unfinished items when shipping", () => {
+    const items = [
+      { id: "ready", taskStatuses: ["DONE"] },
+      { id: "wip", taskStatuses: ["DONE", "IN_PROGRESS"] },
+      { id: "todo", taskStatuses: [] as string[] },
+    ];
+    assert.deepEqual(
+      shipReleaseItemPatches(items, "rel_1", { kind: "unassign" }),
+      [
+        { id: "ready", ready: true, releaseId: "rel_1" },
+        { id: "wip", ready: false, releaseId: null },
+        { id: "todo", ready: false, releaseId: null },
+      ],
+    );
+    assert.deepEqual(
+      shipReleaseItemPatches(items, "rel_1", {
+        kind: "planned_release",
+        targetReleaseId: "rel_2",
+      }),
+      [
+        { id: "ready", ready: true, releaseId: "rel_1" },
+        { id: "wip", ready: false, releaseId: "rel_2" },
+        { id: "todo", ready: false, releaseId: "rel_2" },
+      ],
     );
   });
 });

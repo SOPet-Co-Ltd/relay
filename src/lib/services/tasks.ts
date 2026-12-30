@@ -94,6 +94,15 @@ const backlogSelect = {
   severity: true,
   storyPoints: true,
   sprintId: true,
+  releaseId: true,
+  release: {
+    select: {
+      id: true,
+      name: true,
+      releaseDate: true,
+      status: true,
+    },
+  },
 } as const;
 
 const backlogDetailSelect = {
@@ -293,6 +302,31 @@ function serializeTask<
             ? link.updatedAt.toISOString()
             : link.updatedAt,
       })),
+    });
+  }
+  if (
+    "backlogItem" in withDates &&
+    withDates.backlogItem &&
+    typeof withDates.backlogItem === "object" &&
+    "release" in withDates.backlogItem &&
+    withDates.backlogItem.release &&
+    typeof withDates.backlogItem.release === "object" &&
+    "releaseDate" in withDates.backlogItem.release
+  ) {
+    const itemRelease = withDates.backlogItem.release as {
+      releaseDate: Date | string;
+    };
+    Object.assign(withDates, {
+      backlogItem: {
+        ...withDates.backlogItem,
+        release: {
+          ...itemRelease,
+          releaseDate:
+            itemRelease.releaseDate instanceof Date
+              ? formatCalendarDateString(itemRelease.releaseDate)
+              : itemRelease.releaseDate,
+        },
+      },
     });
   }
   if (
@@ -785,6 +819,7 @@ export async function createBacklogTask(
     include: {
       project: { select: { id: true, status: true } },
       sprint: { select: { id: true, state: true, name: true, number: true } },
+      release: { select: { id: true, status: true } },
     },
   });
   if (!item) {
@@ -886,6 +921,8 @@ export async function createBacklogTask(
       input,
     );
     const now = new Date();
+    const inheritedReleaseId =
+      item.release?.status === "PLANNED" ? item.release.id : null;
 
     const task = await prisma.$transaction(async (tx) => {
       const code = await allocateTaskCode(tx, item.sprintId, item.projectId);
@@ -895,6 +932,7 @@ export async function createBacklogTask(
           backlogItemId: item.id,
           sprintId: item.sprintId,
           projectId: item.projectId,
+          releaseId: inheritedReleaseId,
           ownerId,
           kind,
           title: input.title?.trim() || defaultTaskTitle(kind, access.effectiveRole),
@@ -956,6 +994,7 @@ export async function createBacklogTasks(
     include: {
       project: { select: { id: true, status: true } },
       sprint: { select: { id: true, state: true, name: true, number: true } },
+      release: { select: { id: true, status: true } },
     },
   });
   if (!item) {
@@ -1012,6 +1051,8 @@ export async function createBacklogTasks(
   });
 
   const now = new Date();
+  const inheritedReleaseId =
+    item.release?.status === "PLANNED" ? item.release.id : null;
   const created = await prisma.$transaction(async (tx) => {
     const rows = [];
     for (const draft of prepared) {
@@ -1022,6 +1063,7 @@ export async function createBacklogTasks(
           backlogItemId: item.id,
           sprintId: item.sprintId,
           projectId: item.projectId,
+          releaseId: inheritedReleaseId,
           ownerId: draft.ownerId,
           kind: draft.kind,
           title: draft.title,
@@ -1875,6 +1917,8 @@ export async function sendTaskToQa(
       description: true,
       createdById: true,
       createdBy: { select: { id: true, name: true, role: true } },
+      releaseId: true,
+      release: { select: { id: true, status: true } },
     },
   });
   if (!backlogMeta) {
@@ -1903,12 +1947,15 @@ export async function sendTaskToQa(
     const defaultTitle = isBugFromQa
       ? `Retest ${backlogMeta.code} (${existing.code})`
       : `QA ${backlogMeta.code} (${existing.code})`;
+    const inheritedReleaseId =
+      backlogMeta.release?.status === "PLANNED" ? backlogMeta.release.id : null;
     const qaTask = await tx.task.create({
       data: {
         code: qaCode,
         backlogItemId: existing.backlogItemId,
         sprintId: existing.sprintId,
         projectId: existing.projectId,
+        releaseId: inheritedReleaseId,
         ownerId: qaOwnerId,
         sourceTaskId: existing.id,
         kind: "QA",

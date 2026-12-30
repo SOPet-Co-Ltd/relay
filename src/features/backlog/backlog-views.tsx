@@ -193,7 +193,9 @@ export function BacklogTableView({
       });
       const isDone = planningState === "done";
       const hasMeta =
-        Boolean(item.functionalRequirement) || Boolean(item.epic);
+        Boolean(item.functionalRequirement) ||
+        Boolean(item.epic) ||
+        Boolean(item.release);
 
       return (
         <tr
@@ -305,6 +307,14 @@ export function BacklogTableView({
                   <span className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] leading-[1.3] text-[var(--muted)]">
                     {item.epic.title}
                   </span>
+                ) : null}
+                {item.release ? (
+                  <HoverPrefetchLink
+                    href={`/releases/${item.release.id}`}
+                    className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 text-[11px] leading-[1.3] text-[var(--primary)] hover:underline"
+                  >
+                    {item.release.name}
+                  </HoverPrefetchLink>
                 ) : null}
                 <span className="inline-flex flex-wrap items-center gap-1.5 sm:hidden">
                   {showStatusCol ? (
@@ -651,7 +661,16 @@ export function BacklogLanesView({
                   lane.isFallback ? "text-[var(--muted)]" : "text-[var(--ink)]",
                 )}
               >
-                {lane.label}
+                {laneBy === "release" && !lane.isFallback ? (
+                  <HoverPrefetchLink
+                    href={`/releases/${lane.key}`}
+                    className="hover:text-[var(--primary)] hover:underline"
+                  >
+                    {lane.label}
+                  </HoverPrefetchLink>
+                ) : (
+                  lane.label
+                )}
               </h3>
               {lane.meta ? (
                 <span className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--muted)]">
@@ -686,6 +705,7 @@ export function BacklogLanesView({
                     item={item}
                     compact
                     showPlanning={laneBy !== "sprint"}
+                    showRelease={laneBy !== "release"}
                   />
                 ))}
               </div>

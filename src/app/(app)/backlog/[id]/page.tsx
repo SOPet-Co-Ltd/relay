@@ -9,6 +9,7 @@ import { hasPermission } from "@/lib/iam";
 import { ServiceError } from "@/lib/services/errors";
 import { getBacklogItem, listProjectEpics } from "@/lib/services/backlog";
 import { getProjectAccess } from "@/lib/services/projects";
+import { listAssignableReleasesForProject } from "@/lib/services/releases";
 import {
   listFunctionalRequirements,
   listFunctionalRequirementsForBacklogItem,
@@ -64,14 +65,16 @@ async function BacklogItemContent({
     redirect(`/projects/${item.projectId}`);
   }
 
-  const [{ epics }, users, linkedRequirements, reqResult] = await Promise.all([
-    listProjectEpics(item.projectId),
-    listActiveUsersForTicket(),
-    listFunctionalRequirementsForBacklogItem(item.id),
-    item.kind === "PBI"
-      ? listFunctionalRequirements(item.projectId)
-      : Promise.resolve({ requirements: [] }),
-  ]);
+  const [{ epics }, users, linkedRequirements, reqResult, releases] =
+    await Promise.all([
+      listProjectEpics(item.projectId),
+      listActiveUsersForTicket(),
+      listFunctionalRequirementsForBacklogItem(item.id),
+      item.kind === "PBI"
+        ? listFunctionalRequirements(item.projectId)
+        : Promise.resolve({ requirements: [] }),
+      listAssignableReleasesForProject(item.projectId),
+    ]);
 
   const projectRequirements = reqResult.requirements.map((r) => ({
     id: r.id,
@@ -84,6 +87,7 @@ async function BacklogItemContent({
     <BacklogDetailClient
       item={item as BacklogDetail}
       epics={epics}
+      releases={releases}
       users={users}
       linkedRequirements={linkedRequirements}
       projectRequirements={projectRequirements}

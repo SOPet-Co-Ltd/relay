@@ -4,9 +4,9 @@ import { auth } from "@/auth";
 import { ReleaseDetailClient } from "@/features/releases/release-detail-client";
 import type {
   ReleaseAssignedItem,
-  ReleaseAssignedTask,
   ReleaseCandidateItem,
   ReleaseDetail,
+  ReleasePlannedOption,
 } from "@/features/releases/release-types";
 import { DetailLoading } from "@/components/page-loading";
 import { hasPermission } from "@/lib/iam";
@@ -46,7 +46,10 @@ async function ReleaseContent({ params }: { params: Promise<{ id: string }> }) {
     { id: user.id, role: user.role as AppRole },
     result.release.projectId,
   ).catch((error) => {
-    if (error instanceof ServiceError && (error.status === 403 || error.status === 404)) {
+    if (
+      error instanceof ServiceError &&
+      (error.status === 403 || error.status === 404)
+    ) {
       notFound();
     }
     throw error;
@@ -58,10 +61,9 @@ async function ReleaseContent({ params }: { params: Promise<{ id: string }> }) {
   return (
     <ReleaseDetailClient
       release={result.release as ReleaseDetail}
-      tasks={result.tasks as ReleaseAssignedTask[]}
       items={result.items as ReleaseAssignedItem[]}
-      candidateTasks={result.candidates.tasks as ReleaseAssignedTask[]}
       candidateItems={result.candidates.items as ReleaseCandidateItem[]}
+      plannedReleases={result.plannedReleases as ReleasePlannedOption[]}
       userRole={access.effectiveRole}
       permissions={access.permissions}
     />

@@ -404,7 +404,7 @@ export function registerProjectTools(server: McpServer) {
     {
       title: "Update release",
       description:
-        "Update a release's name, release date, or status. Requires PM/ADMIN (or DEVELOPER for planning dates).",
+        "Update a release's name, release date, or status. When shipping, pass unfinished ('unassign' or 'planned_release') and optional targetReleaseId for items that are not finished yet. Requires PM/ADMIN (or DEVELOPER for planning dates).",
       inputSchema: releaseUpdateSchema.extend({
         releaseId: z.string().min(1),
       }),
@@ -422,7 +422,7 @@ export function registerProjectTools(server: McpServer) {
     {
       title: "Assign work to release",
       description:
-        "Assign done tasks or backlog items to a release. Requires PM or ADMIN.",
+        "Assign backlog items (any state on a PLANNED release; completed + sprint-traced on a SHIPPED release) or done tasks to a release. Child tasks follow automatically on planned releases. Requires PM or ADMIN.",
       inputSchema: z.object({
         releaseId: z.string().min(1),
         taskIds: z.array(z.string().min(1)).optional(),
