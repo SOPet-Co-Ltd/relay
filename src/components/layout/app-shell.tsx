@@ -110,7 +110,8 @@ function buildProjectNavItems(
         pathname === `/projects/${project.id}/backlog` ||
         pathname.startsWith(`/projects/${project.id}/backlog/`) ||
         pathname === "/backlog" ||
-        pathname.startsWith("/backlog/"),
+        pathname.startsWith("/backlog/") ||
+        pathname.startsWith("/tasks/"),
     });
   }
   if (canSee("sprints.view")) {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Pencil, UserMinus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
+import { ProjectContextSync } from "@/components/layout/active-project-context";
 import { SeverityBadge } from "@/components/severity-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { TestCaseSearchSelect } from "@/components/test-case-search-select";
@@ -720,8 +721,13 @@ export function TaskDetailClient({
 
   return (
     <div className="space-y-4">
+      <ProjectContextSync projectId={task.project.id} />
       <Breadcrumbs
         items={[
+          {
+            href: `/projects/${task.project.id}/backlog`,
+            label: t("nav.backlog"),
+          },
           {
             href: `/backlog/${task.backlogItem.id}`,
             label: task.backlogItem.code,
@@ -731,7 +737,7 @@ export function TaskDetailClient({
       />
 
       <PageHeader
-        eyebrow={`${t("tasks.entityLabel")} · ${task.code}`}
+        eyebrow={`${t("tasks.entityLabel")} · ${task.project.key} · ${task.code}`}
         title={visibleTaskTitle(
           task.title,
           task.backlogItem.title,
