@@ -18,6 +18,27 @@ export type BacklogEpicRef = {
   status: EpicStatus;
 };
 
+export type BacklogPhaseRef = {
+  id: string;
+  name: string;
+};
+
+export type BacklogRequirementRef = {
+  id: string;
+  funcReqId: string;
+  title: string;
+  pageModule: string;
+  phaseId: string | null;
+};
+
+export type BacklogFunctionalRequirementLink = {
+  id: string;
+  funcReqId: string;
+  title: string;
+  pageModule: string;
+  phase: BacklogPhaseRef | null;
+};
+
 export type BacklogListItem = {
   id: string;
   projectId: string;
@@ -31,6 +52,7 @@ export type BacklogListItem = {
   sprintId: string | null;
   sprintCompletedId: string | null;
   epicId: string | null;
+  functionalRequirementId?: string | null;
   taskStatuses: string[];
   taskCount?: number;
   effortSummary?: BacklogEffortSummary;
@@ -53,6 +75,7 @@ export type BacklogListItem = {
   assignee: BacklogPerson | null;
   project: { id: string; key: string; name: string; status: string };
   epic: BacklogEpicRef | null;
+  functionalRequirement?: BacklogFunctionalRequirementLink | null;
   ticket: { id: string; title: string; status: string } | null;
 };
 

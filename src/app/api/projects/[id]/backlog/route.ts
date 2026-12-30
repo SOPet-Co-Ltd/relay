@@ -33,6 +33,8 @@ export async function GET(req: Request, ctx: Ctx) {
       planning: searchParams.get("planning") ?? undefined,
       epicId,
       release: searchParams.get("release") ?? undefined,
+      fr: searchParams.get("fr") ?? undefined,
+      phase: searchParams.get("phase") ?? undefined,
       page,
       status: searchParams.get("status") ?? undefined,
       severity: searchParams.get("severity") ?? undefined,

@@ -13,9 +13,10 @@ import {
 } from "@/lib/services/projects";
 import { listProjectSprints } from "@/lib/services/sprints";
 import { isSprintState } from "@/lib/sprint-rules";
+import { parseSprintSort } from "@/lib/sprint-sort";
 import type { AppRole } from "@/lib/types";
 
-type SearchParams = Promise<{ state?: string }>;
+type SearchParams = Promise<{ state?: string; sort?: string }>;
 
 export default function ProjectSprintsPage({
   params,
@@ -55,12 +56,13 @@ async function SprintsContent({
   }
   const sp = await searchParams;
   const state = sp.state && isSprintState(sp.state) ? sp.state : undefined;
+  const sort = parseSprintSort(sp.sort);
 
   let result;
   let allProjects;
   try {
     [result, allProjects] = await Promise.all([
-      listProjectSprints(id, { state }),
+      listProjectSprints(id, { state, sort }),
       listUserProjectNavs({ id: user.id, role: user.role as AppRole }),
     ]);
   } catch (error) {
@@ -83,6 +85,7 @@ async function SprintsContent({
       cadence={result.cadence}
       defaults={result.defaults}
       stateFilter={state ?? "all"}
+      sort={sort}
       userRole={user.role as AppRole}
     />
   );

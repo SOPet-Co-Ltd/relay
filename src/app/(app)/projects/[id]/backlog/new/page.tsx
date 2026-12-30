@@ -11,26 +11,32 @@ import { listFunctionalRequirements } from "@/lib/services/functional-requiremen
 import { getProject, getProjectAccess } from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 
+type SearchParams = Promise<{ fr?: string }>;
+
 export default function NewProjectPbiPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: SearchParams;
 }) {
   return (
     <Suspense fallback={<PageLoading label="Loading PBI form" />}>
-      <NewPbiContent params={params} />
+      <NewPbiContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function NewPbiContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: SearchParams;
 }) {
   const session = await auth();
   const user = session!.user;
-  const { id } = await params;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
 
   const access = await getProjectAccess(
     { id: user.id, role: user.role as AppRole },
@@ -80,8 +86,11 @@ async function NewPbiContent({
     title: r.title,
     pageModule: r.pageModule,
     workItemType: r.workItemType,
-    linkedPbiCode: r.backlogItem?.code ?? null,
+    linkedPbiCount: r.backlogItems.length,
   }));
+
+  const initialFrId =
+    sp.fr && requirements.some((r) => r.id === sp.fr) ? sp.fr : "";
 
   return (
     <NewPbiClient
@@ -93,6 +102,7 @@ async function NewPbiContent({
       }}
       epics={epicResult.epics}
       requirements={requirements}
+      initialFrId={initialFrId}
       canManageEpics={
         canManageEpics(user.role as AppRole) || canManageEpics(effectiveRole)
       }

@@ -5,6 +5,7 @@ import { ServiceError } from "@/lib/services/errors";
 import { getProjectAccess } from "@/lib/services/projects";
 import { createSprint, listProjectSprints } from "@/lib/services/sprints";
 import { isSprintState } from "@/lib/sprint-rules";
+import { parseSprintSort } from "@/lib/sprint-sort";
 import { sprintCreateSchema } from "@/lib/validators";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,7 +22,8 @@ export async function GET(req: Request, ctx: Ctx) {
     const stateParam = searchParams.get("state");
     const state =
       stateParam && isSprintState(stateParam) ? stateParam : undefined;
-    const result = await listProjectSprints(id, { state });
+    const sort = parseSprintSort(searchParams.get("sort"));
+    const result = await listProjectSprints(id, { state, sort });
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof Response) return error;

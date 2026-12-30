@@ -98,6 +98,20 @@ export function BacklogItemCard({
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusBadge status={item.status} kind="issue" />
         {item.severity ? <SeverityBadge severity={item.severity} /> : null}
+        {item.functionalRequirement ? (
+          <HoverPrefetchLink
+            href={`/projects/${item.projectId}/phases?fr=${item.functionalRequirement.id}`}
+            title={[
+              item.functionalRequirement.phase?.name,
+              item.functionalRequirement.title,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            className="inline-flex items-center rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary)] hover:underline"
+          >
+            {item.functionalRequirement.funcReqId}
+          </HoverPrefetchLink>
+        ) : null}
         {item.epic ? (
           <span className="inline-flex max-w-[10rem] truncate rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] text-[var(--ink)]">
             {item.epic.title}

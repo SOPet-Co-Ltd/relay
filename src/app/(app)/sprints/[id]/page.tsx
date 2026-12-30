@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { SprintDetailClient } from "@/features/sprints/sprint-detail-client";
 import { SprintReportPanel } from "@/features/sprints/sprint-report-panel";
 import type {
+  SprintActiveConflictRef,
   SprintBacklogItem,
   SprintDetail,
   SprintPlannedRef,
@@ -52,6 +53,7 @@ async function SprintContent({ params }: { params: Promise<{ id: string }> }) {
         items={result.items as SprintBacklogItem[]}
         candidates={result.candidates as SprintBacklogItem[]}
         plannedSprints={result.plannedSprints as SprintPlannedRef[]}
+        activeSprint={result.activeSprint as SprintActiveConflictRef | null}
         userRole={user.role as AppRole}
       />
       <SprintReportPanel report={sprintReport} />

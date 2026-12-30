@@ -362,6 +362,7 @@ export const backlogItemCreateSchema = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().max(10_000).optional(),
   epicId: z.string().cuid().nullable().optional(),
+  functionalRequirementId: z.string().cuid().nullable().optional(),
   severity: z
     .enum(["COSMETIC", "LOW", "MEDIUM", "HIGH", "BLOCKER"])
     .nullable()
@@ -385,11 +386,6 @@ export const backlogItemCreateSchema = z.object({
     .max(20)
     .default([])
     .transform((urls) => [...new Set(urls)]),
-  linkedRequirementIds: z
-    .array(z.string().cuid())
-    .max(50)
-    .transform((ids) => [...new Set(ids)])
-    .optional(),
   reportingEffortMinutes: z.number().int().min(1).max(10_080).optional(),
 });
 
@@ -397,6 +393,7 @@ export const backlogItemUpdateSchema = z.object({
   title: z.string().trim().min(3).max(160).optional(),
   description: z.string().trim().max(10_000).optional(),
   epicId: z.string().cuid().nullable().optional(),
+  functionalRequirementId: z.string().cuid().nullable().optional(),
   severity: z
     .enum(["COSMETIC", "LOW", "MEDIUM", "HIGH", "BLOCKER"])
     .nullable()
@@ -468,7 +465,64 @@ const affectedEmotionEnum = z.enum([
   "CRITICAL",
 ]);
 
+export const phaseCreateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(5000).optional(),
+    startDate: calendarDateField,
+    endDate: calendarDateField,
+    sortOrder: z.number().int().min(0).max(10_000).optional(),
+    functionalRequirementIds: z
+      .array(z.string().min(1))
+      .max(200)
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
+    sprintIds: z
+      .array(z.string().min(1))
+      .max(100)
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.startDate && value.endDate && value.endDate < value.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "End date must be on or after start date",
+        path: ["endDate"],
+      });
+    }
+  });
+
+export const phaseUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    description: z.string().trim().max(5000).optional(),
+    startDate: calendarDateField,
+    endDate: calendarDateField,
+    sortOrder: z.number().int().min(0).max(10_000).optional(),
+    functionalRequirementIds: z
+      .array(z.string().min(1))
+      .max(200)
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
+    sprintIds: z
+      .array(z.string().min(1))
+      .max(100)
+      .transform((ids) => [...new Set(ids)])
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.startDate && value.endDate && value.endDate < value.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "End date must be on or after start date",
+        path: ["endDate"],
+      });
+    }
+  });
+
 export const functionalRequirementCreateSchema = z.object({
+  phaseId: z.string().min(1).nullable().optional(),
   funcReqId: z.string().trim().min(1).max(60).optional(),
   workItemType: z.string().trim().min(1).max(80).optional(),
   pageModule: z.string().trim().max(160).optional(),
@@ -490,10 +544,15 @@ export const functionalRequirementCreateSchema = z.object({
     .max(20)
     .default([])
     .transform((urls) => [...new Set(urls)]),
-  backlogItemId: backlogItemIdSchema.nullable().optional(),
+  backlogItemIds: z
+    .array(backlogItemIdSchema)
+    .max(200)
+    .transform((ids) => [...new Set(ids)])
+    .optional(),
 });
 
 export const functionalRequirementUpdateSchema = z.object({
+  phaseId: z.string().min(1).nullable().optional(),
   funcReqId: z.string().trim().min(1).max(60).optional(),
   workItemType: z.string().trim().min(1).max(80).optional(),
   pageModule: z.string().trim().max(160).optional(),
@@ -515,7 +574,11 @@ export const functionalRequirementUpdateSchema = z.object({
     .max(20)
     .transform((urls) => [...new Set(urls)])
     .optional(),
-  backlogItemId: backlogItemIdSchema.nullable().optional(),
+  backlogItemIds: z
+    .array(backlogItemIdSchema)
+    .max(200)
+    .transform((ids) => [...new Set(ids)])
+    .optional(),
 });
 
 const sprintCalendarDate = z
@@ -545,6 +608,15 @@ export const sprintUpdateSchema = z.object({
 
 export const sprintCloseSchema = z.object({
   unfinished: z.enum(["backlog", "planned_sprint"]).default("backlog"),
+  targetSprintId: z.string().min(1).optional(),
+});
+
+export const sprintStartSchema = z.object({
+  closeActiveSprint: z.boolean().optional().default(false),
+  unfinished: z
+    .enum(["backlog", "planned_sprint"])
+    .optional()
+    .default("planned_sprint"),
   targetSprintId: z.string().min(1).optional(),
 });
 

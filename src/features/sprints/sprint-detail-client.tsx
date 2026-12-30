@@ -10,6 +10,12 @@ import { StatusBadge } from "@/components/status-badge";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   FormCardBody,
@@ -37,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
 import type {
+  SprintActiveConflictRef,
   SprintBacklogItem,
   SprintDetail,
   SprintPlannedRef,
@@ -49,12 +56,14 @@ export function SprintDetailClient({
   items,
   candidates,
   plannedSprints,
+  activeSprint = null,
   userRole,
 }: {
   sprint: SprintDetail;
   items: SprintBacklogItem[];
   candidates: SprintBacklogItem[];
   plannedSprints: SprintPlannedRef[];
+  activeSprint?: SprintActiveConflictRef | null;
   userRole: AppRole;
 }) {
   const t = useT();
@@ -70,6 +79,12 @@ export function SprintDetailClient({
   );
   const [dragOver, setDragOver] = useState<"sprint" | "backlog" | null>(null);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [switchDialogOpen, setSwitchDialogOpen] = useState(false);
+  const [conflictSprint, setConflictSprint] =
+    useState<SprintActiveConflictRef | null>(null);
+  const [switchUnfinished, setSwitchUnfinished] = useState<
+    "planned_sprint" | "backlog"
+  >("planned_sprint");
   const [editingMeta, setEditingMeta] = useState(false);
   const [editName, setEditName] = useState(sprint.name);
   const [editGoal, setEditGoal] = useState(sprint.goal ?? "");
@@ -92,25 +107,31 @@ export function SprintDetailClient({
     successKey?: string,
   ) {
     setPending(true);
-    const res = await fetch(url, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await res.json().catch(() => ({}));
-    setPending(false);
-    if (!res.ok) {
-      toast.error(
-        mapApiError(
-          typeof data.error === "string" ? data.error : t("errors.updateFailed"),
-          t,
-        ),
-      );
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string" ? data.error : t("errors.updateFailed"),
+            t,
+          ),
+        );
+        return false;
+      }
+      if (successKey) toast.success(t(successKey));
+      router.refresh();
+      return data as Record<string, unknown>;
+    } catch {
+      toast.error(t("errors.updateFailed"));
       return false;
+    } finally {
+      setPending(false);
     }
-    if (successKey) toast.success(t(successKey));
-    router.refresh();
-    return data as Record<string, unknown>;
   }
 
   async function addItems(itemIds: string[]) {
@@ -163,7 +184,79 @@ export function SprintDetailClient({
   }
 
   async function onStart() {
-    await mutate(`/api/sprints/${sprint.id}/start`, "POST", undefined, "toasts.sprintStarted");
+    if (activeSprint) {
+      setConflictSprint(activeSprint);
+      setSwitchUnfinished("planned_sprint");
+      setSwitchDialogOpen(true);
+      return;
+    }
+    setPending(true);
+    try {
+      const res = await fetch(`/api/sprints/${sprint.id}/start`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409 && data.activeSprint) {
+          setConflictSprint(data.activeSprint as SprintActiveConflictRef);
+          setSwitchUnfinished("planned_sprint");
+          setSwitchDialogOpen(true);
+          return;
+        }
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("errors.updateFailed"),
+            t,
+          ),
+        );
+        return;
+      }
+      toast.success(t("toasts.sprintStarted"));
+      router.refresh();
+    } catch {
+      toast.error(t("errors.updateFailed"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onConfirmSwitchStart() {
+    setPending(true);
+    try {
+      const res = await fetch(`/api/sprints/${sprint.id}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          closeActiveSprint: true,
+          unfinished: switchUnfinished,
+          ...(switchUnfinished === "planned_sprint"
+            ? { targetSprintId: sprint.id }
+            : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("errors.updateFailed"),
+            t,
+          ),
+        );
+        return;
+      }
+      setSwitchDialogOpen(false);
+      setConflictSprint(null);
+      toast.success(t("toasts.sprintSwitched"));
+      router.refresh();
+    } catch {
+      toast.error(t("errors.updateFailed"));
+    } finally {
+      setPending(false);
+    }
   }
 
   async function onCloseConfirm() {
@@ -471,6 +564,99 @@ export function SprintDetailClient({
           )}
         </section>
       </div>
+
+      <Dialog
+        open={switchDialogOpen && Boolean(conflictSprint)}
+        onOpenChange={(open) => {
+          setSwitchDialogOpen(open);
+          if (!open) setConflictSprint(null);
+        }}
+      >
+        <DialogContent className="w-[min(30rem,calc(100vw-2rem))] space-y-4 p-5">
+          {conflictSprint ? (
+            <>
+              <div>
+                <DialogTitle>
+                  {t("sprints.switchActiveTitle", {
+                    activeName: conflictSprint.name,
+                    nextName: sprint.name,
+                  })}
+                </DialogTitle>
+                <DialogDescription>
+                  {conflictSprint.unfinishedCount > 0
+                    ? t("sprints.switchActiveSummary", {
+                        activeName: conflictSprint.name,
+                        doneCount: conflictSprint.doneCount,
+                        unfinishedCount: conflictSprint.unfinishedCount,
+                      })
+                    : t("sprints.switchActiveNoItems", {
+                        activeName: conflictSprint.name,
+                      })}
+                </DialogDescription>
+              </div>
+
+              {conflictSprint.unfinishedCount > 0 ? (
+                <div className="space-y-2.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="switch-unfinished">
+                      {t("sprints.switchUnfinishedLabel", {
+                        activeName: conflictSprint.name,
+                      })}
+                    </Label>
+                    <Select
+                      value={switchUnfinished}
+                      onValueChange={(value) =>
+                        setSwitchUnfinished(
+                          value as "planned_sprint" | "backlog",
+                        )
+                      }
+                    >
+                      <SelectTrigger id="switch-unfinished">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="planned_sprint">
+                          {t("sprints.switchMoveToNew", {
+                            nextName: sprint.name,
+                          })}
+                        </SelectItem>
+                        <SelectItem value="backlog">
+                          {t("sprints.unfinishedBacklog")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-[12px] text-[var(--muted)]">
+                    {t("sprints.switchActiveTasksNote", {
+                      activeName: conflictSprint.name,
+                    })}
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setSwitchDialogOpen(false)}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pending}
+                  onClick={onConfirmSwitchStart}
+                >
+                  {pending ? t("common.saving") : t("sprints.switchConfirm")}
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

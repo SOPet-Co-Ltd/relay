@@ -11,7 +11,8 @@ import {
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { SearchInput } from "@/components/ui/search-input";
 import { useT } from "@/i18n/locale-provider";
 import {
   parseSearchParamTokens,
@@ -107,7 +108,7 @@ export function IssuesMultiFilterField({
   function onListKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const root = e.currentTarget;
     const inputs = Array.from(
-      root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+      root.querySelectorAll<HTMLButtonElement>('[role="checkbox"]'),
     );
     if (inputs.length === 0) return;
     const active = document.activeElement;
@@ -307,7 +308,7 @@ export function IssuesMultiFilterField({
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 w-[min(100vw-2rem,18rem)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-2 shadow-[var(--shadow-overlay)] outline-none"
+          className="pointer-events-auto z-[90] w-[min(100vw-2rem,18rem)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-2 shadow-[var(--shadow-overlay)] outline-none"
           aria-labelledby={fieldId}
           aria-describedby={hintId}
           onCloseAutoFocus={(e) => {
@@ -321,12 +322,13 @@ export function IssuesMultiFilterField({
 
           {searchable ? (
             <div className="mb-2 space-y-1">
-              <Input
+              <SearchInput
+                size="sm"
                 value={assigneeQuery}
-                onChange={(e) => setAssigneeQuery(e.target.value)}
+                onValueChange={setAssigneeQuery}
                 placeholder={t("issues.filterFindAssignee")}
                 aria-label={t("issues.filterFindAssignee")}
-                className="h-8 min-h-8"
+                clearLabel={t("issues.clearSearch")}
               />
               <p
                 id={matchCountId}
@@ -364,13 +366,11 @@ export function IssuesMultiFilterField({
                         htmlFor={inputId}
                         className="flex min-h-[var(--control-h)] cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-2 text-[13px] text-[var(--ink)] hover:bg-[var(--hover)]"
                       >
-                        <input
+                        <Checkbox
                           id={inputId}
-                          type="checkbox"
-                          className="h-4 w-4 shrink-0 accent-[var(--primary)]"
                           checked={checked}
-                          onChange={(e) =>
-                            toggleToken(opt.value, e.target.checked)
+                          onCheckedChange={(next) =>
+                            toggleToken(opt.value, next)
                           }
                         />
                         <span className="min-w-0 flex-1">{opt.label}</span>

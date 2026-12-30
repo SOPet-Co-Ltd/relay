@@ -12,7 +12,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
@@ -45,7 +44,7 @@ import {
 import { canManageTestCases } from "@/lib/permissions";
 import { buttonVariants } from "@/components/ui/button";
 import { FilterChipButton, FilterChipLink } from "@/components/ui/filter-chip";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 
@@ -462,33 +461,23 @@ export function TestCasesListClient({
       ) : null}
 
       <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-3">
-        <form onSubmit={onSearch} className="relative min-w-0">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-          <Input
+        <form onSubmit={onSearch} className="min-w-0">
+          <SearchInput
+            size="sm"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onValueChange={setQ}
+            onClear={() =>
+              router.push(
+                buildFilterHref(basePath, filterBase, {
+                  q: undefined,
+                  page: undefined,
+                }),
+              )
+            }
             placeholder={t("testCases.searchPlaceholder")}
             aria-label={t("testCases.searchPlaceholder")}
-            className="h-8 min-h-8 pl-9 pr-9"
+            clearLabel={t("testCases.clearFilters")}
           />
-          {q.trim() ? (
-            <button
-              type="button"
-              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
-              aria-label={t("testCases.clearFilters")}
-              onClick={() => {
-                setQ("");
-                router.push(
-                  buildFilterHref(basePath, filterBase, {
-                    q: undefined,
-                    page: undefined,
-                  }),
-                );
-              }}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
         </form>
 
         <div className="-mx-1 flex flex-wrap items-center gap-1 px-1">

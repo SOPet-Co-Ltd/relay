@@ -7,9 +7,9 @@ import {
   Clock,
   Columns3,
   FolderKanban,
+  GanttChartSquare,
   Rocket,
   FileBarChart2,
-  FileText,
   Inbox,
   Layers,
   LayoutDashboard,
@@ -148,11 +148,12 @@ function buildProjectNavItems(
   }
   if (canSee("backlog")) {
     items.push({
-      href: `/projects/${project.id}/requirements`,
-      labelKey: "nav.requirements",
-      icon: FileText,
+      href: `/projects/${project.id}/phases`,
+      labelKey: "nav.planning",
+      icon: GanttChartSquare,
       section: "project",
       match: (pathname) =>
+        pathname === `/projects/${project.id}/phases` ||
         pathname === `/projects/${project.id}/requirements` ||
         pathname === "/requirements",
     });
@@ -233,6 +234,7 @@ const links: NavItem[] = [
       (pathname.startsWith("/projects/") &&
         !pathname.includes("/backlog") &&
         !pathname.includes("/requirements") &&
+        !pathname.includes("/phases") &&
         !pathname.includes("/sprints") &&
         !pathname.includes("/releases") &&
         !pathname.includes("/board") &&
@@ -240,11 +242,13 @@ const links: NavItem[] = [
   },
   {
     href: "/requirements",
-    labelKey: "nav.requirements",
-    icon: FileText,
+    labelKey: "nav.planning",
+    icon: GanttChartSquare,
     section: "work",
     match: (pathname) =>
-      pathname === "/requirements" || pathname.includes("/requirements"),
+      pathname === "/requirements" ||
+      pathname.includes("/requirements") ||
+      pathname.includes("/phases"),
   },
   {
     href: "/tickets",

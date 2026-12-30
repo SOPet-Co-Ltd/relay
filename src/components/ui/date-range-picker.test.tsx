@@ -77,4 +77,50 @@ describe("DateRangePicker", () => {
       end: "2026-12-14",
     });
   });
+
+  it("clears the range when clearable is enabled", () => {
+    const onChange = vi.fn();
+    renderWithLocale(
+      <DateRangePicker
+        start="2026-12-29"
+        end="2027-01-11"
+        clearable
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear date" }));
+    expect(onChange).toHaveBeenCalledWith({ start: "", end: "" });
+  });
+
+  it("exposes aria-pressed on range boundaries and aria-live on the month header", () => {
+    renderWithLocale(
+      <DateRangePicker
+        start="2026-12-29"
+        end="2027-01-11"
+        onChange={() => undefined}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /29 Dec 2026 → 11 Jan 2027/ }),
+    );
+    const startButtons = screen.getAllByRole("button", {
+      name: "29 December 2026",
+    });
+    expect(startButtons.length).toBeGreaterThan(0);
+    expect(
+      startButtons.every((el) => el.getAttribute("aria-pressed") === "true"),
+    ).toBe(true);
+    const endButtons = screen.getAllByRole("button", {
+      name: "11 January 2027",
+    });
+    expect(endButtons.length).toBeGreaterThan(0);
+    expect(
+      endButtons.every((el) => el.getAttribute("aria-pressed") === "true"),
+    ).toBe(true);
+
+    const liveHeader = document.querySelector("[aria-live='polite']");
+    expect(liveHeader).toBeTruthy();
+  });
 });

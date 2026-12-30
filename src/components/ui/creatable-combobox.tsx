@@ -114,6 +114,9 @@ export function CreatableCombobox({
       (option) => option.toLowerCase() === value.trim().toLowerCase(),
     );
 
+  const activeOptionId =
+    open && filtered.length > 0 ? `${listId}-option-${highlight}` : undefined;
+
   return (
     <div ref={rootRef} className="relative">
       <Input
@@ -135,6 +138,7 @@ export function CreatableCombobox({
         aria-autocomplete="list"
         aria-controls={listId}
         aria-expanded={open}
+        aria-activedescendant={activeOptionId}
         role="combobox"
         autoComplete="off"
         className={cn("font-mono", className)}
@@ -157,30 +161,27 @@ export function CreatableCombobox({
             return (
               <li
                 key={`${option}-${index}`}
+                id={`${listId}-option-${index}`}
                 role="option"
                 aria-selected={index === highlight}
+                className={cn(
+                  "flex w-full cursor-pointer items-center px-3 py-1.5 text-left font-mono text-sm text-[var(--ink)] select-none",
+                  index === highlight
+                    ? "bg-[var(--hover)]"
+                    : "hover:bg-[var(--hover)]",
+                )}
+                onMouseEnter={() => setHighlight(index)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  selectOption(option);
+                }}
               >
-                <button
-                  type="button"
-                  className={cn(
-                    "flex w-full items-center px-3 py-1.5 text-left text-sm font-mono text-[var(--ink)]",
-                    index === highlight
-                      ? "bg-[var(--hover)]"
-                      : "hover:bg-[var(--hover)]",
-                  )}
-                  onMouseEnter={() => setHighlight(index)}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    selectOption(option);
-                  }}
-                >
-                  {isCreate
-                    ? (createLabel ?? "Create {value}").replace(
-                        "{value}",
-                        option,
-                      )
-                    : option}
-                </button>
+                {isCreate
+                  ? (createLabel ?? "Create {value}").replace(
+                      "{value}",
+                      option,
+                    )
+                  : option}
               </li>
             );
           })}

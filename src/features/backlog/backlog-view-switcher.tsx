@@ -33,12 +33,11 @@ export function BacklogViewSwitcher({
   const t = useT();
 
   return (
-    <div
+    <nav
       className={cn(
         "flex items-center gap-1 overflow-x-auto",
         className,
       )}
-      role="tablist"
       aria-label={t("backlog.viewLabel")}
     >
       {VIEWS.map(({ id, labelKey, Icon }) => {
@@ -46,8 +45,7 @@ export function BacklogViewSwitcher({
         return (
           <HoverPrefetchLink
             key={id}
-            role="tab"
-            aria-selected={active}
+            aria-current={active ? "page" : undefined}
             href={buildHref(id)}
             className={cn(
               "inline-flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors",
@@ -68,6 +66,6 @@ export function BacklogViewSwitcher({
           </HoverPrefetchLink>
         );
       })}
-    </div>
+    </nav>
   );
 }

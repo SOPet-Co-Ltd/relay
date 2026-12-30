@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { formatCalendarDateString } from "@/lib/bangkok-calendar";
 import { prisma } from "@/lib/db";
 import { recordActivity } from "@/lib/activity-log";
 import { canEditPbiRequirements, type SessionUser } from "@/lib/permissions";
@@ -28,13 +29,25 @@ const backlogSelect = {
   title: true,
   kind: true,
   status: true,
+  functionalRequirementId: true,
+} as const;
+
+const phaseSelect = {
+  id: true,
+  name: true,
+  startDate: true,
+  endDate: true,
 } as const;
 
 const frInclude = {
+  phase: { select: phaseSelect },
   requestBy: { select: userSelect },
   recordBy: { select: userSelect },
-  backlogItem: { select: backlogSelect },
-} as const;
+  backlogItems: {
+    select: backlogSelect,
+    orderBy: [{ rank: "asc" as const }, { code: "asc" as const }],
+  },
+};
 
 type CreateInput = z.infer<typeof functionalRequirementCreateSchema>;
 type UpdateInput = z.infer<typeof functionalRequirementUpdateSchema>;
@@ -43,41 +56,91 @@ function formatFrCode(seq: number): string {
   return `FR-${String(seq).padStart(3, "0")}`;
 }
 
-function serializeFr<T extends { createdAt: Date; updatedAt: Date }>(row: T) {
+function serializeFr<
+  T extends {
+    createdAt: Date;
+    updatedAt: Date;
+    phase?: {
+      id: string;
+      name: string;
+      startDate: Date | null;
+      endDate: Date | null;
+    } | null;
+  },
+>(row: T) {
   return {
     ...row,
+    ...(row.phase !== undefined
+      ? {
+          phase: row.phase
+            ? {
+                id: row.phase.id,
+                name: row.phase.name,
+                startDate: row.phase.startDate
+                  ? formatCalendarDateString(row.phase.startDate)
+                  : null,
+                endDate: row.phase.endDate
+                  ? formatCalendarDateString(row.phase.endDate)
+                  : null,
+              }
+            : null,
+        }
+      : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-function revalidateFrPaths(projectId: string, backlogItemId?: string | null) {
+function revalidateFrPaths(
+  projectId: string,
+  backlogItemIds: Array<string | null | undefined> = [],
+) {
   revalidatePath(`/projects/${projectId}/requirements`);
+  revalidatePath(`/projects/${projectId}/phases`);
   revalidatePath(`/projects/${projectId}/backlog`);
-  if (backlogItemId) revalidatePath(`/backlog/${backlogItemId}`);
+  for (const backlogItemId of new Set(backlogItemIds)) {
+    if (backlogItemId) revalidatePath(`/backlog/${backlogItemId}`);
+  }
 }
 
 async function assertCanManageFr(user: SessionUser, projectId: string) {
-  if (canEditPbiRequirements(user.role)) return;
   const access = await getProjectAccess(user, projectId);
-  if (access && canEditPbiRequirements(access.effectiveRole)) return;
+  if (
+    canEditPbiRequirements(user.role) ||
+    canEditPbiRequirements(access.effectiveRole)
+  ) {
+    return;
+  }
   throw new ServiceError(
     "Only PM and admin can manage functional requirements",
     403,
   );
 }
 
-async function assertPbiInProject(
-  backlogItemId: string | null | undefined,
+async function assertPbisInProject(
+  backlogItemIds: string[] | undefined,
   projectId: string,
 ) {
-  if (!backlogItemId) return;
-  const item = await prisma.backlogItem.findFirst({
-    where: { id: backlogItemId, projectId },
+  if (!backlogItemIds || backlogItemIds.length === 0) return;
+  const count = await prisma.backlogItem.count({
+    where: { id: { in: backlogItemIds }, projectId },
+  });
+  if (count !== backlogItemIds.length) {
+    throw new ServiceError("Backlog item not found in this project", 400);
+  }
+}
+
+async function assertPhaseInProject(
+  phaseId: string | null | undefined,
+  projectId: string,
+) {
+  if (!phaseId) return;
+  const found = await prisma.phase.findFirst({
+    where: { id: phaseId, projectId },
     select: { id: true },
   });
-  if (!item) {
-    throw new ServiceError("Backlog item not found in this project", 400);
+  if (!found) {
+    throw new ServiceError("Phase not found in this project", 400);
   }
 }
 
@@ -94,7 +157,7 @@ async function assertUserExists(userId: string | null | undefined) {
 
 export async function listFunctionalRequirements(projectId: string) {
   const project = await getProject(projectId);
-  const [requirements, pbis] = await Promise.all([
+  const [requirements, pbis, phases] = await Promise.all([
     prisma.functionalRequirement.findMany({
       where: { projectId: project.id },
       include: frInclude,
@@ -104,6 +167,11 @@ export async function listFunctionalRequirements(projectId: string) {
       where: { projectId: project.id, kind: "PBI" },
       select: backlogSelect,
       orderBy: [{ rank: "asc" }, { code: "asc" }],
+    }),
+    prisma.phase.findMany({
+      where: { projectId: project.id },
+      select: phaseSelect,
+      orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }, { createdAt: "asc" }],
     }),
   ]);
 
@@ -116,6 +184,12 @@ export async function listFunctionalRequirements(projectId: string) {
     },
     requirements: requirements.map(serializeFr),
     pbis,
+    phases: phases.map((p) => ({
+      id: p.id,
+      name: p.name,
+      startDate: p.startDate ? formatCalendarDateString(p.startDate) : null,
+      endDate: p.endDate ? formatCalendarDateString(p.endDate) : null,
+    })),
   };
 }
 
@@ -123,8 +197,9 @@ export async function listFunctionalRequirementsForBacklogItem(
   backlogItemId: string,
 ) {
   const rows = await prisma.functionalRequirement.findMany({
-    where: { backlogItemId },
+    where: { backlogItems: { some: { id: backlogItemId } } },
     include: {
+      phase: { select: phaseSelect },
       requestBy: { select: userSelect },
       recordBy: { select: userSelect },
     },
@@ -145,7 +220,8 @@ export async function createFunctionalRequirement(
     ...new Set([input.requestById, input.recordById].filter(Boolean) as string[]),
   ];
   await Promise.all([
-    assertPbiInProject(input.backlogItemId, project.id),
+    assertPbisInProject(input.backlogItemIds, project.id),
+    assertPhaseInProject(input.phaseId, project.id),
     userIds.length > 0
       ? prisma.user
           .count({ where: { id: { in: userIds } } })
@@ -165,9 +241,10 @@ export async function createFunctionalRequirement(
       });
       const seq = (agg._max.seq ?? 0) + 1;
       const funcReqId = input.funcReqId?.trim() || formatFrCode(seq);
-      return tx.functionalRequirement.create({
+      const row = await tx.functionalRequirement.create({
         data: {
           projectId: project.id,
+          phaseId: input.phaseId ?? null,
           seq,
           funcReqId,
           workItemType: input.workItemType?.trim() || "Functional Requirement",
@@ -182,8 +259,20 @@ export async function createFunctionalRequirement(
           affectedEmotion: input.affectedEmotion ?? null,
           screenshotUrls: input.screenshotUrls ?? [],
           wireframeUrls: input.wireframeUrls ?? [],
-          backlogItemId: input.backlogItemId ?? null,
         },
+        select: { id: true },
+      });
+      if (input.backlogItemIds && input.backlogItemIds.length > 0) {
+        await tx.backlogItem.updateMany({
+          where: {
+            id: { in: input.backlogItemIds },
+            projectId: project.id,
+          },
+          data: { functionalRequirementId: row.id },
+        });
+      }
+      return tx.functionalRequirement.findUniqueOrThrow({
+        where: { id: row.id },
         include: frInclude,
       });
     });
@@ -195,7 +284,10 @@ export async function createFunctionalRequirement(
       targetId: project.id,
       summary: `Created functional requirement ${created.funcReqId} “${created.title}”`,
     });
-    revalidateFrPaths(project.id, created.backlogItemId);
+    revalidateFrPaths(
+      project.id,
+      created.backlogItems.map((b) => b.id),
+    );
     return serializeFr(created);
   } catch (error) {
     if (
@@ -221,7 +313,10 @@ export async function updateFunctionalRequirement(
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.functionalRequirement.findFirst({
     where: { id, project: { workspaceId: workspace.id } },
-    include: { project: true },
+    include: {
+      project: true,
+      backlogItems: { select: { id: true } },
+    },
   });
   if (!existing) {
     throw new ServiceError("Functional requirement not found", 404);
@@ -229,8 +324,11 @@ export async function updateFunctionalRequirement(
   await assertCanManageFr(user, existing.projectId);
   assertProjectAcceptsWrites(existing.project);
   await Promise.all([
-    input.backlogItemId !== undefined
-      ? assertPbiInProject(input.backlogItemId, existing.projectId)
+    input.backlogItemIds !== undefined
+      ? assertPbisInProject(input.backlogItemIds, existing.projectId)
+      : Promise.resolve(),
+    input.phaseId !== undefined
+      ? assertPhaseInProject(input.phaseId, existing.projectId)
       : Promise.resolve(),
     input.requestById !== undefined
       ? assertUserExists(input.requestById)
@@ -241,51 +339,77 @@ export async function updateFunctionalRequirement(
   ]);
 
   try {
-    const updated = await prisma.functionalRequirement.update({
-      where: { id: existing.id },
-      data: {
-        ...(input.funcReqId !== undefined
-          ? { funcReqId: input.funcReqId }
-          : {}),
-        ...(input.workItemType !== undefined
-          ? { workItemType: input.workItemType }
-          : {}),
-        ...(input.pageModule !== undefined
-          ? { pageModule: input.pageModule }
-          : {}),
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.requestById !== undefined
-          ? { requestById: input.requestById }
-          : {}),
-        ...(input.recordById !== undefined
-          ? { recordById: input.recordById }
-          : {}),
-        ...(input.affectedAudience !== undefined
-          ? { affectedAudience: input.affectedAudience }
-          : {}),
-        ...(input.affectedAudienceOther !== undefined
-          ? { affectedAudienceOther: input.affectedAudienceOther }
-          : {}),
-        ...(input.affectedReach !== undefined
-          ? { affectedReach: input.affectedReach }
-          : {}),
-        ...(input.affectedEmotion !== undefined
-          ? { affectedEmotion: input.affectedEmotion }
-          : {}),
-        ...(input.screenshotUrls !== undefined
-          ? { screenshotUrls: input.screenshotUrls }
-          : {}),
-        ...(input.wireframeUrls !== undefined
-          ? { wireframeUrls: input.wireframeUrls }
-          : {}),
-        ...(input.backlogItemId !== undefined
-          ? { backlogItemId: input.backlogItemId }
-          : {}),
-      },
-      include: frInclude,
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.functionalRequirement.update({
+        where: { id: existing.id },
+        data: {
+          ...(input.phaseId !== undefined ? { phaseId: input.phaseId } : {}),
+          ...(input.funcReqId !== undefined
+            ? { funcReqId: input.funcReqId }
+            : {}),
+          ...(input.workItemType !== undefined
+            ? { workItemType: input.workItemType }
+            : {}),
+          ...(input.pageModule !== undefined
+            ? { pageModule: input.pageModule }
+            : {}),
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+          ...(input.requestById !== undefined
+            ? { requestById: input.requestById }
+            : {}),
+          ...(input.recordById !== undefined
+            ? { recordById: input.recordById }
+            : {}),
+          ...(input.affectedAudience !== undefined
+            ? { affectedAudience: input.affectedAudience }
+            : {}),
+          ...(input.affectedAudienceOther !== undefined
+            ? { affectedAudienceOther: input.affectedAudienceOther }
+            : {}),
+          ...(input.affectedReach !== undefined
+            ? { affectedReach: input.affectedReach }
+            : {}),
+          ...(input.affectedEmotion !== undefined
+            ? { affectedEmotion: input.affectedEmotion }
+            : {}),
+          ...(input.screenshotUrls !== undefined
+            ? { screenshotUrls: input.screenshotUrls }
+            : {}),
+          ...(input.wireframeUrls !== undefined
+            ? { wireframeUrls: input.wireframeUrls }
+            : {}),
+        },
+        select: { id: true },
+      });
+
+      if (input.backlogItemIds !== undefined) {
+        const nextIds = input.backlogItemIds;
+        await tx.backlogItem.updateMany({
+          where: {
+            projectId: existing.projectId,
+            functionalRequirementId: existing.id,
+            ...(nextIds.length > 0 ? { id: { notIn: nextIds } } : {}),
+          },
+          data: { functionalRequirementId: null },
+        });
+        if (nextIds.length > 0) {
+          await tx.backlogItem.updateMany({
+            where: {
+              projectId: existing.projectId,
+              id: { in: nextIds },
+            },
+            data: { functionalRequirementId: existing.id },
+          });
+        }
+      }
+
+      return tx.functionalRequirement.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: frInclude,
+      });
     });
 
     await recordActivity({
@@ -295,10 +419,10 @@ export async function updateFunctionalRequirement(
       targetId: existing.projectId,
       summary: `Updated functional requirement ${updated.funcReqId} “${updated.title}”`,
     });
-    revalidateFrPaths(existing.projectId, existing.backlogItemId);
-    if (updated.backlogItemId && updated.backlogItemId !== existing.backlogItemId) {
-      revalidateFrPaths(existing.projectId, updated.backlogItemId);
-    }
+    revalidateFrPaths(existing.projectId, [
+      ...existing.backlogItems.map((b) => b.id),
+      ...updated.backlogItems.map((b) => b.id),
+    ]);
     return serializeFr(updated);
   } catch (error) {
     if (
@@ -323,7 +447,10 @@ export async function deleteFunctionalRequirement(
   const workspace = await getCurrentWorkspace();
   const existing = await prisma.functionalRequirement.findFirst({
     where: { id, project: { workspaceId: workspace.id } },
-    include: { project: true },
+    include: {
+      project: true,
+      backlogItems: { select: { id: true } },
+    },
   });
   if (!existing) {
     throw new ServiceError("Functional requirement not found", 404);
@@ -339,5 +466,8 @@ export async function deleteFunctionalRequirement(
     targetId: existing.projectId,
     summary: `Deleted functional requirement ${existing.funcReqId} “${existing.title}”`,
   });
-  revalidateFrPaths(existing.projectId, existing.backlogItemId);
+  revalidateFrPaths(
+    existing.projectId,
+    existing.backlogItems.map((b) => b.id),
+  );
 }

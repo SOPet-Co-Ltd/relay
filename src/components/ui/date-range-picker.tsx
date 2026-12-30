@@ -19,7 +19,7 @@ import {
   subMonths,
 } from "date-fns";
 import { enUS, th } from "date-fns/locale";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n/locale-provider";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,7 @@ type DateRangePickerProps = {
   /** When set, one click chooses the start and fills this inclusive length. */
   fixedLengthDays?: number;
   disabled?: boolean;
+  clearable?: boolean;
 };
 
 function parseValue(value: string): Date | null {
@@ -68,6 +69,7 @@ export function DateRangePicker({
   defaultLengthDays,
   fixedLengthDays,
   disabled,
+  clearable = false,
 }: DateRangePickerProps) {
   const t = useT();
   const { locale } = useLocale();
@@ -158,29 +160,45 @@ export function DateRangePicker({
         }
       }}
     >
-      <Popover.Trigger asChild>
-        <button
-          id={id}
-          type="button"
-          disabled={disabled}
-          className={cn(
-            "flex h-[var(--control-h)] min-h-[var(--control-h)] w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-left text-[13px] outline-none transition-[border-color] duration-150 focus-visible:border-[var(--focus)] focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25",
-            "disabled:cursor-not-allowed disabled:opacity-50",
-            startDate && endDate ? "text-[var(--ink)]" : "text-[var(--muted)]",
-          )}
-        >
-          <CalendarDays className="h-4 w-4 shrink-0 text-[var(--muted)]" />
-          <span className="min-w-0 flex-1 truncate whitespace-nowrap">
-            {display}
-          </span>
-        </button>
-      </Popover.Trigger>
+      <div className="relative flex gap-1">
+        <Popover.Trigger asChild>
+          <button
+            id={id}
+            type="button"
+            disabled={disabled}
+            className={cn(
+              "flex h-[var(--control-h)] min-h-[var(--control-h)] w-full min-w-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 text-left text-[13px] outline-none transition-[border-color] duration-150 focus-visible:border-[var(--focus)] focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+              startDate && endDate ? "text-[var(--ink)]" : "text-[var(--muted)]",
+            )}
+          >
+            <CalendarDays
+              className="h-4 w-4 shrink-0 text-[var(--muted)]"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate whitespace-nowrap">
+              {display}
+            </span>
+          </button>
+        </Popover.Trigger>
+        {clearable && (startDate || endDate) ? (
+          <button
+            type="button"
+            className="inline-flex h-[var(--control-h)] w-[var(--control-h)] shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-strong)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => onChange({ start: "", end: "" })}
+            disabled={disabled}
+            aria-label={t("common.clearDate")}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
 
       <Popover.Portal>
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-50 w-[min(calc(100vw-2rem),576px)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
+          className="pointer-events-auto z-[90] w-[min(calc(100vw-2rem),576px)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <Button
@@ -193,7 +211,11 @@ export function DateRangePicker({
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <p className="text-sm font-semibold text-[var(--ink)]">
+            <p
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-sm font-semibold text-[var(--ink)]"
+            >
               {format(month, "MMMM yyyy", { locale: dateLocale })}
               <span className="hidden sm:inline">
                 {" – "}
@@ -252,7 +274,7 @@ export function DateRangePicker({
                           key={day.toISOString()}
                           type="button"
                           className={cn(
-                            "flex h-8 items-center justify-center rounded-[var(--radius-chip)] text-sm transition-colors",
+                            "flex h-8 items-center justify-center rounded-[var(--radius-chip)] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
                             inMonth
                               ? "text-[var(--ink)]"
                               : "text-[var(--muted)]/50",
@@ -271,7 +293,10 @@ export function DateRangePicker({
                           aria-label={format(day, "d MMMM yyyy", {
                             locale: dateLocale,
                           })}
+                          aria-pressed={isStart || isEnd}
+                          aria-current={isToday ? "date" : undefined}
                           onMouseEnter={() => setHoverDay(day)}
+                          onFocus={() => setHoverDay(day)}
                           onClick={() => onDayClick(day)}
                         >
                           {format(day, "d")}
@@ -284,7 +309,7 @@ export function DateRangePicker({
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-            <p className="text-xs text-[var(--muted)]">
+            <p aria-live="polite" className="text-xs text-[var(--muted)]">
               {lockedLength
                 ? t("common.pickRangeStart")
                 : draftStart
@@ -293,7 +318,7 @@ export function DateRangePicker({
             </p>
             <button
               type="button"
-              className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+              className="rounded-[var(--radius-chip)] text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25"
               onClick={() => {
                 const today = new Date();
                 applyStart(today);

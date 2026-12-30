@@ -7,7 +7,6 @@ import {
   ClipboardList,
   FileText,
   History,
-  Link2,
   Pencil,
   Plus,
 } from "lucide-react";
@@ -51,6 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StoryPointPicker } from "@/components/ui/story-point-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/i18n/locale-provider";
 import {
@@ -65,7 +65,6 @@ import {
   type AppIssueStatus,
   type AppRole,
 } from "@/lib/types";
-import { STORY_POINT_VALUES } from "@/lib/backlog-rank";
 import {
   backlogPlanningState,
   countPlannedTasks,
@@ -96,6 +95,7 @@ export function BacklogDetailClient({
   epics,
   users = [],
   linkedRequirements = [],
+  projectRequirements = [],
   userId,
   userRole,
   chatSlot,
@@ -110,6 +110,18 @@ export function BacklogDetailClient({
     title: string;
     workItemType: string;
     affectedAudience: string | null;
+    phase?: {
+      id: string;
+      name: string;
+      startDate: string | null;
+      endDate: string | null;
+    } | null;
+  }>;
+  projectRequirements?: Array<{
+    id: string;
+    funcReqId: string;
+    title: string;
+    pageModule: string;
   }>;
   userId: string;
   userRole: AppRole;
@@ -409,6 +421,19 @@ export function BacklogDetailClient({
             <PlanningBadge state={planning} />
             <StatusBadge status={item.status} kind="issue" />
             {item.severity ? <SeverityBadge severity={item.severity} /> : null}
+            {item.kind === "PBI" && linkedRequirements[0] ? (
+              <HoverPrefetchLink
+                href={`/projects/${item.project.id}/phases?fr=${linkedRequirements[0].id}`}
+                className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--primary)] hover:underline"
+              >
+                {linkedRequirements[0].phase ? (
+                  <span>{linkedRequirements[0].phase.name} ›</span>
+                ) : null}
+                <span className="font-mono font-semibold">
+                  {linkedRequirements[0].funcReqId}
+                </span>
+              </HoverPrefetchLink>
+            ) : null}
             {item.sprint ? (
               <HoverPrefetchLink
                 href={`/sprints/${item.sprint.id}`}
@@ -478,8 +503,81 @@ export function BacklogDetailClient({
                 {item.project.key}
               </HoverPrefetchLink>
             </DetailRow>
+            {item.kind === "PBI" ? (
+              <DetailRow label={t("requirements.parentRequirementLabel")}>
+                {canPbi ? (
+                  <div className="space-y-1">
+                    <Select
+                      value={linkedRequirements[0]?.id ?? NONE}
+                      disabled={pending}
+                      onValueChange={(value) => {
+                        const nextId = value === NONE ? null : value;
+                        if (nextId === (linkedRequirements[0]?.id ?? null))
+                          return;
+                        void patch(
+                          { functionalRequirementId: nextId },
+                          "toasts.backlogUpdated",
+                        );
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label={t("requirements.parentRequirementLabel")}
+                        className="h-8 text-[12px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NONE}>
+                          {t("requirements.noneSelected")}
+                        </SelectItem>
+                        {projectRequirements.map((fr) => (
+                          <SelectItem key={fr.id} value={fr.id}>
+                            {fr.funcReqId} · {fr.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <HoverPrefetchLink
+                      href={
+                        linkedRequirements[0]
+                          ? `/projects/${item.project.id}/phases?fr=${linkedRequirements[0].id}`
+                          : `/projects/${item.project.id}/phases`
+                      }
+                      className="inline-block text-[11px] text-[var(--primary)] hover:underline"
+                    >
+                      {t("nav.planning")}
+                    </HoverPrefetchLink>
+                  </div>
+                ) : linkedRequirements[0] ? (
+                  <HoverPrefetchLink
+                    href={`/projects/${item.project.id}/phases?fr=${linkedRequirements[0].id}`}
+                    className="font-mono text-[12px] font-medium text-[var(--primary)] hover:underline"
+                  >
+                    {linkedRequirements[0].funcReqId}
+                    {linkedRequirements[0].phase
+                      ? ` · ${linkedRequirements[0].phase.name}`
+                      : ""}
+                  </HoverPrefetchLink>
+                ) : (
+                  "—"
+                )}
+              </DetailRow>
+            ) : null}
             {item.epic ? (
               <DetailRow label={t("backlog.epic")}>{item.epic.title}</DetailRow>
+            ) : null}
+            {item.kind === "PBI" && linkedRequirements[0] ? (
+              <HoverPrefetchLink
+                href={`/projects/${item.project.id}/phases?fr=${linkedRequirements[0].id}`}
+                className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--primary)] hover:underline"
+              >
+                {linkedRequirements[0].phase ? (
+                  <span>{linkedRequirements[0].phase.name} ›</span>
+                ) : null}
+                <span className="font-mono font-semibold">
+                  {linkedRequirements[0].funcReqId}
+                </span>
+              </HoverPrefetchLink>
             ) : null}
             {item.sprint ? (
               <DetailRow label={t("tasks.filterSprint")}>
@@ -977,7 +1075,7 @@ export function BacklogDetailClient({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="functionalRequirements">
-                  {t("tickets.functionalRequirements")}
+                  {t("backlog.specNotes")}
                 </Label>
                 <Textarea
                   id="functionalRequirements"
@@ -1065,26 +1163,12 @@ export function BacklogDetailClient({
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="backlogStoryPoints">
-                    {t("tickets.storyPoints")}
-                  </Label>
-                  <Input
-                    id="backlogStoryPoints"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={55}
-                    step={1}
-                    list="backlogStoryPointSuggestions"
+                  <Label>{t("tickets.storyPoints")}</Label>
+                  <StoryPointPicker
                     value={storyPoints}
-                    onChange={(e) => setStoryPoints(e.target.value)}
-                    placeholder="1–55"
+                    onChange={setStoryPoints}
+                    aria-label={t("tickets.storyPoints")}
                   />
-                  <datalist id="backlogStoryPointSuggestions">
-                    {STORY_POINT_VALUES.map((value) => (
-                      <option key={value} value={value} />
-                    ))}
-                  </datalist>
                 </div>
                 <div className="space-y-1.5">
                   <Label>{t("tickets.severity")}</Label>
@@ -1183,7 +1267,7 @@ export function BacklogDetailClient({
             {item.functionalRequirements ? (
               <div className="space-y-1 border-t border-[var(--border)] pt-4">
                 <h3 className="text-[11px] font-semibold text-[var(--muted)]">
-                  {t("tickets.functionalRequirements")}
+                  {t("backlog.specNotes")}
                 </h3>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
                   {item.functionalRequirements}
@@ -1587,62 +1671,6 @@ export function BacklogDetailClient({
               </div>
             </dl>
           </div>
-        </section>
-      ) : null}
-
-      {item.kind === "PBI" ? (
-        <section className="space-y-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-            <div className="flex items-center gap-2">
-              <Link2
-                className="h-4 w-4 text-[var(--primary)]"
-                aria-hidden="true"
-              />
-              <h2 className="text-[13px] font-semibold text-[var(--ink)]">
-                {t("requirements.linkedSectionTitle")}
-              </h2>
-            </div>
-            <HoverPrefetchLink
-              href={`/projects/${item.project.id}/requirements`}
-              className="text-[12px] font-medium text-[var(--primary)] hover:underline"
-            >
-              {t("requirements.manageInPage")}
-            </HoverPrefetchLink>
-          </div>
-          {linkedRequirements.length === 0 ? (
-            <p className="text-[13px] text-[var(--muted)]">
-              {t("requirements.emptyFirst")}
-            </p>
-          ) : (
-            <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
-              {linkedRequirements.map((fr) => (
-                <li
-                  key={fr.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[13px]"
-                >
-                  <div className="min-w-0">
-                    <span className="mr-2 font-mono text-[12px] font-medium text-[var(--primary)]">
-                      {fr.funcReqId}
-                    </span>
-                    <span className="font-medium text-[var(--ink)]">
-                      {fr.title}
-                    </span>
-                    {fr.pageModule ? (
-                      <span className="ml-2 text-[12px] text-[var(--muted)]">
-                        · {fr.pageModule}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="text-[11px] text-[var(--muted)]">
-                    {fr.workItemType}
-                    {fr.affectedAudience
-                      ? ` · ${t(`tickets.affectedAudience.${fr.affectedAudience}_label`)}`
-                      : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       ) : null}
 

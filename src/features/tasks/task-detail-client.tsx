@@ -23,6 +23,7 @@ import {
   formCardClassName,
 } from "@/components/ui/form-card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -881,13 +882,12 @@ export function TaskDetailClient({
               <Label htmlFor="dev-effort" required>
                 {t("tasks.colEffort")}
               </Label>
-              <Input
+              <NumberInput
                 id="dev-effort"
-                type="number"
-                min="1"
-                step="1"
+                min={1}
+                step={1}
                 value={devEffortMinutes}
-                onChange={(e) => setDevEffortMinutes(e.target.value)}
+                onChange={setDevEffortMinutes}
                 required
               />
             </div>
@@ -927,13 +927,12 @@ export function TaskDetailClient({
               <Label htmlFor="qa-effort" required>
                 {t("tasks.colEffort")}
               </Label>
-              <Input
+              <NumberInput
                 id="qa-effort"
-                type="number"
-                min="1"
-                step="1"
+                min={1}
+                step={1}
                 value={qaEffortMinutes}
-                onChange={(e) => setQaEffortMinutes(e.target.value)}
+                onChange={setQaEffortMinutes}
                 required
               />
             </div>

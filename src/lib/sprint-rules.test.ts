@@ -169,6 +169,42 @@ describe("close sprint unfinished handling (PMS-SPR-005, PMS-SPR-006)", () => {
   });
 });
 
+import { sprintStartSchema } from "./validators";
+
+describe("sprintStartSchema", () => {
+  it("defaults closeActiveSprint to false and unfinished rollover to planned_sprint", () => {
+    assert.deepEqual(sprintStartSchema.parse({}), {
+      closeActiveSprint: false,
+      unfinished: "planned_sprint",
+    });
+  });
+
+  it("parses explicit switch-and-close options", () => {
+    assert.deepEqual(
+      sprintStartSchema.parse({
+        closeActiveSprint: true,
+        unfinished: "backlog",
+      }),
+      {
+        closeActiveSprint: true,
+        unfinished: "backlog",
+      },
+    );
+    assert.deepEqual(
+      sprintStartSchema.parse({
+        closeActiveSprint: true,
+        unfinished: "planned_sprint",
+        targetSprintId: "spr_2",
+      }),
+      {
+        closeActiveSprint: true,
+        unfinished: "planned_sprint",
+        targetSprintId: "spr_2",
+      },
+    );
+  });
+});
+
 describe("sprint transition table completeness", () => {
   it("covers every state pair explicitly", () => {
     const allowed = new Set([

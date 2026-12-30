@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/locale-provider";
@@ -292,12 +293,13 @@ export function GitHubIntegrationCard({
             <Label htmlFor="gh-pat" required={!connection?.hasAccessToken}>
               {t("git.patLabel")}
             </Label>
-            <Input
+            <PasswordInput
               id="gh-pat"
-              type="password"
               value={accessToken}
               onChange={(e) => setAccessToken(e.target.value)}
               placeholder="github_pat_..."
+              showLabel={t("common.showPassword")}
+              hideLabel={t("common.hidePassword")}
             />
             {connection?.hasAccessToken ? (
               <p className="text-xs text-[var(--muted)]">
@@ -311,12 +313,13 @@ export function GitHubIntegrationCard({
           <Label htmlFor="gh-webhook-secret">
             {t("git.webhookSecretLabel")}
           </Label>
-          <Input
+          <PasswordInput
             id="gh-webhook-secret"
-            type="password"
             value={webhookSecret}
             onChange={(e) => setWebhookSecret(e.target.value)}
             placeholder="whsec_..."
+            showLabel={t("common.showPassword")}
+            hideLabel={t("common.hidePassword")}
           />
           {connection?.hasWebhookSecret ? (
             <p className="text-xs text-[var(--muted)]">

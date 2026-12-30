@@ -11,6 +11,8 @@ type SearchParams = Promise<{
   scope?: string;
   epic?: string;
   release?: string;
+  fr?: string;
+  phase?: string;
   q?: string;
   sort?: string;
   groupBy?: string;

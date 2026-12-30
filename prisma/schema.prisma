@@ -478,6 +478,7 @@ model Project {
   tickets                Ticket[]
   backlogItems           BacklogItem[]
   functionalRequirements FunctionalRequirement[]
+  phases                 Phase[]
   epics                  Epic[]
   sprints      Sprint[]
   tasks        Task[]
@@ -584,8 +585,9 @@ model BacklogItem {
   createdById            String
   assigneeId             String?
   issueId                String?         @unique
-  epicId                 String?
-  sprintId               String?
+  epicId                  String?
+  functionalRequirementId String?
+  sprintId                String?
   sprintCompletedId      String?
   releaseId              String?
   createdAt              DateTime        @default(now())
@@ -597,12 +599,12 @@ model BacklogItem {
   issue           Issue?  @relation(fields: [issueId], references: [id], onDelete: SetNull)
   ticket          Ticket?
   epic            Epic?   @relation(fields: [epicId], references: [id], onDelete: SetNull)
+  functionalRequirement FunctionalRequirement? @relation(fields: [functionalRequirementId], references: [id], onDelete: SetNull)
   sprint          Sprint? @relation("SprintItems", fields: [sprintId], references: [id], onDelete: SetNull)
   sprintCompleted Sprint? @relation("SprintCompleted", fields: [sprintCompletedId], references: [id], onDelete: SetNull)
   release         Release? @relation(fields: [releaseId], references: [id], onDelete: SetNull)
   tasks              Task[]
   taskWorkLogs       TaskWorkLog[]
-  linkedRequirements FunctionalRequirement[]
   testCases          TestCase[]
   messages        Message[]
   notifications   Notification[]
@@ -614,6 +616,7 @@ model BacklogItem {
   @@index([sprintCompletedId])
   @@index([releaseId])
   @@index([epicId])
+  @@index([functionalRequirementId])
   @@index([createdById])
   @@index([assigneeId])
   @@index([status])
@@ -623,9 +626,29 @@ model BacklogItem {
   @@index([status, updatedAt])
 }
 
+model Phase {
+  id          String    @id @default(cuid())
+  projectId   String
+  name        String
+  description String    @default("")
+  startDate   DateTime? @db.Date
+  endDate     DateTime? @db.Date
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  project                Project                 @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  functionalRequirements FunctionalRequirement[]
+  sprints                Sprint[]
+
+  @@index([projectId, sortOrder])
+  @@index([projectId, startDate])
+}
+
 model FunctionalRequirement {
   id                    String                  @id @default(cuid())
   projectId             String
+  phaseId               String?
   seq                   Int
   funcReqId             String
   workItemType          String                  @default("Functional Requirement")
@@ -640,18 +663,18 @@ model FunctionalRequirement {
   affectedEmotion       TicketAffectedEmotion?
   screenshotUrls        String[]                @default([])
   wireframeUrls         String[]                @default([])
-  backlogItemId         String?
   createdAt             DateTime                @default(now())
   updatedAt             DateTime                @updatedAt
 
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  requestBy   User?        @relation("FuncReqRequestBy", fields: [requestById], references: [id], onDelete: SetNull)
-  recordBy    User         @relation("FuncReqRecordBy", fields: [recordById], references: [id], onDelete: Restrict)
-  backlogItem BacklogItem? @relation(fields: [backlogItemId], references: [id], onDelete: SetNull)
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  phase        Phase?        @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  requestBy    User?         @relation("FuncReqRequestBy", fields: [requestById], references: [id], onDelete: SetNull)
+  recordBy     User          @relation("FuncReqRecordBy", fields: [recordById], references: [id], onDelete: Restrict)
+  backlogItems BacklogItem[]
 
   @@unique([projectId, funcReqId])
   @@index([projectId, seq])
-  @@index([backlogItemId])
+  @@index([phaseId])
   @@index([requestById])
   @@index([recordById])
 }
@@ -689,6 +712,7 @@ model Sprint {
   completedBacklogItems BacklogItem[] @relation("SprintCompleted")
   tasks                 Task[]
   taskWorkLogs          TaskWorkLog[]
+  phases                Phase[]
 
   @@unique([projectId, number])
   @@index([projectId])

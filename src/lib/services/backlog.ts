@@ -97,6 +97,15 @@ const backlogInclude = {
   assignee: { select: userSelect },
   project: { select: { id: true, key: true, name: true, status: true } },
   epic: { select: epicSelect },
+  functionalRequirement: {
+    select: {
+      id: true,
+      funcReqId: true,
+      title: true,
+      pageModule: true,
+      phase: { select: { id: true, name: true } },
+    },
+  },
   ticket: { select: { id: true, title: true, status: true } },
   release: {
     select: { id: true, name: true, releaseDate: true, status: true },
@@ -127,6 +136,8 @@ function revalidateBacklogCaches(projectId: string, itemId?: string) {
   revalidateIssueCaches();
   revalidatePath("/backlog");
   revalidatePath(`/projects/${projectId}/backlog`);
+  revalidatePath(`/projects/${projectId}/requirements`);
+  revalidatePath(`/projects/${projectId}/phases`);
   if (itemId) revalidatePath(`/backlog/${itemId}`);
 }
 
@@ -197,6 +208,23 @@ async function assertEpicInProject(epicId: string | null, projectId: string) {
   }
 }
 
+async function assertFunctionalRequirementInProject(
+  functionalRequirementId: string | null,
+  projectId: string,
+) {
+  if (!functionalRequirementId) return;
+  const fr = await prisma.functionalRequirement.findFirst({
+    where: { id: functionalRequirementId, projectId },
+    select: { id: true },
+  });
+  if (!fr) {
+    throw new ServiceError(
+      "Functional requirement not found in this project",
+      400,
+    );
+  }
+}
+
 export async function listProjectBacklog(
   projectId: string,
   filters: {
@@ -204,6 +232,8 @@ export async function listProjectBacklog(
     planning?: BacklogPlanningFilter | string;
     epicId?: string;
     release?: string;
+    fr?: string;
+    phase?: string;
     page?: number;
     status?: string;
     severity?: string;
@@ -222,6 +252,8 @@ export async function listProjectBacklog(
   const scopes = parseBacklogScopeFilterParam(filters.scope);
   const epicIds = parseBacklogIdFilterParam(filters.epicId);
   const releaseIds = parseBacklogIdFilterParam(filters.release);
+  const frIds = parseBacklogIdFilterParam(filters.fr);
+  const phaseIds = parseBacklogIdFilterParam(filters.phase);
   const planning = parseBacklogPlanningFilter(filters.planning);
   const sort = parseBacklogSort(filters.sort);
 
@@ -231,6 +263,8 @@ export async function listProjectBacklog(
     planning,
     epicIds,
     releaseIds,
+    frIds,
+    phaseIds,
     statuses,
     severities,
     assigneeIds,
@@ -238,8 +272,13 @@ export async function listProjectBacklog(
     q: filters.q,
   });
 
-  const needsJsSort = sort === "severity" || sort === "points";
-  const [pageIds, total, epics, releases, sprints, assignees] =
+  const needsJsSort =
+    sort === "severity" ||
+    sort === "points" ||
+    sort === "points_asc" ||
+    sort === "status" ||
+    sort === "effort";
+  const [pageIds, total, epics, releases, sprints, assignees, requirements, phases] =
     await Promise.all([
       needsJsSort
         ? prisma.backlogItem
@@ -249,14 +288,35 @@ export async function listProjectBacklog(
                 id: true,
                 rank: true,
                 code: true,
+                title: true,
+                status: true,
                 severity: true,
                 storyPoints: true,
                 createdAt: true,
                 updatedAt: true,
+                ...(sort === "effort"
+                  ? {
+                      tasks: {
+                        select: {
+                          status: true,
+                          effort: true,
+                          developerEffort: true,
+                          qaEffort: true,
+                        },
+                      },
+                    }
+                  : {}),
               },
             })
             .then((rows) =>
               rows
+                .map((row) => ({
+                  ...row,
+                  effortMinutes:
+                    "tasks" in row && Array.isArray(row.tasks)
+                      ? summarizeBacklogTaskEffort(row.tasks).totalMinutes
+                      : 0,
+                }))
                 .sort((a, b) => compareBacklogItems(a, b, sort))
                 .slice(skip, skip + PAGE_SIZE)
                 .map((row) => row.id),
@@ -282,6 +342,22 @@ export async function listProjectBacklog(
         where: { active: true },
         orderBy: { name: "asc" },
         select: userSelect,
+      }),
+      prisma.functionalRequirement.findMany({
+        where: { projectId: project.id },
+        orderBy: [{ seq: "asc" }],
+        select: {
+          id: true,
+          funcReqId: true,
+          title: true,
+          pageModule: true,
+          phaseId: true,
+        },
+      }),
+      prisma.phase.findMany({
+        where: { projectId: project.id },
+        orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true },
       }),
     ]);
 
@@ -338,6 +414,8 @@ export async function listProjectBacklog(
     })),
     sprints,
     assignees,
+    requirements,
+    phases,
     page,
     pageSize: PAGE_SIZE,
     total,
@@ -462,6 +540,12 @@ export async function createBacklogItem(
   const project = await getProject(projectId);
   assertProjectAcceptsWrites(project);
   await assertEpicInProject(input.epicId ?? null, project.id);
+  if (input.kind === "PBI" && input.functionalRequirementId) {
+    await assertFunctionalRequirementInProject(
+      input.functionalRequirementId,
+      project.id,
+    );
+  }
 
   let reportingEffort: number | null = null;
   if (input.kind === "BUG") {
@@ -532,6 +616,7 @@ export async function createBacklogItem(
               effortEstimate: null,
               scope: input.scope ?? null,
               mediaUrls: input.mediaUrls ?? [],
+              functionalRequirementId: input.functionalRequirementId ?? null,
             }
           : {
               reproductionSteps: input.reproductionSteps ?? "",
@@ -545,20 +630,6 @@ export async function createBacklogItem(
       },
       include: backlogInclude,
     });
-
-    if (
-      input.kind === "PBI" &&
-      input.linkedRequirementIds &&
-      input.linkedRequirementIds.length > 0
-    ) {
-      await tx.functionalRequirement.updateMany({
-        where: {
-          id: { in: input.linkedRequirementIds },
-          projectId: project.id,
-        },
-        data: { backlogItemId: created.id },
-      });
-    }
 
     return created;
   });
@@ -602,6 +673,7 @@ export async function updateBacklogItem(
   const wantsPbi =
     input.userStory !== undefined ||
     input.functionalRequirements !== undefined ||
+    input.functionalRequirementId !== undefined ||
     input.acceptanceCriteria !== undefined ||
     input.nonFunctionalRequirements !== undefined ||
     input.outOfScope !== undefined ||
@@ -700,6 +772,12 @@ export async function updateBacklogItem(
   if (wantsEpic) {
     await assertEpicInProject(input.epicId ?? null, existing.projectId);
   }
+  if (input.functionalRequirementId !== undefined) {
+    await assertFunctionalRequirementInProject(
+      input.functionalRequirementId ?? null,
+      existing.projectId,
+    );
+  }
 
   const data = {
     ...(input.title !== undefined ? { title: input.title } : {}),
@@ -708,6 +786,9 @@ export async function updateBacklogItem(
       : {}),
     ...(input.severity !== undefined ? { severity: input.severity } : {}),
     ...(input.epicId !== undefined ? { epicId: input.epicId } : {}),
+    ...(input.functionalRequirementId !== undefined
+      ? { functionalRequirementId: input.functionalRequirementId }
+      : {}),
     ...(input.userStory !== undefined ? { userStory: input.userStory } : {}),
     ...(input.functionalRequirements !== undefined
       ? { functionalRequirements: input.functionalRequirements }

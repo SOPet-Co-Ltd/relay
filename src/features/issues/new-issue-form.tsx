@@ -8,6 +8,7 @@ import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceTile, ChoiceTileGroup } from "@/components/ui/choice-tile";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
@@ -356,15 +357,13 @@ export function NewIssueForm({
               <p className="text-xs text-[var(--muted)]">
                 {t("issues.reportingEffortHint")}
               </p>
-              <Input
+              <NumberInput
                 id="reportingEffort"
-                type="number"
-                inputMode="numeric"
                 min={1}
                 max={10080}
                 step={1}
                 value={reportingEffortMinutes}
-                onChange={(e) => setReportingEffortMinutes(e.target.value)}
+                onChange={setReportingEffortMinutes}
                 required
                 placeholder={t("issues.reportingEffortPlaceholder")}
               />

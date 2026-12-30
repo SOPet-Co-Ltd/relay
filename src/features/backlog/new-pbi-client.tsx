@@ -7,7 +7,6 @@ import {
   Check,
   Layers,
   Plus,
-  Search,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +20,7 @@ import {
   formCardClassName,
 } from "@/components/ui/form-card";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -30,10 +30,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StoryPointPicker } from "@/components/ui/story-point-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/locale-provider";
 import { localizedIssueScopes, mapApiError } from "@/i18n/labels";
-import { STORY_POINT_VALUES } from "@/lib/backlog-rank";
 import { WORK_SEVERITY_VALUES } from "@/lib/severity";
 import { cn } from "@/lib/utils";
 import type { AppIssueScope } from "@/lib/types";
@@ -47,18 +47,20 @@ export type PbiRequirementOption = {
   title: string;
   pageModule: string;
   workItemType: string;
-  linkedPbiCode: string | null;
+  linkedPbiCount: number;
 };
 
 export function NewPbiClient({
   project,
   epics,
   requirements = [],
+  initialFrId = "",
   canManageEpics,
 }: {
   project: BacklogProject;
   epics: BacklogEpicRef[];
   requirements?: PbiRequirementOption[];
+  initialFrId?: string;
   canManageEpics: boolean;
 }) {
   const t = useT();
@@ -66,7 +68,7 @@ export function NewPbiClient({
 
   const [epicList, setEpicList] = useState<BacklogEpicRef[]>(epics);
   const [reqList, setReqList] = useState<PbiRequirementOption[]>(requirements);
-  const [selectedReqIds, setSelectedReqIds] = useState<string[]>([]);
+  const [selectedReqId, setSelectedReqId] = useState<string>(initialFrId);
   const [reqSearch, setReqSearch] = useState("");
   const [reqMode, setReqMode] = useState<"select" | "create">(
     requirements.length > 0 ? "select" : "create",
@@ -114,17 +116,15 @@ export function NewPbiClient({
     );
   }, [reqList, reqSearch]);
 
-  const selectedReqs = useMemo(
-    () => reqList.filter((r) => selectedReqIds.includes(r.id)),
-    [reqList, selectedReqIds],
+  const selectedReq = useMemo(
+    () => reqList.find((r) => r.id === selectedReqId) ?? null,
+    [reqList, selectedReqId],
   );
 
   const backlogHref = `/projects/${project.id}/backlog`;
 
   function toggleRequirement(id: string) {
-    setSelectedReqIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setSelectedReqId((prev) => (prev === id ? "" : id));
   }
 
   async function onCreateInlineRequirement() {
@@ -174,12 +174,10 @@ export function NewPbiClient({
           title: created.title,
           pageModule: created.pageModule,
           workItemType: created.workItemType,
-          linkedPbiCode: null,
+          linkedPbiCount: 0,
         };
         setReqList((prev) => [nextOpt, ...prev]);
-        setSelectedReqIds((prev) =>
-          prev.includes(created.id) ? prev : [...prev, created.id],
-        );
+        setSelectedReqId(created.id);
       }
       setInlineReqId("");
       setInlineReqType("Functional Requirement");
@@ -258,8 +256,7 @@ export function NewPbiClient({
           scope: scope || undefined,
           mediaUrls: cleanMediaUrls(mediaUrls),
           epicId: epicId || undefined,
-          linkedRequirementIds:
-            selectedReqIds.length > 0 ? selectedReqIds : undefined,
+          functionalRequirementId: selectedReqId || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -379,9 +376,9 @@ export function NewPbiClient({
                   <h2 className="text-[13px] font-semibold text-[var(--ink)]">
                     {t("requirements.linkedSectionTitle")}
                   </h2>
-                  {selectedReqIds.length > 0 ? (
-                    <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
-                      {selectedReqIds.length}
+                  {selectedReq ? (
+                    <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--primary)]">
+                      {selectedReq.funcReqId}
                     </span>
                   ) : null}
                 </div>
@@ -428,30 +425,25 @@ export function NewPbiClient({
 
             <FormCardBody className="space-y-4">
 
-            {/* Selected FR chips */}
-            {selectedReqs.length > 0 ? (
+            {/* Selected parent FR chip */}
+            {selectedReq ? (
               <div className="flex flex-wrap gap-1.5">
-                {selectedReqs.map((r) => (
-                  <span
-                    key={r.id}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-2.5 py-1 text-[12px] text-[var(--primary)]"
-                  >
-                    <span className="font-mono font-semibold">
-                      {r.funcReqId}
-                    </span>
-                    <span className="max-w-[14rem] truncate text-[var(--ink)]">
-                      {r.title}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleRequirement(r.id)}
-                      aria-label={t("common.remove")}
-                      className="rounded-full p-0.5 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--danger)]"
-                    >
-                      <X className="h-3 w-3" aria-hidden="true" />
-                    </button>
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-2.5 py-1 text-[12px] text-[var(--primary)]">
+                  <span className="font-mono font-semibold">
+                    {selectedReq.funcReqId}
                   </span>
-                ))}
+                  <span className="max-w-[20rem] truncate text-[var(--ink)]">
+                    {selectedReq.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedReqId("")}
+                    aria-label={t("common.remove")}
+                    className="rounded-full p-0.5 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--danger)]"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </span>
               </div>
             ) : null}
 
@@ -542,22 +534,16 @@ export function NewPbiClient({
               </div>
             ) : reqList.length > 0 ? (
               <div className="space-y-2.5">
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    value={reqSearch}
-                    onChange={(e) => setReqSearch(e.target.value)}
-                    placeholder={t("requirements.searchPlaceholder")}
-                    aria-label={t("requirements.searchPlaceholder")}
-                    className="pl-8"
-                  />
-                </div>
+                <SearchInput
+                  value={reqSearch}
+                  onValueChange={setReqSearch}
+                  placeholder={t("requirements.searchPlaceholder")}
+                  aria-label={t("requirements.searchPlaceholder")}
+                  clearLabel={t("issues.clearSearch")}
+                />
                 <ul className="max-h-56 divide-y divide-[var(--border)] overflow-y-auto rounded-[var(--radius-control)] border border-[var(--border)]">
                   {filteredReqs.map((r) => {
-                    const checked = selectedReqIds.includes(r.id);
+                    const checked = selectedReqId === r.id;
                     return (
                       <li key={r.id}>
                         <button
@@ -582,8 +568,8 @@ export function NewPbiClient({
                             </div>
                             <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                               {r.pageModule || r.workItemType}
-                              {r.linkedPbiCode
-                                ? ` · ${r.linkedPbiCode}`
+                              {r.linkedPbiCount > 0
+                                ? ` · ${r.linkedPbiCount} PBI`
                                 : ""}
                             </p>
                           </div>
@@ -622,7 +608,7 @@ export function NewPbiClient({
             <FormCardBody className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="pbi-fr">
-                  {t("tickets.functionalRequirements")}
+                  {t("backlog.specNotes")}
                 </Label>
                 <Textarea
                   id="pbi-fr"
@@ -738,29 +724,11 @@ export function NewPbiClient({
             {/* Clickable Fibonacci story point chips */}
             <div className="space-y-1.5">
               <Label>{t("tickets.storyPoints")}</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {STORY_POINT_VALUES.map((pts) => {
-                  const active = storyPoints === String(pts);
-                  return (
-                    <button
-                      key={pts}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setStoryPoints(active ? "" : String(pts))
-                      }
-                      className={cn(
-                        "flex h-8 min-w-9 items-center justify-center rounded-[var(--radius-control)] border font-mono text-[12px] font-semibold transition-colors",
-                        active
-                          ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-fg)]"
-                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--hover)]",
-                      )}
-                    >
-                      {pts}
-                    </button>
-                  );
-                })}
-              </div>
+              <StoryPointPicker
+                value={storyPoints}
+                onChange={setStoryPoints}
+                aria-label={t("tickets.storyPoints")}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -833,8 +801,8 @@ export function NewPbiClient({
             <div className="space-y-2 border-t border-[var(--border)] bg-[var(--surface)] p-4">
               <dl className="mb-1 flex items-center justify-between text-[12px] text-[var(--muted)]">
                 <dt>{t("requirements.linkedSectionTitle")}</dt>
-                <dd className="font-semibold tabular-nums text-[var(--ink)]">
-                  {selectedReqIds.length}
+                <dd className="font-mono font-semibold text-[var(--ink)]">
+                  {selectedReq ? selectedReq.funcReqId : "—"}
                 </dd>
               </dl>
               <Button type="submit" disabled={pending} className="w-full">

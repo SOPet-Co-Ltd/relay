@@ -73,6 +73,17 @@ describe("backlog list filters", () => {
         OR: [
           { title: { contains: "iss-001", mode: "insensitive" } },
           { code: { contains: "iss-001", mode: "insensitive" } },
+          { description: { contains: "iss-001", mode: "insensitive" } },
+          {
+            functionalRequirement: {
+              funcReqId: { contains: "iss-001", mode: "insensitive" },
+            },
+          },
+          {
+            functionalRequirement: {
+              title: { contains: "iss-001", mode: "insensitive" },
+            },
+          },
         ],
       },
     );
@@ -110,8 +121,53 @@ describe("backlog list filters", () => {
             OR: [
               { title: { contains: "pay", mode: "insensitive" } },
               { code: { contains: "pay", mode: "insensitive" } },
+              { description: { contains: "pay", mode: "insensitive" } },
+              {
+                functionalRequirement: {
+                  funcReqId: { contains: "pay", mode: "insensitive" },
+                },
+              },
+              {
+                functionalRequirement: {
+                  title: { contains: "pay", mode: "insensitive" },
+                },
+              },
             ],
           },
+        ],
+      },
+    );
+  });
+
+  it("supports fr and phase filters in search strings and where clauses", () => {
+    assert.equal(
+      backlogListSearchString({ fr: "fr_1,none", phase: "ph_1" }),
+      "?fr=fr_1%2Cnone&phase=ph_1",
+    );
+    assert.deepEqual(
+      backlogListWhere({
+        projectId: "prj_1",
+        planning: "all",
+        frIds: ["fr_1"],
+        phaseIds: ["ph_1"],
+      }),
+      {
+        projectId: "prj_1",
+        functionalRequirementId: "fr_1",
+        functionalRequirement: { phaseId: "ph_1" },
+      },
+    );
+    assert.deepEqual(
+      backlogListWhere({
+        projectId: "prj_1",
+        planning: "all",
+        phaseIds: ["none"],
+      }),
+      {
+        projectId: "prj_1",
+        OR: [
+          { functionalRequirementId: null },
+          { functionalRequirement: { phaseId: null } },
         ],
       },
     );
@@ -122,11 +178,17 @@ describe("backlog list filters", () => {
       backlogListSearchString({
         view: "table",
         sort: "rank",
-        groupBy: "none",
+        groupBy: "status",
         laneBy: "sprint",
       }),
       "",
     );
+    assert.equal(
+      backlogListSearchString({ groupBy: "none" }),
+      "?groupBy=none",
+    );
+    assert.equal(backlogListSearchString({ groupBy: "" }), "");
+    assert.equal(backlogListSearchString({ groupBy: "invalid" }), "");
     assert.equal(
       backlogListSearchString({
         view: "board",

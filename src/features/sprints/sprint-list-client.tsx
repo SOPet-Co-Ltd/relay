@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { ProjectSubNav } from "@/components/project-sub-nav";
@@ -13,13 +14,27 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/ui/page-header";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
 import { canPlanSprint } from "@/lib/permissions";
 import { snapSprintHorizon } from "@/lib/sprint-schedule";
+import {
+  DEFAULT_SPRINT_SORT,
+  SPRINT_SORT_VALUES,
+  sortSprints,
+  sprintListHref,
+  type SprintSort,
+} from "@/lib/sprint-sort";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
 import type {
@@ -32,10 +47,16 @@ import type { SprintState } from "@/lib/sprint-rules";
 
 type StateFilter = "all" | SprintState;
 
-function hrefFor(projectId: string, state: StateFilter) {
-  if (state === "all") return `/projects/${projectId}/sprints`;
-  return `/projects/${projectId}/sprints?state=${state}`;
-}
+const SORT_LABEL_KEY: Record<SprintSort, string> = {
+  start_asc: "sprints.sortStartAsc",
+  start_desc: "sprints.sortStartDesc",
+  end_asc: "sprints.sortEndAsc",
+  end_desc: "sprints.sortEndDesc",
+  number_asc: "sprints.sortNumberAsc",
+  number_desc: "sprints.sortNumberDesc",
+  items_desc: "sprints.sortItemsDesc",
+  state: "sprints.sortState",
+};
 
 function addCalendarDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split("-").map(Number);
@@ -53,6 +74,7 @@ export function SprintListClient({
   cadence,
   defaults,
   stateFilter,
+  sort = DEFAULT_SPRINT_SORT,
   userRole,
 }: {
   project: SprintProject;
@@ -61,6 +83,7 @@ export function SprintListClient({
   cadence: SprintCadence | null;
   defaults: SprintDefaults;
   stateFilter: StateFilter;
+  sort?: SprintSort;
   userRole: AppRole;
 }) {
   const t = useT();
@@ -77,6 +100,48 @@ export function SprintListClient({
   );
   const [showCadence, setShowCadence] = useState(false);
   const [pending, setPending] = useState(false);
+  const activeSort = sort;
+  const sortedSprints = useMemo(
+    () => sortSprints(sprints, activeSort),
+    [sprints, activeSort],
+  );
+
+  function setSort(nextSort: SprintSort) {
+    router.push(
+      sprintListHref(project.id, { state: stateFilter, sort: nextSort }),
+    );
+  }
+
+  function renderSortIcon(kind: "name" | "dates" | "items" | "state") {
+    if (kind === "name") {
+      if (activeSort === "number_asc") {
+        return <ArrowUp className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />;
+      }
+      if (activeSort === "number_desc") {
+        return <ArrowDown className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />;
+      }
+      return <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />;
+    }
+    if (kind === "dates") {
+      if (activeSort === "start_asc" || activeSort === "end_asc") {
+        return <ArrowUp className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />;
+      }
+      if (activeSort === "start_desc" || activeSort === "end_desc") {
+        return <ArrowDown className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />;
+      }
+      return <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />;
+    }
+    if (kind === "items") {
+      if (activeSort === "items_desc") {
+        return <ArrowDown className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />;
+      }
+      return <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />;
+    }
+    if (activeSort === "state") {
+      return <ArrowUp className="h-3 w-3 text-[var(--primary)]" aria-hidden="true" />;
+    }
+    return <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />;
+  }
   const repeatDays = Number(repeatEveryDays);
   const rangeLengthDays =
     Number.isInteger(repeatDays) && repeatDays >= 1 && repeatDays <= 366
@@ -139,32 +204,37 @@ export function SprintListClient({
     e.preventDefault();
     if (!startDate || !endDate) return;
     setPending(true);
-    const res = await fetch(`/api/projects/${project.id}/sprint-cadence`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        startNumber: Number(startNumber),
-        startDate,
-        endDate,
-        repeatEveryDays: Number(repeatEveryDays),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setPending(false);
-    if (!res.ok) {
-      toast.error(
-        mapApiError(
-          typeof data.error === "string"
-            ? data.error
-            : t("errors.failedToSaveSprintCadence"),
-          t,
-        ),
-      );
-      return;
+    try {
+      const res = await fetch(`/api/projects/${project.id}/sprint-cadence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startNumber: Number(startNumber),
+          startDate,
+          endDate,
+          repeatEveryDays: Number(repeatEveryDays),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("errors.failedToSaveSprintCadence"),
+            t,
+          ),
+        );
+        return;
+      }
+      toast.success(t("toasts.sprintCadenceSaved"));
+      setShowCadence(false);
+      router.refresh();
+    } catch {
+      toast.error(t("errors.failedToSaveSprintCadence"));
+    } finally {
+      setPending(false);
     }
-    toast.success(t("toasts.sprintCadenceSaved"));
-    setShowCadence(false);
-    router.refresh();
   }
 
   return (
@@ -203,7 +273,10 @@ export function SprintListClient({
           {filters.map((item) => (
             <HoverPrefetchLink
               key={item.key}
-              href={hrefFor(project.id, item.key)}
+              href={sprintListHref(project.id, {
+                state: item.key,
+                sort: activeSort,
+              })}
               className={cn(
                 "border-b-2 px-2.5 py-2 text-[13px] transition-colors",
                 stateFilter === item.key
@@ -215,16 +288,36 @@ export function SprintListClient({
             </HoverPrefetchLink>
           ))}
         </div>
-        {cadence ? (
-          <p className="pb-1.5 text-[12px] text-[var(--muted)]">
-            {t("sprints.cadenceActive", {
-              number: cadence.startNumber,
-              start: cadence.startDate ?? "—",
-              end: cadence.endDate ?? "—",
-              days: cadence.repeatEveryDays,
-            })}
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3 pb-1.5">
+          {cadence ? (
+            <p className="text-[12px] text-[var(--muted)]">
+              {t("sprints.cadenceActive", {
+                number: cadence.startNumber,
+                start: cadence.startDate ?? "—",
+                end: cadence.endDate ?? "—",
+                days: cadence.repeatEveryDays,
+              })}
+            </p>
+          ) : null}
+          <Select
+            value={activeSort}
+            onValueChange={(value) => setSort(value as SprintSort)}
+          >
+            <SelectTrigger
+              aria-label={t("sprints.sortBy")}
+              className="h-8 w-auto min-w-[175px] bg-[var(--panel)] text-[12px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SPRINT_SORT_VALUES.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {t(SORT_LABEL_KEY[option])}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {canPlan && showCadence ? (
@@ -247,13 +340,12 @@ export function SprintListClient({
               <Label htmlFor="sprint-start-number" required>
                 {t("sprints.fieldStartNumber")}
               </Label>
-              <Input
+              <NumberInput
                 id="sprint-start-number"
-                type="number"
                 min={1}
                 max={10000}
                 value={startNumber}
-                onChange={(e) => setStartNumber(e.target.value)}
+                onChange={setStartNumber}
                 required
               />
             </div>
@@ -261,14 +353,12 @@ export function SprintListClient({
               <Label htmlFor="sprint-repeat-days" required>
                 {t("sprints.fieldRepeatEvery")}
               </Label>
-              <Input
+              <NumberInput
                 id="sprint-repeat-days"
-                type="number"
                 min={1}
                 max={366}
                 value={repeatEveryDays}
-                onChange={(e) => {
-                  const next = e.target.value;
+                onChange={(next) => {
                   setRepeatEveryDays(next);
                   const nextRepeat = Number(next);
                   if (
@@ -338,20 +428,86 @@ export function SprintListClient({
           <table className="min-w-full text-left text-[13px]">
             <thead className="bg-[var(--surface)]">
               <tr className="border-b border-[var(--border)] text-[11px] font-semibold text-[var(--muted)]">
-                <th className="px-4 py-2.5">{t("sprints.colName")}</th>
-                <th className="hidden px-3 py-2.5 sm:table-cell">
-                  {t("sprints.colDates")}
+                <th
+                  className="px-4 py-2.5"
+                  aria-sort={
+                    activeSort === "number_asc"
+                      ? "ascending"
+                      : activeSort === "number_desc"
+                        ? "descending"
+                        : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSort(
+                        activeSort === "number_asc"
+                          ? "number_desc"
+                          : "number_asc",
+                      )
+                    }
+                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                  >
+                    {t("sprints.colName")}
+                    {renderSortIcon("name")}
+                  </button>
                 </th>
-                <th className="hidden px-3 py-2.5 md:table-cell">
-                  {t("sprints.colItems")}
+                <th
+                  className="hidden px-3 py-2.5 sm:table-cell"
+                  aria-sort={
+                    activeSort === "start_asc" || activeSort === "end_asc"
+                      ? "ascending"
+                      : activeSort === "start_desc" || activeSort === "end_desc"
+                        ? "descending"
+                        : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSort(
+                        activeSort === "start_asc" ? "start_desc" : "start_asc",
+                      )
+                    }
+                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                  >
+                    {t("sprints.colDates")}
+                    {renderSortIcon("dates")}
+                  </button>
                 </th>
-                <th className="px-4 py-2.5 text-right">
-                  {t("sprints.colState")}
+                <th
+                  className="hidden px-3 py-2.5 md:table-cell"
+                  aria-sort={
+                    activeSort === "items_desc" ? "descending" : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSort("items_desc")}
+                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                  >
+                    {t("sprints.colItems")}
+                    {renderSortIcon("items")}
+                  </button>
+                </th>
+                <th
+                  className="px-4 py-2.5 text-right"
+                  aria-sort={activeSort === "state" ? "ascending" : "none"}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSort("state")}
+                    className="inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                  >
+                    {t("sprints.colState")}
+                    {renderSortIcon("state")}
+                  </button>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {sprints.map((sprint) => (
+              {sortedSprints.map((sprint) => (
                 <tr
                   key={sprint.id}
                   className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
@@ -372,10 +528,10 @@ export function SprintListClient({
                       <StatusBadge status={sprint.state} kind="sprint" />
                     </div>
                   </td>
-                  <td className="hidden px-3 py-2.5 text-[var(--muted)] sm:table-cell">
+                  <td className="hidden px-3 py-2.5 text-[var(--muted)] tabular-nums sm:table-cell">
                     {sprint.startDate} → {sprint.endDate}
                   </td>
-                  <td className="hidden px-3 py-2.5 text-[var(--muted)] md:table-cell">
+                  <td className="hidden px-3 py-2.5 text-[var(--muted)] tabular-nums md:table-cell">
                     {sprint.itemCount}
                   </td>
                   <td className="px-3 py-2.5 text-right sm:px-5 lg:px-6">

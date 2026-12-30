@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bug,
   FolderPlus,
   Layers,
   Plus,
-  Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -36,6 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StoryPointPicker } from "@/components/ui/story-point-picker";
 import { Textarea } from "@/components/ui/textarea";
 import {
   IssuesMultiFilterField,
@@ -48,11 +50,15 @@ import {
   backlogPlanningState,
   type BacklogPlanningState,
 } from "@/lib/backlog-progress";
-import { STORY_POINT_VALUES } from "@/lib/backlog-rank";
 import {
+  BACKLOG_BOARD_GROUP_VALUES,
   BACKLOG_GROUP_VALUES,
+  BACKLOG_LANE_BY_VALUES,
   BACKLOG_SORT_VALUES,
+  DEFAULT_BACKLOG_GROUP_BY,
   EPIC_NONE_KEY,
+  FR_NONE_KEY,
+  PHASE_NONE_KEY,
   RELEASE_NONE_KEY,
   SCOPE_NONE_KEY,
   buildBacklogLanes,
@@ -67,6 +73,7 @@ import {
   type BacklogViewMode,
 } from "@/lib/backlog-views";
 import {
+  ASSIGNEE_UNASSIGNED,
   SEVERITY_UNSET,
   parseSearchParamTokens,
 } from "@/lib/issue-list-filters";
@@ -95,7 +102,9 @@ import type {
   BacklogKind,
   BacklogListItem,
   BacklogPerson,
+  BacklogPhaseRef,
   BacklogProject,
+  BacklogRequirementRef,
 } from "./backlog-types";
 
 type KindFilter = "all" | BacklogKind;
@@ -109,17 +118,22 @@ export function BacklogListClient({
   epics,
   releases = [],
   sprints = [],
+  assignees = [],
+  requirements = [],
+  phases = [],
   kindFilter,
   planningFilter = "",
   epicFilter = "",
   releaseFilter = "",
+  frFilter = "",
+  phaseFilter = "",
   statusFilter = "",
   severityFilter = "",
   assigneeFilter = "",
   scopeFilter = "",
   query = "",
   sort = "rank",
-  groupBy = "none",
+  groupBy = DEFAULT_BACKLOG_GROUP_BY,
   view = "table",
   laneBy = "sprint",
   total,
@@ -132,10 +146,14 @@ export function BacklogListClient({
   releases?: BacklogReleaseOption[];
   sprints?: BacklogSprintOption[];
   assignees?: BacklogPerson[];
+  requirements?: BacklogRequirementRef[];
+  phases?: BacklogPhaseRef[];
   kindFilter: KindFilter;
   planningFilter?: string;
   epicFilter?: string;
   releaseFilter?: string;
+  frFilter?: string;
+  phaseFilter?: string;
   statusFilter?: string;
   severityFilter?: string;
   assigneeFilter?: string;
@@ -177,12 +195,76 @@ export function BacklogListClient({
   const [pbiScope, setPbiScope] = useState<AppIssueScope | "">("");
   const [pbiMediaUrls, setPbiMediaUrls] = useState<string[]>([""]);
   const [pbiEpicId, setPbiEpicId] = useState("");
+  const [pbiFrId, setPbiFrId] = useState("");
   const [inlineEpicOpen, setInlineEpicOpen] = useState(false);
   const [inlineEpicTitle, setInlineEpicTitle] = useState("");
 
   const [searchText, setSearchText] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
+  const lastPushedQueryRef = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // Sync local search text when query changes externally (e.g. Clear all / navigation)
+  if (prevQuery !== query) {
+    setPrevQuery(query);
+    setSearchText(query);
+  }
+
+  useEffect(() => {
+    lastPushedQueryRef.current = null;
+  }, [query]);
+
+  // Debounced live search
+  useEffect(() => {
+    const trimmed = searchText.trim();
+    if (trimmed === query.trim() || lastPushedQueryRef.current === trimmed) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      lastPushedQueryRef.current = trimmed;
+      router.push(
+        backlogListPath(project.id, {
+          kind: kindFilter === "all" ? undefined : kindFilter,
+          planning: planningFilter || undefined,
+          status: statusFilter || undefined,
+          severity: severityFilter || undefined,
+          assignee: assigneeFilter || undefined,
+          scope: scopeFilter || undefined,
+          epic: epicFilter || undefined,
+          release: releaseFilter || undefined,
+          fr: frFilter || undefined,
+          phase: phaseFilter || undefined,
+          q: trimmed || undefined,
+          sort: sort === "rank" ? undefined : sort,
+          groupBy: groupBy === DEFAULT_BACKLOG_GROUP_BY ? undefined : groupBy,
+          view: view === "table" ? undefined : view,
+          laneBy: laneBy === "sprint" ? undefined : laneBy,
+        }),
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    searchText,
+    query,
+    project.id,
+    kindFilter,
+    planningFilter,
+    statusFilter,
+    severityFilter,
+    assigneeFilter,
+    scopeFilter,
+    epicFilter,
+    releaseFilter,
+    frFilter,
+    phaseFilter,
+    sort,
+    groupBy,
+    view,
+    laneBy,
+    router,
+  ]);
   const [openFilter, setOpenFilter] = useState<string | null>(null);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
     () => new Set(),
   );
@@ -241,9 +323,11 @@ export function BacklogListClient({
       scope: scopeFilter || undefined,
       epic: epicFilter || undefined,
       release: releaseFilter || undefined,
+      fr: frFilter || undefined,
+      phase: phaseFilter || undefined,
       q: query || undefined,
       sort: sort === "rank" ? undefined : sort,
-      groupBy: groupBy === "none" ? undefined : groupBy,
+      groupBy: groupBy === "status" ? undefined : groupBy,
       view: view === "table" ? undefined : view,
       laneBy: laneBy === "sprint" ? undefined : laneBy,
     }),
@@ -256,6 +340,8 @@ export function BacklogListClient({
       scopeFilter,
       epicFilter,
       releaseFilter,
+      frFilter,
+      phaseFilter,
       query,
       sort,
       groupBy,
@@ -285,6 +371,8 @@ export function BacklogListClient({
     count += parseSearchParamTokens(scopeFilter).length;
     count += parseSearchParamTokens(epicFilter).length;
     count += parseSearchParamTokens(releaseFilter).length;
+    count += parseSearchParamTokens(frFilter).length;
+    count += parseSearchParamTokens(phaseFilter).length;
     if (query.trim()) count += 1;
     return count;
   }, [
@@ -296,14 +384,29 @@ export function BacklogListClient({
     scopeFilter,
     epicFilter,
     releaseFilter,
+    frFilter,
+    phaseFilter,
     query,
   ]);
+
+  const secondaryFilterCount = useMemo(() => {
+    let count = 0;
+    count += parseSearchParamTokens(assigneeFilter).length;
+    count += parseSearchParamTokens(severityFilter).length;
+    count += parseSearchParamTokens(scopeFilter).length;
+    count += parseSearchParamTokens(epicFilter).length;
+    count += parseSearchParamTokens(releaseFilter).length;
+    return count;
+  }, [assigneeFilter, severityFilter, scopeFilter, epicFilter, releaseFilter]);
+
+  const secondaryFiltersOpen = showMoreFilters || secondaryFilterCount > 0;
 
   const canReorderHere =
     canReorder &&
     view === "table" &&
     groupBy === "none" &&
     sort === "rank" &&
+    !statusFilter &&
     planningFilter !== "in_sprint" &&
     planningFilter !== "done";
 
@@ -360,6 +463,39 @@ export function BacklogListClient({
     [releases, t],
   );
 
+  const frOptions: MultiFilterOption[] = useMemo(
+    () => [
+      { value: FR_NONE_KEY, label: t("backlog.noFr") },
+      ...requirements.map((r) => ({
+        value: r.id,
+        label: `${r.funcReqId} · ${r.title}`,
+      })),
+    ],
+    [requirements, t],
+  );
+
+  const phaseOptions: MultiFilterOption[] = useMemo(
+    () => [
+      { value: PHASE_NONE_KEY, label: t("backlog.noPhase") },
+      ...phases.map((p) => ({
+        value: p.id,
+        label: p.name,
+      })),
+    ],
+    [phases, t],
+  );
+
+  const assigneeOptions: MultiFilterOption[] = useMemo(
+    () => [
+      { value: ASSIGNEE_UNASSIGNED, label: t("common.unassigned") },
+      ...assignees.map((u) => ({
+        value: u.id,
+        label: u.name,
+      })),
+    ],
+    [assignees, t],
+  );
+
   const groupLabels = useMemo(() => {
     const planningLabels: Partial<Record<BacklogPlanningState, string>> = {
       unplanned: t("backlog.planning.unplanned"),
@@ -377,6 +513,10 @@ export function BacklogListClient({
     }
     return {
       noEpic: t("backlog.noEpic"),
+      noPhase: t("backlog.noPhase"),
+      noFr: t("backlog.noFr"),
+      kindPbi: t("backlog.filterPbi"),
+      kindBug: t("backlog.filterBug"),
       severityUnset: t("backlog.severityUnset"),
       planning: planningLabels,
       status: statusLabelsMap,
@@ -393,10 +533,12 @@ export function BacklogListClient({
     () =>
       groupBacklogItems(items, groupBy, {
         epics: mergedEpics,
+        phases,
+        requirements,
         includeEmptyBuckets: false,
         labels: groupLabels,
       }),
-    [items, groupBy, mergedEpics, groupLabels],
+    [items, groupBy, mergedEpics, phases, requirements, groupLabels],
   );
 
   const boardColumns = useMemo(
@@ -443,7 +585,7 @@ export function BacklogListClient({
 
   const effectivePlanningTab: BacklogPlanningFilter | "" =
     (planningFilter as BacklogPlanningFilter | "") ||
-    (view === "lanes" ? "all" : "");
+    (view === "lanes" || statusFilter ? "all" : "");
 
   const planningTabs: Array<{
     key: BacklogPlanningFilter;
@@ -457,10 +599,13 @@ export function BacklogListClient({
 
   function onSearchSubmit(e: FormEvent) {
     e.preventDefault();
-    pushFilters({ q: searchText.trim() || undefined });
+    const trimmed = searchText.trim();
+    lastPushedQueryRef.current = trimmed;
+    pushFilters({ q: trimmed || undefined });
   }
 
   function clearAllFilters() {
+    lastPushedQueryRef.current = "";
     setSearchText("");
     pushFilters({
       kind: undefined,
@@ -471,6 +616,8 @@ export function BacklogListClient({
       scope: undefined,
       epic: undefined,
       release: undefined,
+      fr: undefined,
+      phase: undefined,
       q: undefined,
     });
   }
@@ -489,6 +636,7 @@ export function BacklogListClient({
     setPbiScope("");
     setPbiMediaUrls([""]);
     setPbiEpicId("");
+    setPbiFrId("");
     setInlineEpicOpen(false);
     setInlineEpicTitle("");
   }
@@ -651,6 +799,7 @@ export function BacklogListClient({
           scope: pbiScope || undefined,
           mediaUrls: cleanMediaUrls(pbiMediaUrls),
           epicId: pbiEpicId || undefined,
+          functionalRequirementId: pbiFrId || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -681,7 +830,25 @@ export function BacklogListClient({
       <PageHeader
         eyebrow={project.key}
         title={t("backlog.title")}
-        description={t("backlog.subtitle")}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+            <span>
+              {total} {t("backlog.summaryTotal").toLowerCase()}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t("backlog.pointsShort", { points: summary.pointsSum })}
+            </span>
+            {summary.doneCount > 0 ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[var(--mark-resolved)]">
+                  {summary.doneCount} {t("backlog.summaryDone").toLowerCase()}
+                </span>
+              </>
+            ) : null}
+          </span>
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ProjectSwitcher
@@ -693,12 +860,16 @@ export function BacklogListClient({
               <Button
                 type="button"
                 size="sm"
-                variant={showManageEpics ? "secondary" : "outline"}
+                variant={showManageEpics ? "secondary" : "ghost"}
                 onClick={() => setShowManageEpics((v) => !v)}
               >
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("backlog.manageEpics")}
-                {mergedEpics.length > 0 ? ` (${mergedEpics.length})` : ""}
+                {mergedEpics.length > 0 ? (
+                  <span className="tabular-nums text-[var(--muted)]">
+                    {mergedEpics.length}
+                  </span>
+                ) : null}
               </Button>
             ) : null}
             {canCreateBug ? (
@@ -730,8 +901,8 @@ export function BacklogListClient({
 
       <ProjectSubNav projectId={project.id} active="backlog" />
 
-      {/* Compact view tabs + inline summary strip */}
-      <div className="flex flex-col gap-1 border-b border-[var(--border)] sm:flex-row sm:items-end sm:justify-between">
+      {/* Row 1: View tabs + Planning scope pills + inline Search */}
+      <div className="flex flex-col gap-2 border-b border-[var(--border)] lg:flex-row lg:items-end lg:justify-between">
         <BacklogViewSwitcher
           activeView={view}
           buildHref={(nextView) =>
@@ -747,34 +918,52 @@ export function BacklogListClient({
           }
         />
 
-        <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2 text-[12px] tabular-nums">
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-[var(--muted)]">{t("backlog.summaryTotal")}</dt>
-            <dd className="font-semibold text-[var(--ink)]">{total}</dd>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-[var(--muted)]">
-              {t("backlog.summaryNeedsAction")}
-            </dt>
-            <dd className="font-semibold text-[var(--primary)]">
-              {summary.needsActionCount}
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-[var(--muted)]">{t("backlog.summaryDone")}</dt>
-            <dd className="font-semibold text-[var(--mark-resolved)]">
-              {summary.doneCount}
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-[var(--muted)]">
-              {t("backlog.summaryPoints")}
-            </dt>
-            <dd className="font-semibold text-[var(--ink)]">
-              {summary.pointsSum}
-            </dd>
-          </div>
-        </dl>
+        <div className="flex flex-wrap items-center gap-2 pb-2">
+          <nav
+            className="inline-flex items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
+            aria-label={t("backlog.colPlanning")}
+          >
+            {planningTabs.map((tab) => {
+              const active =
+                effectivePlanningTab === tab.key ||
+                (!effectivePlanningTab && tab.key === "unplanned");
+              return (
+                <HoverPrefetchLink
+                  key={tab.key}
+                  aria-current={active ? "page" : undefined}
+                  href={buildHref({ planning: tab.key })}
+                  className={cn(
+                    "rounded-[calc(var(--radius-control)-2px)] px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
+                    active
+                      ? "bg-[var(--panel)] text-[var(--ink)] shadow-xs"
+                      : "text-[var(--muted)] hover:text-[var(--ink)]",
+                  )}
+                >
+                  {tab.label}
+                </HoverPrefetchLink>
+              );
+            })}
+          </nav>
+
+          <form
+            onSubmit={onSearchSubmit}
+            className="w-full sm:w-[210px]"
+          >
+            <SearchInput
+              size="sm"
+              value={searchText}
+              onValueChange={setSearchText}
+              onClear={() => {
+                lastPushedQueryRef.current = "";
+                if (query) pushFilters({ q: undefined });
+              }}
+              placeholder={t("backlog.searchPlaceholder")}
+              aria-label={t("backlog.searchPlaceholder")}
+              clearLabel={t("issues.clearSearch")}
+              wrapperClassName="bg-[var(--panel)]"
+            />
+          </form>
+        </div>
       </div>
 
       {/* Collapsible Epics management panel */}
@@ -907,41 +1096,12 @@ export function BacklogListClient({
         </section>
       ) : null}
 
-      {/* Streamlined two-row toolbar: planning/kind/search + compact filter chips */}
-      <div className="space-y-2 border-b border-[var(--border)] pb-3">
+      {/* Row 2: Kind + primary filters + collapsible secondary filters + Group & Sort */}
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div
+          <div className="flex flex-wrap items-center gap-1.5">
+            <nav
               className="inline-flex items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
-              role="tablist"
-              aria-label={t("backlog.colPlanning")}
-            >
-              {planningTabs.map((tab) => {
-                const active =
-                  effectivePlanningTab === tab.key ||
-                  (!effectivePlanningTab && tab.key === "unplanned");
-                return (
-                  <HoverPrefetchLink
-                    key={tab.key}
-                    role="tab"
-                    aria-selected={active}
-                    href={buildHref({ planning: tab.key })}
-                    className={cn(
-                      "rounded-[calc(var(--radius-control)-2px)] px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors",
-                      active
-                        ? "bg-[var(--panel)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--muted)] hover:text-[var(--ink)]",
-                    )}
-                  >
-                    {tab.label}
-                  </HoverPrefetchLink>
-                );
-              })}
-            </div>
-
-            <div
-              className="inline-flex items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
-              role="tablist"
               aria-label={t("backlog.colKind")}
             >
               {filters.map((item) => {
@@ -949,13 +1109,12 @@ export function BacklogListClient({
                 return (
                   <HoverPrefetchLink
                     key={item.key}
-                    role="tab"
-                    aria-selected={active}
+                    aria-current={active ? "page" : undefined}
                     href={buildHref({
                       kind: item.key === "all" ? undefined : item.key,
                     })}
                     className={cn(
-                      "rounded-[calc(var(--radius-control)-2px)] px-2 py-1 text-[12px] font-medium transition-colors",
+                      "rounded-[calc(var(--radius-control)-2px)] px-2 py-0.5 text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
                       active
                         ? "bg-[var(--panel)] text-[var(--ink)] shadow-xs"
                         : "text-[var(--muted)] hover:text-[var(--ink)]",
@@ -965,43 +1124,8 @@ export function BacklogListClient({
                   </HoverPrefetchLink>
                 );
               })}
-            </div>
-          </div>
+            </nav>
 
-          <form
-            onSubmit={onSearchSubmit}
-            className="relative w-full sm:w-[220px]"
-          >
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder={t("backlog.searchPlaceholder")}
-              aria-label={t("backlog.searchPlaceholder")}
-              className="h-8 bg-[var(--panel)] pl-8 pr-7 text-[12px]"
-            />
-            {searchText.trim() ? (
-              <button
-                type="button"
-                className="absolute top-1/2 right-1.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25"
-                aria-label={t("issues.clearSearch")}
-                onClick={() => {
-                  setSearchText("");
-                  if (query) pushFilters({ q: undefined });
-                }}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-          </form>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
             <IssuesMultiFilterField
               fieldId="backlog-filter-status"
               fieldLabel={t("backlog.statusFilter")}
@@ -1013,6 +1137,249 @@ export function BacklogListClient({
               open={openFilter === "status"}
               onOpenChange={(open) => setOpenFilter(open ? "status" : null)}
             />
+            {phases.length > 0 || phaseFilter ? (
+              <IssuesMultiFilterField
+                fieldId="backlog-filter-phase"
+                fieldLabel={t("backlog.filterPhase")}
+                paramKey="phase"
+                value={phaseFilter || undefined}
+                options={phaseOptions}
+                pushFilters={pushFilters}
+                compact
+                open={openFilter === "phase"}
+                onOpenChange={(open) => setOpenFilter(open ? "phase" : null)}
+              />
+            ) : null}
+            {requirements.length > 0 || frFilter ? (
+              <IssuesMultiFilterField
+                fieldId="backlog-filter-fr"
+                fieldLabel={t("backlog.filterFr")}
+                paramKey="fr"
+                value={frFilter || undefined}
+                options={frOptions}
+                pushFilters={pushFilters}
+                searchable={frOptions.length > 8}
+                compact
+                open={openFilter === "fr"}
+                onOpenChange={(open) => setOpenFilter(open ? "fr" : null)}
+              />
+            ) : null}
+
+            <Button
+              type="button"
+              variant={secondaryFiltersOpen ? "secondary" : "outline"}
+              size="sm"
+              aria-expanded={secondaryFiltersOpen}
+              aria-controls="backlog-secondary-filters"
+              className="h-7 gap-1.5 px-2.5 text-[12px] font-medium"
+              onClick={() => setShowMoreFilters((v) => !v)}
+            >
+              <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+              {t("backlog.moreFilters")}
+              {secondaryFilterCount > 0 ? (
+                <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--primary)] px-1 text-[10px] font-semibold tabular-nums text-white">
+                  {secondaryFilterCount}
+                </span>
+              ) : null}
+            </Button>
+
+            {activeFilterCount > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
+                onClick={() => {
+                  setShowMoreFilters(false);
+                  clearAllFilters();
+                }}
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+                {t("backlog.clearAllFilters")}
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {view === "table" || view === "cards" ? (
+              <Select
+                value={groupBy}
+                onValueChange={(v) =>
+                  pushFilters({
+                    groupBy: v === "status" ? undefined : v,
+                  })
+                }
+              >
+                <SelectTrigger
+                  aria-label={t("backlog.groupBy")}
+                  className="h-7 w-auto min-w-[130px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BACKLOG_GROUP_VALUES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value === "status"
+                        ? t("backlog.groupStatus")
+                        : value === "planning"
+                          ? t("backlog.groupPlanning")
+                          : value === "phase"
+                            ? t("backlog.groupPhase")
+                            : value === "fr"
+                              ? t("backlog.groupFr")
+                              : value === "severity"
+                                ? t("backlog.groupSeverity")
+                                : value === "epic"
+                                  ? t("backlog.groupEpic")
+                                  : value === "kind"
+                                    ? t("backlog.groupKind")
+                                    : t("backlog.groupNone")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : view === "board" ? (
+              <Select
+                value={boardGroupBy}
+                onValueChange={(v) =>
+                  pushFilters({
+                    groupBy: v === "status" ? undefined : v,
+                  })
+                }
+              >
+                <SelectTrigger
+                  aria-label={t("backlog.boardColumns")}
+                  className="h-7 w-auto min-w-[130px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BACKLOG_BOARD_GROUP_VALUES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value === "planning"
+                        ? t("backlog.groupPlanning")
+                        : value === "severity"
+                          ? t("backlog.groupSeverity")
+                          : t("backlog.groupStatus")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : view === "lanes" ? (
+              <Select
+                value={laneBy}
+                onValueChange={(v) =>
+                  pushFilters({
+                    laneBy: v === "sprint" ? undefined : v,
+                  })
+                }
+              >
+                <SelectTrigger
+                  aria-label={t("backlog.groupBy")}
+                  className="h-7 w-auto min-w-[130px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BACKLOG_LANE_BY_VALUES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {value === "release"
+                        ? t("backlog.laneByRelease")
+                        : t("backlog.laneBySprint")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+
+            <Select
+              value={sort}
+              onValueChange={(v) =>
+                pushFilters({
+                  sort: v === "rank" ? undefined : v,
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label={t("backlog.sortBy")}
+                className="h-7 w-auto min-w-[140px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BACKLOG_SORT_VALUES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value === "rank"
+                      ? t("backlog.sortRank")
+                      : value === "code"
+                        ? t("backlog.sortCode")
+                        : value === "code_desc"
+                          ? t("backlog.sortCodeDesc")
+                          : value === "title"
+                            ? t("backlog.sortTitle")
+                            : value === "status"
+                              ? t("backlog.sortStatus")
+                              : value === "severity"
+                                ? t("backlog.sortSeverity")
+                                : value === "points"
+                                  ? t("backlog.sortPoints")
+                                  : value === "points_asc"
+                                    ? t("backlog.sortPointsAsc")
+                                    : value === "effort"
+                                      ? t("backlog.sortEffort")
+                                      : value === "updated"
+                                        ? t("backlog.sortUpdated")
+                                        : t("backlog.sortCreated")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {(view === "table" || view === "cards") &&
+            groupBy !== "none" &&
+            groupedItems.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
+                onClick={() =>
+                  setCollapsedGroups(
+                    allGroupsCollapsed
+                      ? new Set()
+                      : new Set(groupedItems.map((g) => g.key)),
+                  )
+                }
+              >
+                {allGroupsCollapsed
+                  ? t("backlog.expandAll")
+                  : t("backlog.collapseAll")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {secondaryFiltersOpen ? (
+          <div
+            id="backlog-secondary-filters"
+            role="region"
+            aria-label={t("backlog.moreFilters")}
+            className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)]/70 pt-2"
+          >
+            {assignees.length > 0 || assigneeFilter ? (
+              <IssuesMultiFilterField
+                fieldId="backlog-filter-assignee"
+                fieldLabel={t("backlog.filterAssignee")}
+                paramKey="assignee"
+                value={assigneeFilter || undefined}
+                options={assigneeOptions}
+                pushFilters={pushFilters}
+                searchable={assigneeOptions.length > 8}
+                compact
+                open={openFilter === "assignee"}
+                onOpenChange={(open) => setOpenFilter(open ? "assignee" : null)}
+              />
+            ) : null}
             <IssuesMultiFilterField
               fieldId="backlog-filter-severity"
               fieldLabel={t("backlog.filterSeverity")}
@@ -1060,111 +1427,13 @@ export function BacklogListClient({
                 onOpenChange={(open) => setOpenFilter(open ? "release" : null)}
               />
             ) : null}
-            {activeFilterCount > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
-                onClick={clearAllFilters}
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-                {t("backlog.clearAllFilters")} ({activeFilterCount})
-              </Button>
-            ) : null}
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {view === "table" || view === "cards" ? (
-              <Select
-                value={groupBy}
-                onValueChange={(v) =>
-                  pushFilters({
-                    groupBy: v === "none" ? undefined : v,
-                  })
-                }
-              >
-                <SelectTrigger
-                  aria-label={t("backlog.groupBy")}
-                  className="h-7 w-auto min-w-[125px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {BACKLOG_GROUP_VALUES.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {value === "none"
-                        ? t("backlog.groupNone")
-                        : value === "epic"
-                          ? t("backlog.groupEpic")
-                          : value === "planning"
-                            ? t("backlog.groupPlanning")
-                            : value === "status"
-                              ? t("backlog.groupStatus")
-                              : t("backlog.groupSeverity")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
-
-            <Select
-              value={sort}
-              onValueChange={(v) =>
-                pushFilters({
-                  sort: v === "rank" ? undefined : v,
-                })
-              }
-            >
-              <SelectTrigger
-                aria-label={t("backlog.sortBy")}
-                className="h-7 w-auto min-w-[130px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {BACKLOG_SORT_VALUES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {value === "rank"
-                      ? t("backlog.sortRank")
-                      : value === "updated"
-                        ? t("backlog.sortUpdated")
-                        : value === "created"
-                          ? t("backlog.sortCreated")
-                          : value === "severity"
-                            ? t("backlog.sortSeverity")
-                            : value === "points"
-                              ? t("backlog.sortPoints")
-                              : t("backlog.sortCode")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {(view === "table" || view === "cards") &&
-            groupBy !== "none" &&
-            groupedItems.length > 1 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-[12px]"
-                onClick={() =>
-                  setCollapsedGroups(
-                    allGroupsCollapsed
-                      ? new Set()
-                      : new Set(groupedItems.map((g) => g.key)),
-                  )
-                }
-              >
-                {allGroupsCollapsed
-                  ? t("backlog.expandAll")
-                  : t("backlog.collapseAll")}
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        ) : null}
       </div>
+
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {total} {t("backlog.summaryTotal")}
+      </p>
 
       {/* Active view */}
       {items.length === 0 && view !== "lanes" ? (
@@ -1175,7 +1444,6 @@ export function BacklogListClient({
         <BacklogBoardView
           columns={boardColumns}
           boardGroupBy={boardGroupBy}
-          onChangeBoardGroupBy={(next) => pushFilters({ groupBy: next })}
         />
       ) : view === "cards" ? (
         <BacklogCardsView
@@ -1189,11 +1457,6 @@ export function BacklogListClient({
         <BacklogLanesView
           lanes={lanes}
           laneBy={laneBy}
-          onChangeLaneBy={(next) =>
-            pushFilters({
-              laneBy: next === "sprint" ? undefined : next,
-            })
-          }
         />
       ) : (
         <BacklogTableView
@@ -1205,6 +1468,10 @@ export function BacklogListClient({
           canReorder={canReorderHere}
           pending={pending}
           onMove={move}
+          sort={sort}
+          onSortChange={(next) =>
+            pushFilters({ sort: next === "rank" ? undefined : next })
+          }
         />
       )}
 
@@ -1277,7 +1544,7 @@ export function BacklogListClient({
                   </legend>
                   <div className="space-y-1.5">
                     <Label htmlFor="pbi-fr">
-                      {t("tickets.functionalRequirements")}
+                      {t("backlog.specNotes")}
                     </Label>
                     <Textarea
                       id="pbi-fr"
@@ -1395,28 +1662,42 @@ export function BacklogListClient({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="pbi-points">
-                        {t("tickets.storyPoints")}
-                      </Label>
-                      <Input
-                        id="pbi-points"
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={55}
-                        step={1}
-                        list="pbiStoryPointSuggestions"
+                      <Label>{t("tickets.storyPoints")}</Label>
+                      <StoryPointPicker
                         value={pbiPoints}
-                        onChange={(e) => setPbiPoints(e.target.value)}
-                        placeholder="1–55"
+                        onChange={setPbiPoints}
+                        aria-label={t("tickets.storyPoints")}
                       />
-                      <datalist id="pbiStoryPointSuggestions">
-                        {STORY_POINT_VALUES.map((pts) => (
-                          <option key={pts} value={pts} />
-                        ))}
-                      </datalist>
                     </div>
                   </div>
+
+                  {/* Parent FR picker */}
+                  {requirements.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pbi-parent-fr">
+                        {t("requirements.parentRequirementLabel")}
+                      </Label>
+                      <Select
+                        value={pbiFrId || NONE}
+                        onValueChange={(v) => setPbiFrId(v === NONE ? "" : v)}
+                      >
+                        <SelectTrigger id="pbi-parent-fr">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>
+                            {t("requirements.noneSelected")}
+                          </SelectItem>
+                          {requirements.map((r) => (
+                            <SelectItem key={r.id} value={r.id}>
+                              {r.funcReqId} · {r.title}
+                              {r.pageModule ? ` (${r.pageModule})` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
 
                   {/* Epic picker with inline + New epic */}
                   <div className="space-y-1.5">

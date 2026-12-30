@@ -101,6 +101,29 @@ describe("compareBacklogItems", () => {
 
     const byCode = [...ITEMS].sort((a, b) => compareBacklogItems(a, b, "code"));
     assert.deepEqual(byCode.map((i) => i.id), ["2", "1", "3"]);
+
+    const byCodeDesc = [...ITEMS].sort((a, b) => compareBacklogItems(a, b, "code_desc"));
+    assert.deepEqual(byCodeDesc.map((i) => i.id), ["3", "1", "2"]);
+
+    const byPointsAsc = [...ITEMS].sort((a, b) => compareBacklogItems(a, b, "points_asc"));
+    assert.deepEqual(byPointsAsc.map((i) => i.id), ["3", "1", "2"]);
+
+    const byStatus = [...ITEMS].sort((a, b) => compareBacklogItems(a, b, "status"));
+    assert.deepEqual(byStatus.map((i) => i.id), ["1", "2", "3"]);
+
+    const withEffort = [
+      { ...ITEMS[0], effortMinutes: 60, title: "Zeta" },
+      { ...ITEMS[1], effortMinutes: 240, title: "Alpha" },
+      { ...ITEMS[2], effortMinutes: 120, title: "Middle" },
+    ];
+    assert.deepEqual(
+      [...withEffort].sort((a, b) => compareBacklogItems(a, b, "effort")).map((i) => i.id),
+      ["2", "3", "1"],
+    );
+    assert.deepEqual(
+      [...withEffort].sort((a, b) => compareBacklogItems(a, b, "title")).map((i) => i.id),
+      ["2", "3", "1"],
+    );
   });
 });
 
@@ -136,6 +159,38 @@ describe("groupBacklogItems", () => {
       labels: { severityUnset: "Unset" },
     });
     assert.deepEqual(severity.map((g) => g.key), ["BLOCKER", "LOW", "unset"]);
+
+    const kind = groupBacklogItems(ITEMS, "kind", {
+      labels: { kindPbi: "PBI", kindBug: "Bug" },
+    });
+    assert.deepEqual(kind.map((g) => g.key), ["PBI", "BUG"]);
+
+    const withFr = [
+      {
+        ...ITEMS[0],
+        functionalRequirement: {
+          id: "fr_1",
+          funcReqId: "FR-001",
+          title: "Home UX",
+          phase: { id: "ph_1", name: "Phase 1" },
+        },
+      },
+      { ...ITEMS[1], functionalRequirement: null },
+    ];
+    assert.deepEqual(
+      groupBacklogItems(withFr, "phase", {
+        phases: [{ id: "ph_1", name: "Phase 1" }],
+        labels: { noPhase: "No phase" },
+      }).map((g) => g.key),
+      ["ph_1", "none"],
+    );
+    assert.deepEqual(
+      groupBacklogItems(withFr, "fr", {
+        requirements: [{ id: "fr_1", funcReqId: "FR-001", title: "Home UX", phaseId: "ph_1" }],
+        labels: { noFr: "No FR" },
+      }).map((g) => g.key),
+      ["fr_1", "none"],
+    );
   });
 });
 

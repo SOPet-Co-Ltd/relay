@@ -38,6 +38,8 @@ import {
   formCardClassName,
 } from "@/components/ui/form-card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
+import { StoryPointPicker } from "@/components/ui/story-point-picker";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -60,7 +62,6 @@ import {
   isTicketAcknowledgingClaimant,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-import { STORY_POINT_VALUES } from "@/lib/backlog-rank";
 import { WORK_SEVERITY_VALUES, type WorkSeverity } from "@/lib/severity";
 import { suggestSeverityFromIntake } from "@/lib/ticket-intake";
 import type { TicketType } from "@/lib/ticket-workflow";
@@ -1175,39 +1176,24 @@ export function TicketDetailClient({
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="storyPoints">
-                      {t("tickets.storyPoints")}
-                    </Label>
-                    <Input
-                      id="storyPoints"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={55}
-                      step={1}
-                      list="storyPointSuggestions"
+                    <Label>{t("tickets.storyPoints")}</Label>
+                    <StoryPointPicker
                       value={storyPoints}
-                      onChange={(e) => setStoryPoints(e.target.value)}
-                      placeholder="1–55"
+                      onChange={setStoryPoints}
+                      aria-label={t("tickets.storyPoints")}
                     />
-                    <datalist id="storyPointSuggestions">
-                      {STORY_POINT_VALUES.map((pts) => (
-                        <option key={pts} value={pts} />
-                      ))}
-                    </datalist>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="effortEstimate">
                       {t("tickets.effortEstimate")}
                     </Label>
-                    <Input
+                    <NumberInput
                       id="effortEstimate"
-                      type="number"
                       min={1}
                       max={10080}
-                      step={1}
+                      step={15}
                       value={effortEstimateMinutes}
-                      onChange={(e) => setEffortEstimateMinutes(e.target.value)}
+                      onChange={setEffortEstimateMinutes}
                     />
                   </div>
                 </div>

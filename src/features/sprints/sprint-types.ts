@@ -80,9 +80,20 @@ export type SprintDetail = Omit<SprintListItem, "itemCount"> & {
   project: SprintProject;
 };
 
+export type SprintActiveConflictRef = {
+  id: string;
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+  itemCount: number;
+  doneCount: number;
+  unfinishedCount: number;
+};
+
 export type SprintDetailPayload = {
   sprint: SprintDetail;
   items: SprintBacklogItem[];
   candidates: SprintBacklogItem[];
   plannedSprints: SprintPlannedRef[];
+  activeSprint?: SprintActiveConflictRef | null;
 };

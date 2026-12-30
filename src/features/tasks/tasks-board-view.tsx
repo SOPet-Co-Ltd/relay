@@ -20,7 +20,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -131,6 +132,11 @@ export function TasksBoardView({
   const [pending, setPending] = useState(false);
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
   const [searchText, setSearchText] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
+  if (prevQuery !== query) {
+    setPrevQuery(query);
+    setSearchText(query);
+  }
 
   // Effort prompt dialog state when moving tasks into IN_QA / DONE / FAILED_QA
   const [effortPrompt, setEffortPrompt] = useState<{
@@ -154,27 +160,33 @@ export function TasksBoardView({
     successValues?: Record<string, string | number>,
   ) {
     setPending(true);
-    const res = await fetch(url, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await res.json().catch(() => ({}));
-    setPending(false);
-    if (!res.ok) {
-      toast.error(
-        mapApiError(
-          typeof data.error === "string"
-            ? data.error
-            : t("tasks.boardTransitionDenied"),
-          t,
-        ),
-      );
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("tasks.boardTransitionDenied"),
+            t,
+          ),
+        );
+        return false;
+      }
+      if (successKey) toast.success(t(successKey, successValues));
+      router.refresh();
+      return data as Record<string, unknown>;
+    } catch {
+      toast.error(t("errors.updateFailed"));
       return false;
+    } finally {
+      setPending(false);
     }
-    if (successKey) toast.success(t(successKey, successValues));
-    router.refresh();
-    return data as Record<string, unknown>;
   }
 
   async function pullItem(itemId: string, reopen: boolean) {
@@ -452,11 +464,27 @@ export function TasksBoardView({
         ) : null}
 
         <form onSubmit={onSearchSubmit} className="flex items-end gap-1.5">
-          <Input
+          <SearchInput
+            size="sm"
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onValueChange={setSearchText}
+            onClear={() => {
+              if (query) {
+                router.push(
+                  boardHref(project.id, {
+                    sprintId: sprint?.id,
+                    kind: kindFilter,
+                    owner: ownerFilter,
+                    q: "",
+                    view,
+                  }),
+                );
+              }
+            }}
             placeholder={t("tasks.searchPlaceholder")}
-            className="h-8 w-[200px] text-[13px]"
+            aria-label={t("tasks.searchPlaceholder")}
+            clearLabel={t("issues.clearSearch")}
+            wrapperClassName="w-[210px]"
           />
           <Button type="submit" variant="secondary" size="sm">
             {t("common.search")}
@@ -618,13 +646,12 @@ export function TasksBoardView({
                     ? t("tasks.developerEffortLabel")
                     : t("tasks.qaEffortLabel")}
                 </Label>
-                <Input
+                <NumberInput
                   id="prompt-effort"
-                  type="number"
                   min={1}
                   step={1}
                   value={promptEffort}
-                  onChange={(e) => setPromptEffort(e.target.value)}
+                  onChange={setPromptEffort}
                   required
                 />
               </div>

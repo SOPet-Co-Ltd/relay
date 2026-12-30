@@ -10,13 +10,18 @@ export const BACKLOG_VIEW_VALUES = ["table", "board", "cards", "lanes"] as const
 export type BacklogViewMode = (typeof BACKLOG_VIEW_VALUES)[number];
 
 export const BACKLOG_GROUP_VALUES = [
-  "none",
-  "epic",
-  "planning",
   "status",
+  "planning",
+  "phase",
+  "fr",
   "severity",
+  "epic",
+  "kind",
+  "none",
 ] as const;
 export type BacklogGroupBy = (typeof BACKLOG_GROUP_VALUES)[number];
+
+export const DEFAULT_BACKLOG_GROUP_BY: BacklogGroupBy = "status";
 
 export const BACKLOG_BOARD_GROUP_VALUES = [
   "status",
@@ -36,11 +41,16 @@ export type BacklogPlanningFilter =
 
 export const BACKLOG_SORT_VALUES = [
   "rank",
-  "updated",
-  "created",
+  "code",
+  "code_desc",
+  "title",
+  "status",
   "severity",
   "points",
-  "code",
+  "points_asc",
+  "effort",
+  "updated",
+  "created",
 ] as const;
 export type BacklogSort = (typeof BACKLOG_SORT_VALUES)[number];
 
@@ -50,6 +60,8 @@ export type BacklogLaneBy = (typeof BACKLOG_LANE_BY_VALUES)[number];
 export const EPIC_NONE_KEY = "none";
 export const RELEASE_NONE_KEY = "none";
 export const SCOPE_NONE_KEY = "none";
+export const FR_NONE_KEY = "none";
+export const PHASE_NONE_KEY = "none";
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -66,11 +78,12 @@ export function parseBacklogView(
 
 export function parseBacklogGroupBy(
   value: string | string[] | undefined,
+  fallback: BacklogGroupBy = "none",
 ): BacklogGroupBy {
   const raw = firstParam(value);
   return (BACKLOG_GROUP_VALUES as readonly string[]).includes(raw ?? "")
     ? (raw as BacklogGroupBy)
-    : "none";
+    : fallback;
 }
 
 export function parseBacklogBoardGroupBy(
@@ -139,8 +152,11 @@ export function severitySortWeight(
 export type SortableBacklogItem = {
   rank: number;
   code: string;
+  title?: string;
+  status?: AppIssueStatus;
   severity: WorkSeverity | null;
   storyPoints: number | null;
+  effortMinutes?: number;
   createdAt: string | Date;
   updatedAt: string | Date;
 };
@@ -165,6 +181,19 @@ export function compareBacklogItems(
       if (diff !== 0) return diff;
       break;
     }
+    case "title": {
+      const cmp = (a.title ?? "").localeCompare(b.title ?? "");
+      if (cmp !== 0) return cmp;
+      break;
+    }
+    case "status": {
+      const rankA = a.status ? ISSUE_STATUS_VALUES.indexOf(a.status) : -1;
+      const rankB = b.status ? ISSUE_STATUS_VALUES.indexOf(b.status) : -1;
+      const normA = rankA < 0 ? 999 : rankA;
+      const normB = rankB < 0 ? 999 : rankB;
+      if (normA !== normB) return normA - normB;
+      break;
+    }
     case "severity": {
       const diff = severitySortWeight(a.severity) - severitySortWeight(b.severity);
       if (diff !== 0) return diff;
@@ -180,8 +209,28 @@ export function compareBacklogItems(
       }
       break;
     }
+    case "points_asc": {
+      const aHas = a.storyPoints != null;
+      const bHas = b.storyPoints != null;
+      if (aHas && !bHas) return -1;
+      if (!aHas && bHas) return 1;
+      if (aHas && bHas && a.storyPoints !== b.storyPoints) {
+        return (a.storyPoints ?? 0) - (b.storyPoints ?? 0);
+      }
+      break;
+    }
+    case "effort": {
+      const diff = (b.effortMinutes ?? 0) - (a.effortMinutes ?? 0);
+      if (diff !== 0) return diff;
+      break;
+    }
     case "code": {
       const cmp = a.code.localeCompare(b.code);
+      if (cmp !== 0) return cmp;
+      break;
+    }
+    case "code_desc": {
+      const cmp = b.code.localeCompare(a.code);
       if (cmp !== 0) return cmp;
       break;
     }
@@ -199,11 +248,29 @@ export type GroupableBacklogItem = {
   severity: WorkSeverity | null;
   storyPoints: number | null;
   epicId: string | null;
+  functionalRequirement?: {
+    id: string;
+    funcReqId: string;
+    title: string;
+    phase?: { id: string; name: string } | null;
+  } | null;
   sprintId: string | null;
   sprintCompletedId: string | null;
   release?: { id: string; name: string; releaseDate: string; status: string } | null;
   taskStatuses: string[];
   taskCount?: number;
+};
+
+export type BacklogPhaseOption = {
+  id: string;
+  name: string;
+};
+
+export type BacklogRequirementOption = {
+  id: string;
+  funcReqId: string;
+  title: string;
+  phaseId: string | null;
 };
 
 export type BacklogEpicOption = {
@@ -268,9 +335,15 @@ export function groupBacklogItems<T extends GroupableBacklogItem>(
   groupBy: BacklogGroupBy,
   opts: {
     epics?: readonly BacklogEpicOption[];
+    phases?: readonly BacklogPhaseOption[];
+    requirements?: readonly BacklogRequirementOption[];
     includeEmptyBuckets?: boolean;
     labels?: {
       noEpic?: string;
+      noPhase?: string;
+      noFr?: string;
+      kindPbi?: string;
+      kindBug?: string;
       severityUnset?: string;
       planning?: Partial<Record<BacklogPlanningState, string>>;
       status?: Partial<Record<AppIssueStatus, string>>;
@@ -344,6 +417,90 @@ export function groupBacklogItems<T extends GroupableBacklogItem>(
             groupItems,
           ),
         );
+      }
+    }
+    return result;
+  }
+
+  if (groupBy === "phase") {
+    const orderedPhases = [...(opts.phases ?? [])];
+    const phaseById = new Map(orderedPhases.map((p) => [p.id, p]));
+    for (const item of items) {
+      const phaseId = item.functionalRequirement?.phase?.id ?? null;
+      const key = phaseId && phaseById.has(phaseId) ? phaseId : PHASE_NONE_KEY;
+      const list = buckets.get(key) ?? [];
+      list.push(item);
+      buckets.set(key, list);
+    }
+    const result: BacklogGroup<T>[] = [];
+    for (const phase of orderedPhases) {
+      const groupItems = buckets.get(phase.id) ?? [];
+      if (groupItems.length > 0 || includeEmpty) {
+        result.push(summarizeGroup(phase.id, phase.name, groupItems));
+      }
+    }
+    const noneItems = buckets.get(PHASE_NONE_KEY) ?? [];
+    if (noneItems.length > 0 || includeEmpty) {
+      result.push(
+        summarizeGroup(
+          PHASE_NONE_KEY,
+          opts.labels?.noPhase ?? "No phase",
+          noneItems,
+          true,
+        ),
+      );
+    }
+    return result;
+  }
+
+  if (groupBy === "fr") {
+    const orderedReqs = [...(opts.requirements ?? [])];
+    const reqById = new Map(orderedReqs.map((r) => [r.id, r]));
+    for (const item of items) {
+      const frId = item.functionalRequirement?.id ?? null;
+      const key = frId && reqById.has(frId) ? frId : FR_NONE_KEY;
+      const list = buckets.get(key) ?? [];
+      list.push(item);
+      buckets.set(key, list);
+    }
+    const result: BacklogGroup<T>[] = [];
+    for (const req of orderedReqs) {
+      const groupItems = buckets.get(req.id) ?? [];
+      if (groupItems.length > 0 || includeEmpty) {
+        result.push(
+          summarizeGroup(req.id, `${req.funcReqId} · ${req.title}`, groupItems),
+        );
+      }
+    }
+    const noneItems = buckets.get(FR_NONE_KEY) ?? [];
+    if (noneItems.length > 0 || includeEmpty) {
+      result.push(
+        summarizeGroup(
+          FR_NONE_KEY,
+          opts.labels?.noFr ?? "No FR",
+          noneItems,
+          true,
+        ),
+      );
+    }
+    return result;
+  }
+
+  if (groupBy === "kind") {
+    for (const item of items) {
+      const list = buckets.get(item.kind) ?? [];
+      list.push(item);
+      buckets.set(item.kind, list);
+    }
+    const result: BacklogGroup<T>[] = [];
+    for (const kind of ["PBI", "BUG"] as const) {
+      const groupItems = buckets.get(kind) ?? [];
+      if (groupItems.length > 0 || includeEmpty) {
+        const label =
+          kind === "PBI"
+            ? (opts.labels?.kindPbi ?? "PBI")
+            : (opts.labels?.kindBug ?? "Bug");
+        result.push(summarizeGroup(kind, label, groupItems));
       }
     }
     return result;

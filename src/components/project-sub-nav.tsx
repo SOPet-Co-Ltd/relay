@@ -6,8 +6,8 @@ import {
   ClipboardList,
   Columns3,
   FileBarChart2,
-  FileText,
   FolderKanban,
+  GanttChartSquare,
   Inbox,
   Layers,
   Rocket,
@@ -21,6 +21,7 @@ export type ProjectSubNavActive =
   | "tickets"
   | "backlog"
   | "requirements"
+  | "phases"
   | "sprints"
   | "board"
   | "releases"
@@ -91,10 +92,10 @@ export function ProjectSubNav({
       icon: Rocket,
     },
     {
-      key: "requirements",
-      href: `/projects/${projectId}/requirements`,
-      labelKey: "nav.requirements",
-      icon: FileText,
+      key: "phases",
+      href: `/projects/${projectId}/phases`,
+      labelKey: "nav.planning",
+      icon: GanttChartSquare,
     },
     {
       key: "test_cases",

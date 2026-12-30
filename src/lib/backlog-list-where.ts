@@ -8,7 +8,10 @@ import {
 } from "@/lib/issue-list-filters";
 import { LEGACY_DONE_ISSUE_STATUSES } from "@/lib/backlog-progress";
 import {
+  DEFAULT_BACKLOG_GROUP_BY,
   EPIC_NONE_KEY,
+  FR_NONE_KEY,
+  PHASE_NONE_KEY,
   RELEASE_NONE_KEY,
   SCOPE_NONE_KEY,
   parseBacklogGroupBy,
@@ -66,6 +69,8 @@ export type BacklogListFilterParams = {
   scope?: string;
   epic?: string;
   release?: string;
+  fr?: string;
+  phase?: string;
   q?: string;
   sort?: string;
   groupBy?: string;
@@ -91,6 +96,8 @@ export function backlogListSearchString(sp: {
   scope?: string | string[];
   epic?: string | string[];
   release?: string | string[];
+  fr?: string | string[];
+  phase?: string | string[];
   q?: string | string[];
   sort?: string | string[];
   groupBy?: string | string[];
@@ -123,14 +130,22 @@ export function backlogListSearchString(sp: {
   const releases = parseBacklogIdFilterParam(sp.release);
   if (releases.length > 0) q.set("release", releases.join(","));
 
+  const frs = parseBacklogIdFilterParam(sp.fr);
+  if (frs.length > 0) q.set("fr", frs.join(","));
+
+  const phases = parseBacklogIdFilterParam(sp.phase);
+  if (phases.length > 0) q.set("phase", phases.join(","));
+
   const search = Array.isArray(sp.q) ? sp.q[0] : sp.q;
   if (search?.trim()) q.set("q", search.trim());
 
   const sort = parseBacklogSort(sp.sort);
   if (sort !== "rank") q.set("sort", sort);
 
-  const groupBy = parseBacklogGroupBy(sp.groupBy);
-  if (groupBy !== "none") q.set("groupBy", groupBy);
+  const groupBy = parseBacklogGroupBy(sp.groupBy, DEFAULT_BACKLOG_GROUP_BY);
+  if (groupBy !== DEFAULT_BACKLOG_GROUP_BY) {
+    q.set("groupBy", groupBy);
+  }
 
   const view = parseBacklogView(sp.view);
   if (view !== "table") q.set("view", view);
@@ -154,6 +169,8 @@ export function backlogListWhere(input: {
   epicId?: string;
   epicIds?: string[];
   releaseIds?: string[];
+  frIds?: string[];
+  phaseIds?: string[];
   statuses?: AppIssueStatus[];
   severities?: Array<WorkSeverity | typeof SEVERITY_UNSET>;
   assigneeIds?: string[];
@@ -165,6 +182,8 @@ export function backlogListWhere(input: {
   const assigneeIds = input.assigneeIds ?? [];
   const scopes = input.scopes ?? [];
   const releaseIds = input.releaseIds ?? [];
+  const frIds = input.frIds ?? [];
+  const phaseIds = input.phaseIds ?? [];
   const epicIds =
     input.epicIds && input.epicIds.length > 0
       ? input.epicIds
@@ -265,11 +284,70 @@ export function backlogListWhere(input: {
     }
   }
 
+  if (frIds.length > 0) {
+    const wantsNone = frIds.includes(FR_NONE_KEY);
+    const values = frIds.filter((id) => id !== FR_NONE_KEY);
+    if (wantsNone && values.length > 0) {
+      andClauses.push({
+        OR: [
+          { functionalRequirementId: null },
+          { functionalRequirementId: { in: values } },
+        ],
+      });
+    } else if (wantsNone) {
+      andClauses.push({ functionalRequirementId: null });
+    } else if (values.length === 1) {
+      andClauses.push({ functionalRequirementId: values[0] });
+    } else {
+      andClauses.push({ functionalRequirementId: { in: values } });
+    }
+  }
+
+  if (phaseIds.length > 0) {
+    const wantsNone = phaseIds.includes(PHASE_NONE_KEY);
+    const values = phaseIds.filter((id) => id !== PHASE_NONE_KEY);
+    if (wantsNone && values.length > 0) {
+      andClauses.push({
+        OR: [
+          { functionalRequirementId: null },
+          { functionalRequirement: { phaseId: null } },
+          { functionalRequirement: { phaseId: { in: values } } },
+        ],
+      });
+    } else if (wantsNone) {
+      andClauses.push({
+        OR: [
+          { functionalRequirementId: null },
+          { functionalRequirement: { phaseId: null } },
+        ],
+      });
+    } else if (values.length === 1) {
+      andClauses.push({
+        functionalRequirement: { phaseId: values[0] },
+      });
+    } else {
+      andClauses.push({
+        functionalRequirement: { phaseId: { in: values } },
+      });
+    }
+  }
+
   if (trimmedQ) {
     andClauses.push({
       OR: [
         { title: { contains: trimmedQ, mode: "insensitive" as const } },
         { code: { contains: trimmedQ, mode: "insensitive" as const } },
+        { description: { contains: trimmedQ, mode: "insensitive" as const } },
+        {
+          functionalRequirement: {
+            funcReqId: { contains: trimmedQ, mode: "insensitive" as const },
+          },
+        },
+        {
+          functionalRequirement: {
+            title: { contains: trimmedQ, mode: "insensitive" as const },
+          },
+        },
       ],
     });
   }
@@ -296,9 +374,16 @@ export function backlogListOrderBy(sort: BacklogSort = "rank") {
       return [{ createdAt: "desc" as const }, { rank: "asc" as const }];
     case "code":
       return [{ code: "asc" as const }];
+    case "code_desc":
+      return [{ code: "desc" as const }];
+    case "title":
+      return [{ title: "asc" as const }, { code: "asc" as const }];
     case "rank":
+    case "status":
     case "severity":
     case "points":
+    case "points_asc":
+    case "effort":
     default:
       return [{ rank: "asc" as const }, { code: "asc" as const }];
   }

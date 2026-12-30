@@ -23,14 +23,12 @@ export async function GET(
     const result = await listFunctionalRequirements(id);
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof Response) return error;
     if (error instanceof ServiceError) {
       return NextResponse.json(
         { error: error.message },
         { status: error.status },
       );
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("[GET /api/projects/[id]/functional-requirements]", error);
     return NextResponse.json(
@@ -67,14 +65,12 @@ export async function POST(
     );
     return NextResponse.json({ requirement }, { status: 201 });
   } catch (error) {
+    if (error instanceof Response) return error;
     if (error instanceof ServiceError) {
       return NextResponse.json(
         { error: error.message },
         { status: error.status },
       );
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("[POST /api/projects/[id]/functional-requirements]", error);
     return NextResponse.json(

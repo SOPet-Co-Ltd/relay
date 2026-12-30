@@ -319,7 +319,7 @@ export function registerWorkTools(server: McpServer) {
     {
       title: "Update backlog item",
       description:
-        "Update any PBI/BUG fields: title, description, epicId, severity, userStory, functionalRequirements, acceptanceCriteria, nonFunctionalRequirements, outOfScope, storyPoints, reproductionSteps, expectedResult, actualResult, findings, scope, mediaUrls, status, rank/beforeId/afterId (reorder), or sprintId. Effort and assignees are managed on tasks.",
+        "Update any PBI/BUG fields: title, description, epicId, functionalRequirementId, severity, userStory, functionalRequirements, acceptanceCriteria, nonFunctionalRequirements, outOfScope, storyPoints, reproductionSteps, expectedResult, actualResult, findings, scope, mediaUrls, status, rank/beforeId/afterId (reorder), or sprintId. Effort and assignees are managed on tasks.",
       inputSchema: backlogItemUpdateSchema.extend({
         backlogItemId: z.string().min(1),
       }),
@@ -440,7 +440,7 @@ export function registerWorkTools(server: McpServer) {
     {
       title: "Update functional requirement",
       description:
-        "Update a functional requirement's fields or link it to a PBI backlogItemId.",
+        "Update a functional requirement's fields or set its child PBI backlogItemIds.",
       inputSchema: functionalRequirementUpdateSchema.extend({
         requirementId: z.string().min(1),
       }),

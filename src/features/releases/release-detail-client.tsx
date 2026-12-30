@@ -9,6 +9,7 @@ import { PlanningBadge } from "@/components/planning-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -535,12 +536,15 @@ function AssignedTable({
           <tr className="border-b border-[var(--border)] bg-[var(--surface)]/50 text-[11px] font-medium text-[var(--muted)]">
             {selectable ? (
               <th className="w-9 py-2 pl-4">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={allSelected}
-                  onChange={onToggleSelectAll}
+                  indeterminate={
+                    selectable &&
+                    !allSelected &&
+                    items.some((item) => selectedIds!.includes(item.id))
+                  }
+                  onCheckedChange={() => onToggleSelectAll?.()}
                   aria-label={t("releases.selectAllItems")}
-                  className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
                 />
               </th>
             ) : null}
@@ -567,12 +571,10 @@ function AssignedTable({
               >
                 {selectable ? (
                   <td className="w-9 py-2.5 pl-4">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={checked}
-                      onChange={() => onToggleSelect!(item.id)}
+                      onCheckedChange={() => onToggleSelect!(item.id)}
                       aria-label={item.code}
-                      className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--primary)]"
                     />
                   </td>
                 ) : null}

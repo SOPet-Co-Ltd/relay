@@ -34,14 +34,12 @@ export async function PATCH(
     );
     return NextResponse.json({ requirement });
   } catch (error) {
+    if (error instanceof Response) return error;
     if (error instanceof ServiceError) {
       return NextResponse.json(
         { error: error.message },
         { status: error.status },
       );
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("[PATCH /api/functional-requirements/[id]]", error);
     return NextResponse.json(
@@ -61,14 +59,12 @@ export async function DELETE(
     await deleteFunctionalRequirement(user, id);
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof Response) return error;
     if (error instanceof ServiceError) {
       return NextResponse.json(
         { error: error.message },
         { status: error.status },
       );
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("[DELETE /api/functional-requirements/[id]]", error);
     return NextResponse.json(

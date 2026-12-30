@@ -1,13 +1,15 @@
 "use client";
 
 import { FormEvent, useMemo, useState, useTransition } from "react";
-import { Search, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FilterChipButton } from "@/components/ui/filter-chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import {
   EditableGrid,
@@ -386,11 +388,12 @@ export function AdminUsersClient({ users: initial }: { users: UserRow[] }) {
             <Label htmlFor="admin-password">
               {t("admin.temporaryPassword")}
             </Label>
-            <Input
+            <PasswordInput
               id="admin-password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              showLabel={t("common.showPassword")}
+              hideLabel={t("common.hidePassword")}
               required
               minLength={8}
               placeholder={t("admin.passwordPlaceholder")}
@@ -412,19 +415,14 @@ export function AdminUsersClient({ users: initial }: { users: UserRow[] }) {
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
-          />
-          <Input
-            className="pl-9"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label={t("admin.searchPlaceholder")}
-            placeholder={t("admin.searchPlaceholder")}
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onValueChange={setQuery}
+          aria-label={t("admin.searchPlaceholder")}
+          placeholder={t("admin.searchPlaceholder")}
+          clearLabel={t("issues.clearSearch")}
+          wrapperClassName="flex-1"
+        />
         <div className="-mx-1 flex flex-wrap gap-1 px-1">
           {roleFilters.map(([value, label]) => (
             <FilterChipButton
@@ -630,12 +628,13 @@ export function AdminUsersClient({ users: initial }: { users: UserRow[] }) {
                     <Label htmlFor={`reset-password-${user.id}`}>
                       {t("admin.resetPasswordNew")}
                     </Label>
-                    <Input
+                    <PasswordInput
                       id={`reset-password-${user.id}`}
-                      type="password"
                       autoComplete="new-password"
                       value={resetPassword}
                       onChange={(e) => setResetPassword(e.target.value)}
+                      showLabel={t("common.showPassword")}
+                      hideLabel={t("common.hidePassword")}
                       required
                       minLength={8}
                       placeholder={t("admin.passwordPlaceholder")}
@@ -645,12 +644,13 @@ export function AdminUsersClient({ users: initial }: { users: UserRow[] }) {
                     <Label htmlFor={`reset-confirm-${user.id}`}>
                       {t("admin.resetPasswordConfirm")}
                     </Label>
-                    <Input
+                    <PasswordInput
                       id={`reset-confirm-${user.id}`}
-                      type="password"
                       autoComplete="new-password"
                       value={resetConfirm}
                       onChange={(e) => setResetConfirm(e.target.value)}
+                      showLabel={t("common.showPassword")}
+                      hideLabel={t("common.hidePassword")}
                       required
                       minLength={8}
                       placeholder={t("admin.passwordPlaceholder")}

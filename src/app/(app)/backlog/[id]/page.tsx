@@ -8,7 +8,10 @@ import { IssueChat } from "@/components/issue-chat";
 import { canChat } from "@/lib/permissions";
 import { ServiceError } from "@/lib/services/errors";
 import { getBacklogItem, listProjectEpics } from "@/lib/services/backlog";
-import { listFunctionalRequirementsForBacklogItem } from "@/lib/services/functional-requirements";
+import {
+  listFunctionalRequirements,
+  listFunctionalRequirementsForBacklogItem,
+} from "@/lib/services/functional-requirements";
 import { listActiveUsersForTicket } from "@/lib/services/ticket-users";
 import {
   listThreadMessages,
@@ -47,11 +50,21 @@ async function BacklogItemContent({
     throw error;
   }
 
-  const [{ epics }, users, linkedRequirements] = await Promise.all([
+  const [{ epics }, users, linkedRequirements, reqResult] = await Promise.all([
     listProjectEpics(item.projectId),
     listActiveUsersForTicket(),
     listFunctionalRequirementsForBacklogItem(item.id),
+    item.kind === "PBI"
+      ? listFunctionalRequirements(item.projectId)
+      : Promise.resolve({ requirements: [] }),
   ]);
+
+  const projectRequirements = reqResult.requirements.map((r) => ({
+    id: r.id,
+    funcReqId: r.funcReqId,
+    title: r.title,
+    pageModule: r.pageModule,
+  }));
 
   return (
     <BacklogDetailClient
@@ -59,6 +72,7 @@ async function BacklogItemContent({
       epics={epics}
       users={users}
       linkedRequirements={linkedRequirements}
+      projectRequirements={projectRequirements}
       userId={user.id}
       userRole={user.role as AppRole}
       chatSlot={

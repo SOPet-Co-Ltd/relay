@@ -7,7 +7,6 @@ import {
   Link2,
   Pencil,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +16,7 @@ import { ProjectSubNav } from "@/components/project-sub-nav";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -59,9 +60,27 @@ const REACH_VALUES = [
 
 const EMOTION_VALUES = ["CALM", "MILD_UPSET", "ANGRY", "CRITICAL"] as const;
 
+export type PbiOption = {
+  id: string;
+  code: string;
+  title: string;
+  kind: string;
+  status: string;
+  functionalRequirementId: string | null;
+};
+
+export type PhaseOption = {
+  id: string;
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+};
+
 export type FunctionalRequirementItem = {
   id: string;
   seq: number;
+  phaseId?: string | null;
+  phase?: PhaseOption | null;
   funcReqId: string;
   workItemType: string;
   pageModule: string;
@@ -75,32 +94,18 @@ export type FunctionalRequirementItem = {
   affectedEmotion: (typeof EMOTION_VALUES)[number] | null;
   screenshotUrls: string[];
   wireframeUrls: string[];
-  backlogItemId: string | null;
   createdAt: string;
   updatedAt: string;
   requestBy: { id: string; name: string; username: string } | null;
   recordBy: { id: string; name: string; username: string };
-  backlogItem: {
-    id: string;
-    code: string;
-    title: string;
-    kind: string;
-    status: string;
-  } | null;
-};
-
-export type PbiOption = {
-  id: string;
-  code: string;
-  title: string;
-  kind: string;
-  status: string;
+  backlogItems: PbiOption[];
 };
 
 export function RequirementsListClient({
   project,
   requirements,
   pbis,
+  phases = [],
   users,
   currentUserId,
   canManage,
@@ -108,6 +113,7 @@ export function RequirementsListClient({
   project: { id: string; key: string; name: string; status: string };
   requirements: FunctionalRequirementItem[];
   pbis: PbiOption[];
+  phases?: PhaseOption[];
   users: TicketUserOption[];
   currentUserId: string;
   canManage: boolean;
@@ -139,7 +145,15 @@ export function RequirementsListClient({
   const [affectedEmotion, setAffectedEmotion] = useState("");
   const [screenshotUrls, setScreenshotUrls] = useState<string[]>([""]);
   const [wireframeUrls, setWireframeUrls] = useState<string[]>([""]);
-  const [backlogItemId, setBacklogItemId] = useState("");
+  const [phaseId, setPhaseId] = useState("");
+  const [backlogItemIds, setBacklogItemIds] = useState<string[]>([]);
+  const [pbiSearch, setPbiSearch] = useState("");
+
+  function togglePbi(id: string) {
+    setBacklogItemIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
 
   function openCreate() {
     setEditing(null);
@@ -157,7 +171,9 @@ export function RequirementsListClient({
     setAffectedEmotion("");
     setScreenshotUrls([""]);
     setWireframeUrls([""]);
-    setBacklogItemId("");
+    setPhaseId("");
+    setBacklogItemIds([]);
+    setPbiSearch("");
     setDialogOpen(true);
   }
 
@@ -179,12 +195,14 @@ export function RequirementsListClient({
       row.screenshotUrls.length > 0 ? row.screenshotUrls : [""],
     );
     setWireframeUrls(row.wireframeUrls.length > 0 ? row.wireframeUrls : [""]);
-    setBacklogItemId(row.backlogItemId ?? "");
+    setPhaseId(row.phaseId ?? "");
+    setBacklogItemIds(row.backlogItems.map((b) => b.id));
+    setPbiSearch("");
     setDialogOpen(true);
   }
 
   const summary = useMemo(() => {
-    const linked = requirements.filter((r) => Boolean(r.backlogItemId)).length;
+    const linked = requirements.filter((r) => r.backlogItems.length > 0).length;
     return {
       total: requirements.length,
       linked,
@@ -195,17 +213,39 @@ export function RequirementsListClient({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return requirements.filter((r) => {
-      if (filter === "linked" && !r.backlogItemId) return false;
-      if (filter === "unlinked" && r.backlogItemId) return false;
+      if (filter === "linked" && r.backlogItems.length === 0) return false;
+      if (filter === "unlinked" && r.backlogItems.length > 0) return false;
       if (!q) return true;
       return (
         r.funcReqId.toLowerCase().includes(q) ||
         r.title.toLowerCase().includes(q) ||
         r.pageModule.toLowerCase().includes(q) ||
-        (r.backlogItem?.code.toLowerCase().includes(q) ?? false)
+        r.backlogItems.some(
+          (b) =>
+            b.code.toLowerCase().includes(q) ||
+            b.title.toLowerCase().includes(q),
+        )
       );
     });
   }, [requirements, filter, search]);
+
+  const filteredPbis = useMemo(() => {
+    const q = pbiSearch.trim().toLowerCase();
+    if (!q) return pbis;
+    return pbis.filter(
+      (pbi) =>
+        pbi.code.toLowerCase().includes(q) ||
+        pbi.title.toLowerCase().includes(q),
+    );
+  }, [pbis, pbiSearch]);
+
+  const frCodeById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of requirements) {
+      map.set(r.id, r.funcReqId);
+    }
+    return map;
+  }, [requirements]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -227,7 +267,8 @@ export function RequirementsListClient({
       affectedEmotion: affectedEmotion || null,
       screenshotUrls: cleanMediaUrls(screenshotUrls),
       wireframeUrls: cleanMediaUrls(wireframeUrls),
-      backlogItemId: backlogItemId || null,
+      phaseId: phaseId || null,
+      backlogItemIds,
     };
 
     try {
@@ -381,19 +422,15 @@ export function RequirementsListClient({
           })}
         </div>
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
-            aria-hidden="true"
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("requirements.searchPlaceholder")}
-            aria-label={t("requirements.searchPlaceholder")}
-            className="h-8 w-[240px] bg-[var(--panel)] pl-8 text-[13px]"
-          />
-        </div>
+        <SearchInput
+          size="sm"
+          value={search}
+          onValueChange={setSearch}
+          placeholder={t("requirements.searchPlaceholder")}
+          aria-label={t("requirements.searchPlaceholder")}
+          clearLabel={t("issues.clearSearch")}
+          wrapperClassName="w-[240px] bg-[var(--panel)]"
+        />
       </div>
 
       {/* Requirements table */}
@@ -470,6 +507,14 @@ export function RequirementsListClient({
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
                       <FileText className="h-3 w-3" aria-hidden="true" />
                       <span>{row.workItemType}</span>
+                      {row.phase ? (
+                        <HoverPrefetchLink
+                          href={`/projects/${project.id}/phases`}
+                          className="rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink)] hover:text-[var(--primary)] hover:underline"
+                        >
+                          {row.phase.name}
+                        </HoverPrefetchLink>
+                      ) : null}
                       <span>· {row.createdAt.slice(0, 10)}</span>
                     </div>
                   </td>
@@ -481,15 +526,21 @@ export function RequirementsListClient({
                       ? t(`tickets.affectedAudience.${row.affectedAudience}_label`)
                       : "—"}
                   </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">
-                    {row.backlogItem ? (
-                      <HoverPrefetchLink
-                        href={`/backlog/${row.backlogItem.id}`}
-                        className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--primary)] hover:underline"
-                      >
-                        <Link2 className="h-3 w-3" aria-hidden="true" />
-                        {row.backlogItem.code}
-                      </HoverPrefetchLink>
+                  <td className="px-3 py-2.5">
+                    {row.backlogItems.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {row.backlogItems.map((pbi) => (
+                          <HoverPrefetchLink
+                            key={pbi.id}
+                            href={`/backlog/${pbi.id}`}
+                            title={pbi.title}
+                            className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap text-[var(--primary)] hover:underline"
+                          >
+                            <Link2 className="h-3 w-3" aria-hidden="true" />
+                            {pbi.code}
+                          </HoverPrefetchLink>
+                        ))}
+                      </div>
                     ) : (
                       <Badge className="text-[11px] text-[var(--muted)]">
                         {t("requirements.noPbi")}
@@ -762,29 +813,90 @@ export function RequirementsListClient({
                     {t("requirements.sectionLinks")}
                   </legend>
                   <div className="space-y-1.5">
-                    <Label htmlFor="fr-pbi">
-                      {t("requirements.fieldLinkedPbi")}
+                    <Label htmlFor="fr-phase">
+                      {t("requirements.fieldPhase")}
                     </Label>
                     <Select
-                      value={backlogItemId || NONE}
-                      onValueChange={(v) =>
-                        setBacklogItemId(v === NONE ? "" : v)
-                      }
+                      value={phaseId || NONE}
+                      onValueChange={(v) => setPhaseId(v === NONE ? "" : v)}
                     >
-                      <SelectTrigger id="fr-pbi">
+                      <SelectTrigger id="fr-phase">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value={NONE}>
-                          {t("requirements.noPbi")}
+                          {t("requirements.noneSelected")}
                         </SelectItem>
-                        {pbis.map((pbi) => (
-                          <SelectItem key={pbi.id} value={pbi.id}>
-                            {pbi.code} · {pbi.title}
+                        {phases.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                            {p.startDate && p.endDate
+                              ? ` (${p.startDate} – ${p.endDate})`
+                              : ""}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="fr-pbi-search">
+                        {t("requirements.fieldLinkedPbi")}
+                      </Label>
+                      {backlogItemIds.length > 0 ? (
+                        <span className="text-[11px] font-medium text-[var(--primary)]">
+                          {backlogItemIds.length}
+                        </span>
+                      ) : null}
+                    </div>
+                    {pbis.length === 0 ? (
+                      <p className="text-[12px] text-[var(--muted)]">
+                        {t("requirements.noPbi")}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        <SearchInput
+                          id="fr-pbi-search"
+                          size="sm"
+                          value={pbiSearch}
+                          onValueChange={setPbiSearch}
+                          placeholder={t("requirements.searchPbiPlaceholder")}
+                          aria-label={t("requirements.searchPbiPlaceholder")}
+                          clearLabel={t("issues.clearSearch")}
+                        />
+                        <ul className="max-h-48 divide-y divide-[var(--border)] overflow-y-auto rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)]">
+                          {filteredPbis.map((pbi) => {
+                            const checked = backlogItemIds.includes(pbi.id);
+                            const otherFrCode =
+                              pbi.functionalRequirementId &&
+                              pbi.functionalRequirementId !== editing?.id
+                                ? frCodeById.get(pbi.functionalRequirementId)
+                                : null;
+                            return (
+                              <li key={pbi.id}>
+                                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] transition-colors hover:bg-[var(--hover)]">
+                                  <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={() => togglePbi(pbi.id)}
+                                  />
+                                  <span className="font-mono text-[11px] font-semibold whitespace-nowrap text-[var(--primary)]">
+                                    {pbi.code}
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate text-[var(--ink)]">
+                                    {pbi.title}
+                                  </span>
+                                  {otherFrCode ? (
+                                    <span className="shrink-0 font-mono text-[10px] text-[var(--muted)]">
+                                      {otherFrCode}
+                                    </span>
+                                  ) : null}
+                                </label>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                   <MediaUrlsField
                     urls={screenshotUrls}

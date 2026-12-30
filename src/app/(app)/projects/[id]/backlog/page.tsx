@@ -5,6 +5,7 @@ import { BacklogListClient } from "@/features/backlog/backlog-list-client";
 import type { BacklogListItem } from "@/features/backlog/backlog-types";
 import { PageLoading } from "@/components/page-loading";
 import {
+  DEFAULT_BACKLOG_GROUP_BY,
   parseBacklogGroupBy,
   parseBacklogLaneBy,
   parseBacklogPlanningFilter,
@@ -25,6 +26,8 @@ type SearchParams = Promise<{
   planning?: string;
   epic?: string;
   release?: string;
+  fr?: string;
+  phase?: string;
   status?: string;
   severity?: string;
   assignee?: string;
@@ -76,7 +79,7 @@ async function BacklogContent({
   const sp = await searchParams;
   const kind = sp.kind === "PBI" || sp.kind === "BUG" ? sp.kind : undefined;
   const view = parseBacklogView(sp.view);
-  const groupBy = parseBacklogGroupBy(sp.groupBy);
+  const groupBy = parseBacklogGroupBy(sp.groupBy, DEFAULT_BACKLOG_GROUP_BY);
   const sort = parseBacklogSort(sp.sort);
   const laneBy = parseBacklogLaneBy(sp.laneBy);
   const explicitPlanning = parseBacklogPlanningFilter(sp.planning);
@@ -94,6 +97,8 @@ async function BacklogContent({
         planning: effectivePlanning,
         epicId: sp.epic,
         release: sp.release,
+        fr: sp.fr,
+        phase: sp.phase,
         status: sp.status,
         severity: sp.severity,
         assignee: sp.assignee,
@@ -127,10 +132,14 @@ async function BacklogContent({
       releases={result.releases}
       sprints={result.sprints}
       assignees={result.assignees}
+      requirements={result.requirements}
+      phases={result.phases}
       kindFilter={kind ?? "all"}
       planningFilter={explicitPlanning ?? ""}
       epicFilter={sp.epic ?? ""}
       releaseFilter={sp.release ?? ""}
+      frFilter={sp.fr ?? ""}
+      phaseFilter={sp.phase ?? ""}
       statusFilter={sp.status ?? ""}
       severityFilter={sp.severity ?? ""}
       assigneeFilter={sp.assignee ?? ""}

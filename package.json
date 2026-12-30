@@ -10,7 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:components",
-    "test:unit": "node --import tsx --test src/lib/**/*.test.ts",
+    "test:unit": "node --import tsx --test 'src/lib/**/*.test.ts'",
     "test:components": "vitest run",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

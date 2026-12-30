@@ -10,6 +10,7 @@ import { applyAppearance } from "@/components/theme-sync";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   SegmentedControl,
@@ -839,12 +840,13 @@ export function SettingsClient({
                 label={t("settings.currentPassword")}
                 htmlFor="current-password"
               >
-                <Input
+                <PasswordInput
                   id="current-password"
-                  type="password"
                   autoComplete="current-password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
+                  showLabel={t("common.showPassword")}
+                  hideLabel={t("common.hidePassword")}
                   required
                   placeholder={t("settings.currentPasswordPlaceholder")}
                 />
@@ -855,13 +857,14 @@ export function SettingsClient({
                 description={t("settings.passwordMinHint")}
                 htmlFor="new-password"
               >
-                <Input
+                <PasswordInput
                   id="new-password"
-                  type="password"
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   aria-invalid={passwordTooShort}
+                  showLabel={t("common.showPassword")}
+                  hideLabel={t("common.hidePassword")}
                   required
                   minLength={8}
                   placeholder={t("settings.newPasswordPlaceholder")}
@@ -872,13 +875,14 @@ export function SettingsClient({
                 label={t("settings.confirmPassword")}
                 htmlFor="confirm-password"
               >
-                <Input
+                <PasswordInput
                   id="confirm-password"
-                  type="password"
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   aria-invalid={passwordMismatch}
+                  showLabel={t("common.showPassword")}
+                  hideLabel={t("common.hidePassword")}
                   required
                   minLength={8}
                   placeholder={t("settings.confirmPasswordPlaceholder")}

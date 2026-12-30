@@ -9,7 +9,7 @@ import { ProjectSubNav } from "@/components/project-sub-nav";
 import { StatusBadge } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
@@ -69,6 +69,11 @@ export function TicketsListClient({
   const { locale } = useLocale();
   const dateLocale = locale === "th" ? th : enUS;
   const [searchText, setSearchText] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
+  if (prevQuery !== query) {
+    setPrevQuery(query);
+    setSearchText(query);
+  }
 
   const filters: Array<{ key: FilterKey; label: string }> = [
     { key: "all", label: t("tickets.filterAll") },
@@ -145,11 +150,17 @@ export function TicketsListClient({
             </Select>
           ) : null}
           <form onSubmit={onSearchSubmit} className="flex items-center gap-1.5">
-            <Input
+            <SearchInput
+              size="sm"
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              onValueChange={setSearchText}
+              onClear={() => {
+                if (query) router.push(hrefForFilter(filter, projectId, ""));
+              }}
               placeholder={t("tickets.searchPlaceholder")}
-              className="h-8 w-[200px] text-[13px]"
+              aria-label={t("tickets.searchPlaceholder")}
+              clearLabel={t("issues.clearSearch")}
+              wrapperClassName="w-[210px]"
             />
             <Button type="submit" variant="secondary" size="sm">
               {t("common.search")}

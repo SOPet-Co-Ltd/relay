@@ -67,6 +67,9 @@ export const ACTIVITY_ACTIONS = [
   "functional_requirement.create",
   "functional_requirement.update",
   "functional_requirement.delete",
+  "phase.create",
+  "phase.update",
+  "phase.delete",
 ] as const;
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];

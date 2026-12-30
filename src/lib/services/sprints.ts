@@ -29,7 +29,9 @@ import {
   assertSprintTransition,
   canAssignItemsToSprint,
   closeSprintItemPatches,
+  isSprintWorkComplete,
   SprintRuleError,
+  type CloseSprintItemPatch,
   type SprintState,
   type UnfinishedDisposition,
 } from "@/lib/sprint-rules";
@@ -46,6 +48,11 @@ import {
   sprintEndFromStart,
   type SprintCadence,
 } from "@/lib/sprint-schedule";
+import {
+  DEFAULT_SPRINT_SORT,
+  sortSprints,
+  type SprintSort,
+} from "@/lib/sprint-sort";
 import { getCurrentWorkspace } from "@/lib/workspace";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
@@ -53,13 +60,25 @@ import type {
   sprintCadenceSchema,
   sprintCloseSchema,
   sprintCreateSchema,
+  sprintStartSchema,
   sprintUpdateSchema,
 } from "@/lib/validators";
 
 type SprintCreateInput = z.infer<typeof sprintCreateSchema>;
 type SprintUpdateInput = z.infer<typeof sprintUpdateSchema>;
 type SprintCloseInput = z.infer<typeof sprintCloseSchema>;
+type SprintStartInput = z.infer<typeof sprintStartSchema>;
 type SprintCadenceInput = z.infer<typeof sprintCadenceSchema>;
+
+export type ActiveSprintConflictSummary = {
+  id: string;
+  name: string;
+  startDate: string | null;
+  endDate: string | null;
+  itemCount: number;
+  doneCount: number;
+  unfinishedCount: number;
+};
 
 const itemSelect = {
   id: true,
@@ -295,9 +314,115 @@ async function findActiveSprintId(projectId: string, excludeId?: string) {
   return active?.id ?? null;
 }
 
+export async function getActiveSprintSummary(
+  projectId: string,
+  excludeSprintId?: string,
+): Promise<ActiveSprintConflictSummary | null> {
+  const active = await prisma.sprint.findFirst({
+    where: {
+      projectId,
+      state: "ACTIVE",
+      ...(excludeSprintId ? { id: { not: excludeSprintId } } : {}),
+    },
+    select: {
+      id: true,
+      name: true,
+      startDate: true,
+      endDate: true,
+    },
+  });
+  if (!active) return null;
+
+  const items = await prisma.backlogItem.findMany({
+    where: { sprintId: active.id },
+    select: {
+      id: true,
+      tasks: {
+        where: { sprintId: active.id },
+        select: { status: true },
+      },
+    },
+  });
+  const doneCount = items.filter((item) =>
+    isSprintWorkComplete(item.tasks.map((task) => task.status)),
+  ).length;
+
+  return {
+    id: active.id,
+    name: active.name,
+    startDate: formatCalendarDateString(active.startDate),
+    endDate: formatCalendarDateString(active.endDate),
+    itemCount: items.length,
+    doneCount,
+    unfinishedCount: items.length - doneCount,
+  };
+}
+
+export async function getActiveSprintSummaryForSprintId(
+  sprintId: string,
+): Promise<ActiveSprintConflictSummary | null> {
+  const workspace = await getCurrentWorkspace();
+  const sprint = await prisma.sprint.findFirst({
+    where: { id: sprintId, project: { workspaceId: workspace.id } },
+    select: { id: true, projectId: true },
+  });
+  if (!sprint) return null;
+  return getActiveSprintSummary(sprint.projectId, sprint.id);
+}
+
+async function closeSprintInTx(
+  tx: Prisma.TransactionClient,
+  closingSprintId: string,
+  patches: CloseSprintItemPatch[],
+  unfinishedIds: string[],
+) {
+  const groups = new Map<
+    string,
+    { sprintId: string | null; sprintCompletedId: string | null; ids: string[] }
+  >();
+  for (const patch of patches) {
+    const key = `${patch.sprintId ?? ""}|${patch.sprintCompletedId ?? ""}`;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        sprintId: patch.sprintId,
+        sprintCompletedId: patch.sprintCompletedId,
+        ids: [],
+      };
+      groups.set(key, group);
+    }
+    group.ids.push(patch.id);
+  }
+  await Promise.all(
+    [...groups.values()].map((group) =>
+      tx.backlogItem.updateMany({
+        where: { id: { in: group.ids } },
+        data: {
+          sprintId: group.sprintId,
+          sprintCompletedId: group.sprintCompletedId,
+        },
+      }),
+    ),
+  );
+  if (unfinishedIds.length > 0) {
+    await tx.task.updateMany({
+      where: {
+        sprintId: closingSprintId,
+        backlogItemId: { in: unfinishedIds },
+        status: { in: [...ACTIVE_TASK_STATUSES] },
+      },
+      data: { status: "CANCELLED" },
+    });
+  }
+  await tx.sprint.update({
+    where: { id: closingSprintId },
+    data: { state: "CLOSED" },
+  });
+}
+
 export async function listProjectSprints(
   projectId: string,
-  filters: { state?: SprintState },
+  filters: { state?: SprintState; sort?: SprintSort },
 ) {
   const project = await getProject(projectId);
   const cadence = cadenceFromProject(project);
@@ -316,7 +441,7 @@ export async function listProjectSprints(
   const [sprints, last] = await Promise.all([
     prisma.sprint.findMany({
       where,
-      orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ startDate: "asc" }, { number: "asc" }],
       include: {
         _count: { select: { backlogItems: true } },
       },
@@ -346,10 +471,13 @@ export async function listProjectSprints(
       horizonEndDate: formatCalendarDateString(defaults.endDate),
       repeatEveryDays: defaults.repeatEveryDays,
     },
-    sprints: sprints.map(({ _count, ...sprint }) => ({
-      ...serializeSprint(sprint),
-      itemCount: _count.backlogItems,
-    })),
+    sprints: sortSprints(
+      sprints.map(({ _count, ...sprint }) => ({
+        ...serializeSprint(sprint),
+        itemCount: _count.backlogItems,
+      })),
+      filters.sort ?? DEFAULT_SPRINT_SORT,
+    ),
   };
 }
 
@@ -501,6 +629,7 @@ export async function getSprint(id: string) {
       startDate: formatCalendarDateString(row.startDate),
       endDate: formatCalendarDateString(row.endDate),
     })),
+    activeSprint: await getActiveSprintSummary(sprint.projectId, sprint.id),
   };
 }
 
@@ -623,7 +752,11 @@ export async function updateSprint(
   return serializeSprint(sprint);
 }
 
-export async function startSprint(user: SessionUser, id: string) {
+export async function startSprint(
+  user: SessionUser,
+  id: string,
+  input?: SprintStartInput,
+) {
   requirePlanner(user);
   const existing = await getSprintRow(id);
   assertProjectAcceptsWrites(existing.project);
@@ -633,18 +766,140 @@ export async function startSprint(user: SessionUser, id: string) {
     wrapRule(error);
   }
   const activeId = await findActiveSprintId(existing.projectId);
+  const shouldSwitch =
+    Boolean(input?.closeActiveSprint) &&
+    activeId != null &&
+    activeId !== existing.id;
+
+  if (!shouldSwitch) {
+    try {
+      assertCanActivateSprint(activeId, existing.id);
+    } catch (error) {
+      wrapRule(error);
+    }
+    try {
+      const sprint = await prisma.sprint.update({
+        where: { id },
+        data: { state: "ACTIVE" },
+        include: {
+          project: { select: { id: true, key: true, name: true, status: true } },
+        },
+      });
+      await recordActivity({
+        actorId: user.id,
+        action: "sprint.start",
+        targetType: "sprint",
+        targetId: sprint.id,
+        summary: `Started sprint “${sprint.name}”`,
+      });
+      revalidateSprintCaches(existing.projectId, sprint.id);
+      return serializeSprint(sprint);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new ServiceError("Project already has an active sprint", 409);
+      }
+      throw error;
+    }
+  }
+
+  // Atomic close of previous ACTIVE sprint + start of this PLANNED sprint
+  const activeRow = await prisma.sprint.findUnique({
+    where: { id: activeId },
+    select: { id: true, name: true, state: true, projectId: true },
+  });
+  if (!activeRow) {
+    throw new ServiceError("Active sprint not found", 404);
+  }
   try {
-    assertCanActivateSprint(activeId, existing.id);
+    assertSprintTransition(activeRow.state, "CLOSED");
   } catch (error) {
     wrapRule(error);
   }
+
+  const unfinished: UnfinishedDisposition =
+    input?.unfinished === "backlog"
+      ? { kind: "backlog" }
+      : {
+          kind: "planned_sprint",
+          targetSprintId: input?.targetSprintId ?? existing.id,
+        };
+
+  let target: {
+    id: string;
+    state: SprintState;
+    projectId: string;
+  } | null = null;
+  if (unfinished.kind === "planned_sprint") {
+    if (unfinished.targetSprintId === existing.id) {
+      target = {
+        id: existing.id,
+        state: existing.state,
+        projectId: existing.projectId,
+      };
+    } else {
+      target = await prisma.sprint.findFirst({
+        where: {
+          id: unfinished.targetSprintId,
+          project: { workspaceId: (await getCurrentWorkspace()).id },
+        },
+        select: { id: true, state: true, projectId: true },
+      });
+    }
+  }
   try {
-    const sprint = await prisma.sprint.update({
-      where: { id },
-      data: { state: "ACTIVE" },
-      include: {
-        project: { select: { id: true, key: true, name: true, status: true } },
+    assertCloseDisposition(
+      unfinished,
+      target,
+      activeRow.projectId,
+      activeRow.id,
+    );
+  } catch (error) {
+    wrapRule(error);
+  }
+
+  const activeItems = await prisma.backlogItem.findMany({
+    where: { sprintId: activeRow.id },
+    select: {
+      id: true,
+      tasks: {
+        where: { sprintId: activeRow.id },
+        select: { status: true },
       },
+    },
+  });
+  const patches = closeSprintItemPatches(
+    activeItems.map((item) => ({
+      id: item.id,
+      taskStatuses: item.tasks.map((task) => task.status),
+    })),
+    activeRow.id,
+    unfinished,
+  );
+  const unfinishedIds = patches
+    .filter((patch) => patch.sprintCompletedId == null)
+    .map((patch) => patch.id);
+
+  try {
+    const sprint = await prisma.$transaction(async (tx) => {
+      await closeSprintInTx(tx, activeRow.id, patches, unfinishedIds);
+      return tx.sprint.update({
+        where: { id: existing.id },
+        data: { state: "ACTIVE" },
+        include: {
+          project: { select: { id: true, key: true, name: true, status: true } },
+        },
+      });
+    });
+
+    await recordActivity({
+      actorId: user.id,
+      action: "sprint.close",
+      targetType: "sprint",
+      targetId: activeRow.id,
+      summary: `Closed sprint “${activeRow.name}”`,
     });
     await recordActivity({
       actorId: user.id,
@@ -653,8 +908,12 @@ export async function startSprint(user: SessionUser, id: string) {
       targetId: sprint.id,
       summary: `Started sprint “${sprint.name}”`,
     });
+    revalidateSprintCaches(existing.projectId, activeRow.id);
     revalidateSprintCaches(existing.projectId, sprint.id);
-    return serializeSprint(sprint);
+    return {
+      ...serializeSprint(sprint),
+      closedPreviousSprint: { id: activeRow.id, name: activeRow.name },
+    };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -735,48 +994,7 @@ export async function closeSprint(
     .map((patch) => patch.id);
 
   await prisma.$transaction(async (tx) => {
-    const groups = new Map<
-      string,
-      { sprintId: string | null; sprintCompletedId: string | null; ids: string[] }
-    >();
-    for (const patch of patches) {
-      const key = `${patch.sprintId ?? ""}|${patch.sprintCompletedId ?? ""}`;
-      let group = groups.get(key);
-      if (!group) {
-        group = {
-          sprintId: patch.sprintId,
-          sprintCompletedId: patch.sprintCompletedId,
-          ids: [],
-        };
-        groups.set(key, group);
-      }
-      group.ids.push(patch.id);
-    }
-    await Promise.all(
-      [...groups.values()].map((group) =>
-        tx.backlogItem.updateMany({
-          where: { id: { in: group.ids } },
-          data: {
-            sprintId: group.sprintId,
-            sprintCompletedId: group.sprintCompletedId,
-          },
-        }),
-      ),
-    );
-    if (unfinishedIds.length > 0) {
-      await tx.task.updateMany({
-        where: {
-          sprintId: existing.id,
-          backlogItemId: { in: unfinishedIds },
-          status: { in: [...ACTIVE_TASK_STATUSES] },
-        },
-        data: { status: "CANCELLED" },
-      });
-    }
-    await tx.sprint.update({
-      where: { id: existing.id },
-      data: { state: "CLOSED" },
-    });
+    await closeSprintInTx(tx, existing.id, patches, unfinishedIds);
   });
   await recordActivity({
     actorId: user.id,

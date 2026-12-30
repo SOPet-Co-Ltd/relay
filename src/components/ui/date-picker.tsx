@@ -104,7 +104,10 @@ export function DatePicker({
               selected ? "text-[var(--ink)]" : "text-[var(--muted)]",
             )}
           >
-            <CalendarDays className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+            <CalendarDays
+              className="h-4 w-4 shrink-0 text-[var(--muted)]"
+              aria-hidden="true"
+            />
             <span className="min-w-0 flex-1 truncate whitespace-nowrap">
               {display}
             </span>
@@ -113,12 +116,12 @@ export function DatePicker({
         {clearable && selected ? (
           <button
             type="button"
-            className="inline-flex h-[var(--control-h)] w-[var(--control-h)] shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-strong)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+            className="inline-flex h-[var(--control-h)] w-[var(--control-h)] shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-strong)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25"
             onClick={() => onChange("")}
             disabled={disabled}
             aria-label={t("common.clearDate")}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -127,7 +130,7 @@ export function DatePicker({
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-50 w-[288px] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
+          className="pointer-events-auto z-[90] w-[288px] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <Button
@@ -140,7 +143,11 @@ export function DatePicker({
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <p className="text-sm font-semibold text-[var(--ink)]">
+            <p
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-sm font-semibold text-[var(--ink)]"
+            >
               {format(month, "MMMM yyyy", { locale: dateLocale })}
             </p>
             <Button
@@ -175,8 +182,13 @@ export function DatePicker({
                 <button
                   key={day.toISOString()}
                   type="button"
+                  aria-label={format(day, "d MMMM yyyy", {
+                    locale: dateLocale,
+                  })}
+                  aria-pressed={isSelected}
+                  aria-current={isToday ? "date" : undefined}
                   className={cn(
-                    "flex h-8 items-center justify-center rounded-[var(--radius-chip)] text-sm transition-colors",
+                    "flex h-8 items-center justify-center rounded-[var(--radius-chip)] text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]",
                     inMonth ? "text-[var(--ink)]" : "text-[var(--muted)]/50",
                     isSelected
                       ? "bg-[var(--primary)] text-[var(--primary-fg)]"
@@ -199,7 +211,7 @@ export function DatePicker({
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
             <button
               type="button"
-              className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+              className="rounded-[var(--radius-chip)] text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25"
               onClick={() => {
                 const today = new Date();
                 onChange(format(today, "yyyy-MM-dd"));
@@ -212,7 +224,7 @@ export function DatePicker({
             {clearable ? (
               <button
                 type="button"
-                className="text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                className="rounded-[var(--radius-chip)] text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25"
                 onClick={() => {
                   onChange("");
                   setOpen(false);

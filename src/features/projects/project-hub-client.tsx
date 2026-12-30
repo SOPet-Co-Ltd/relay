@@ -193,8 +193,8 @@ export function ProjectHubClient({
     ...(canSee("backlog")
       ? [
           {
-            href: `/projects/${project.id}/requirements`,
-            label: t("requirements.title"),
+            href: `/projects/${project.id}/phases`,
+            label: t("nav.planning"),
             hint: t("projects.toolRequirementsHint"),
             icon: FileText,
           },

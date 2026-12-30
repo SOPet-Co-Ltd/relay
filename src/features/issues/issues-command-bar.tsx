@@ -10,9 +10,8 @@ import {
   type SetStateAction,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -260,29 +259,15 @@ export function IssuesCommandBar({
                   </SegmentedControlItem>
                 ))}
             </SegmentedControl>
-            <form onSubmit={onSearch} className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-              <Input
-                type="search"
+            <form onSubmit={onSearch} className="min-w-0 flex-1">
+              <SearchInput
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onValueChange={setQ}
+                onClear={() => pushFilters({ q: undefined })}
                 placeholder={t("issues.searchPlaceholder")}
                 aria-label={t("issues.searchPlaceholder")}
-                className="pl-9 pr-9"
+                clearLabel={t("issues.clearSearch")}
               />
-              {q.trim() ? (
-                <button
-                  type="button"
-                  className="absolute right-2 top-1/2 flex h-8 w-8 min-h-8 min-w-8 -translate-y-1/2 items-center justify-center rounded-md text-[var(--muted)] transition-colors hover:text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25"
-                  aria-label={t("issues.clearSearch")}
-                  onClick={() => {
-                    setQ("");
-                    pushFilters({ q: undefined });
-                  }}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              ) : null}
             </form>
           </div>
         </fieldset>
