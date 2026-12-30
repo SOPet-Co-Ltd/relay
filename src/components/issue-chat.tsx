@@ -199,7 +199,7 @@ export function IssueChat({
   }
 
   return (
-    <div className="flex h-[min(32rem,calc(100dvh-11rem))] min-h-[18rem] flex-col overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-raised)]">
+    <div className="flex h-[min(32rem,calc(100dvh-11rem))] min-h-[18rem] flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)]">
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/50 px-3 py-3 sm:px-4">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-[var(--ink)]">
@@ -252,8 +252,8 @@ export function IssueChat({
                   className={cn(
                     "min-w-0 max-w-[min(85%,24rem)] px-3.5 py-2.5 text-sm",
                     mine
-                      ? "rounded-[1.5rem] rounded-br-md bg-[var(--primary)] text-[var(--primary-fg)]"
-                      : "rounded-[1.5rem] rounded-bl-md bg-[var(--surface)] text-[var(--ink)] ring-1 ring-[var(--border)]",
+                      ? "rounded-[var(--radius-panel)] rounded-br-[var(--radius-chip)] bg-[var(--primary)] text-[var(--primary-fg)]"
+                      : "rounded-[var(--radius-panel)] rounded-bl-[var(--radius-chip)] bg-[var(--surface)] text-[var(--ink)] ring-1 ring-[var(--border)]",
                   )}
                 >
                   <p

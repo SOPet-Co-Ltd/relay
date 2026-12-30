@@ -135,7 +135,7 @@ export function IssueSearchSelect({
   return (
     <div ref={rootRef} className="relative">
       {showSelected ? (
-        <div className="flex h-[var(--control-h)] min-h-[var(--control-h)] items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3">
+        <div className="flex h-[var(--control-h)] min-h-[var(--control-h)] items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3">
           <button
             type="button"
             className="min-w-0 flex-1 truncate text-left text-sm text-[var(--ink)]"
@@ -181,7 +181,7 @@ export function IssueSearchSelect({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-[var(--border)] bg-[var(--surface-raised)] py-1 shadow-md"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] py-1 shadow-[var(--shadow-overlay)]"
         >
           {loading && options.length === 0 ? (
             <li className="px-3 py-2 text-sm text-[var(--muted)]">

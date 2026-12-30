@@ -23,11 +23,11 @@ export function PageHeader({
     >
       <div className="min-w-0 space-y-1">
         {eyebrow ? (
-          <p className="inline-flex items-center rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium tracking-wide text-[var(--muted)]">
+          <p className="inline-flex items-center rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)]">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-[19px] font-semibold leading-normal tracking-[-0.015em] text-[var(--ink)] [overflow-wrap:anywhere]">
+        <h1 className="text-[17px] font-semibold leading-normal tracking-[-0.015em] text-[var(--ink)] [overflow-wrap:anywhere] sm:text-[19px]">
           {title}
         </h1>
         {description ? (
@@ -37,7 +37,7 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
           {actions}
         </div>
       ) : null}

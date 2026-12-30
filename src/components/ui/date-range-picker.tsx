@@ -198,7 +198,8 @@ export function DateRangePicker({
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="pointer-events-auto z-[90] w-[min(calc(100vw-2rem),576px)] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
+          collisionPadding={8}
+          className="pointer-events-auto z-[90] max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-1.5rem),576px)] overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <Button
@@ -237,8 +238,11 @@ export function DateRangePicker({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {months.map((visibleMonth) => (
-              <div key={visibleMonth.toISOString()}>
+            {months.map((visibleMonth, monthIndex) => (
+              <div
+                key={visibleMonth.toISOString()}
+                className={cn(monthIndex === 1 && "hidden sm:block")}
+              >
                 <p className="mb-2 text-center text-[12px] font-medium text-[var(--muted)] sm:hidden">
                   {format(visibleMonth, "MMMM yyyy", { locale: dateLocale })}
                 </p>

@@ -1430,7 +1430,7 @@ export function TaskDetailClient({
               {t("tasks.noLinkedTestCases")}
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+            <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-panel)] border border-[var(--border)]">
               {task.testCases.map((testCase) => (
                 <li
                   key={testCase.id}

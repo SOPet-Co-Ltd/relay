@@ -155,7 +155,7 @@ export function ProjectSubNav({
     <nav
       aria-label={t("projects.navLabel")}
       className={cn(
-        "-mx-1 flex items-center gap-0.5 overflow-x-auto border-b border-[var(--border)] px-1 md:hidden",
+        "no-scrollbar -mx-3 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-[var(--border)] px-3 [-webkit-overflow-scrolling:touch] sm:-mx-5 sm:px-5 md:hidden",
         className,
       )}
     >
@@ -168,7 +168,7 @@ export function ProjectSubNav({
               href={tab.href}
               aria-current={isCurrent ? "page" : undefined}
               className={cn(
-                "inline-flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-[13px] whitespace-nowrap transition-colors duration-150",
+                "inline-flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-[13px] whitespace-nowrap transition-colors duration-150 [@media(pointer:coarse)]:min-h-11",
                 isCurrent
                   ? "border-[var(--primary)] font-medium text-[var(--primary)]"
                   : "border-transparent text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]",

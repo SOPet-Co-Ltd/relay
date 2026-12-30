@@ -22,7 +22,7 @@ export function FormCardHeader({
   return (
     <div
       className={cn(
-        "border-b border-[var(--border)] bg-[var(--surface)] px-5 py-3.5",
+        "border-b border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 sm:px-5 sm:py-3.5",
         className,
       )}
     >
@@ -52,7 +52,7 @@ export function FormCardBody({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("space-y-5 p-5", className)}>{children}</div>;
+  return <div className={cn("space-y-4 p-3.5 sm:space-y-5 sm:p-5", className)}>{children}</div>;
 }
 
 export function FormCardFooter({
@@ -67,7 +67,7 @@ export function FormCardFooter({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3",
+        "flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 sm:px-5",
         className,
       )}
     >

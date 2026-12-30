@@ -44,7 +44,10 @@ export function ProjectSwitcher({
     >
       <SelectTrigger
         aria-label={t("projects.switcherLabel")}
-        className={className ?? "h-8 w-[190px] text-[13px]"}
+        className={
+          className ??
+          "h-[var(--control-h)] w-full text-[13px] sm:h-8 sm:w-[190px]"
+        }
       >
         <SelectValue />
       </SelectTrigger>

@@ -62,7 +62,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         className={cn(
           "relative flex w-full min-w-0 items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--focus)] focus-within:ring-2 focus-within:ring-[var(--focus)]/25 has-[[aria-invalid=true]]:border-[var(--danger)] has-[[aria-invalid=true]]:focus-within:border-[var(--danger)] has-[[aria-invalid=true]]:focus-within:ring-[var(--danger)]/25",
           isSmall
-            ? "h-8 min-h-8"
+            ? "h-8 min-h-8 [@media(pointer:coarse)]:h-[var(--control-h)] [@media(pointer:coarse)]:min-h-[var(--control-h)]"
             : "h-[var(--control-h)] min-h-[var(--control-h)]",
           disabled && "cursor-not-allowed opacity-50",
           wrapperClassName,
@@ -86,7 +86,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           onKeyDown={handleKeyDown}
           className={cn(
             "h-full w-full min-w-0 flex-1 bg-transparent px-2 text-[var(--ink)] placeholder:text-[var(--muted)] outline-none disabled:cursor-not-allowed",
-            isSmall ? "text-[12px]" : "text-base sm:text-[13px]",
+            isSmall ? "text-base sm:text-[12px]" : "text-base sm:text-[13px]",
             className,
           )}
           {...props}

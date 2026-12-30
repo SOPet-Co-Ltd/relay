@@ -169,7 +169,7 @@ export function EffortTables({ effort }: { effort: EffortAggregate }) {
         <p className="text-sm text-[var(--muted)]">{t("progress.effortEmpty")}</p>
       ) : (
         <>
-          <div className="divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4 sm:divide-y-0">
             <ActionCountTile
               label={t("progress.effortTotal")}
               value={t("progress.effortMinutes", {
@@ -233,7 +233,7 @@ export function TicketIntakeMetricsPanel({
           {t("progress.intakeMetrics.subtitle")}
         </p>
       </div>
-      <div className="divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-6">
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
         <ActionCountTile
           label={t("progress.intakeMetrics.open")}
           value={String(metrics.open)}
@@ -275,7 +275,7 @@ export function TicketIntakeMetricsPanel({
           quiet
         />
       </div>
-      <div className="divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-3 sm:divide-y-0">
         <ActionCountTile
           label={t("progress.intakeMetrics.over3d")}
           value={String(metrics.over3Days)}

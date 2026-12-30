@@ -34,13 +34,13 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed top-1/2 left-1/2 z-[80] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)] p-4 text-[var(--ink)] shadow-[var(--shadow-overlay)] outline-none",
+        "fixed top-1/2 left-1/2 z-[80] max-h-[calc(100dvh-2rem)] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)] p-4 text-[var(--ink)] shadow-[var(--shadow-overlay)] outline-none sm:p-5",
         className,
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute top-3 right-3 rounded-[var(--radius-control)] p-1 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--focus)]">
+      <DialogPrimitive.Close className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] p-1 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--focus)] [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10">
         <X className="h-4 w-4" aria-hidden="true" />
         <span className="sr-only">{t("common.close")}</span>
       </DialogPrimitive.Close>

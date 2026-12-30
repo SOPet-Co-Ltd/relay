@@ -109,14 +109,14 @@ export function TicketsListClient({
         <ProjectSubNav projectId={projectId} active="tickets" />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-col gap-2 border-b border-[var(--border)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
           {filters.map((item) => (
             <HoverPrefetchLink
               key={item.key}
               href={hrefForFilter(item.key, projectId, query)}
               className={cn(
-                "border-b-2 px-2.5 py-2 text-[13px] transition-colors",
+                "shrink-0 whitespace-nowrap border-b-2 px-2.5 py-2 text-[13px] transition-colors [@media(pointer:coarse)]:min-h-11",
                 filter === item.key
                   ? "border-[var(--primary)] font-medium text-[var(--primary)]"
                   : "border-transparent text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]",
@@ -126,7 +126,7 @@ export function TicketsListClient({
             </HoverPrefetchLink>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 pb-1.5">
+        <div className="flex w-full flex-col gap-2 pb-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:pb-1.5">
           {projects.length > 1 ? (
             <Select
               value={projectId || "__all__"}
@@ -137,7 +137,7 @@ export function TicketsListClient({
             >
               <SelectTrigger
                 aria-label={t("tickets.filterProject")}
-                className="h-8 w-[180px] text-[13px]"
+                className="h-[var(--control-h)] w-full text-[13px] sm:h-8 sm:w-[180px]"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -153,7 +153,7 @@ export function TicketsListClient({
               </SelectContent>
             </Select>
           ) : null}
-          <form onSubmit={onSearchSubmit} className="flex items-center gap-1.5">
+          <form onSubmit={onSearchSubmit} className="flex w-full items-center gap-1.5 sm:w-auto">
             <SearchInput
               size="sm"
               value={searchText}
@@ -164,9 +164,9 @@ export function TicketsListClient({
               placeholder={t("tickets.searchPlaceholder")}
               aria-label={t("tickets.searchPlaceholder")}
               clearLabel={t("issues.clearSearch")}
-              wrapperClassName="w-[210px]"
+              wrapperClassName="flex-1 sm:w-[210px] sm:flex-none"
             />
-            <Button type="submit" variant="secondary" size="sm">
+            <Button type="submit" variant="secondary" size="sm" className="shrink-0">
               {t("common.search")}
             </Button>
           </form>
@@ -216,7 +216,7 @@ export function TicketsListClient({
                   key={ticket.id}
                   className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
                 >
-                  <td className="px-3 py-2.5 sm:px-5 lg:px-6">
+                  <td className="px-3 py-2.5 sm:px-4">
                     <HoverPrefetchLink
                       href={`/tickets/${ticket.id}`}
                       className="font-medium text-[var(--ink)] hover:underline"
@@ -261,7 +261,7 @@ export function TicketsListClient({
                   <td className="hidden px-3 py-2.5 text-[var(--muted)] lg:table-cell">
                     {ticket.openedBy.name}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-[var(--muted)] sm:px-5 lg:px-6">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-[var(--muted)] sm:px-4">
                     {formatDistanceToNow(new Date(ticket.updatedAt), {
                       addSuffix: true,
                       locale: dateLocale,

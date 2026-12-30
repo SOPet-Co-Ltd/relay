@@ -8,8 +8,8 @@ export function PageLoading({
   return (
     <div className="space-y-5" aria-busy="true" aria-label={label}>
       <div className="space-y-2">
-        <div className="h-8 w-48 animate-pulse rounded-md bg-[var(--surface)]" />
-        <div className="h-4 w-72 max-w-full animate-pulse rounded-md bg-[var(--surface)]" />
+        <div className="h-8 w-48 animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
+        <div className="h-4 w-72 max-w-full animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
       </div>
       <div className="-mx-3 overflow-hidden border-y border-[var(--border)] sm:-mx-5 lg:-mx-6">
         {Array.from({ length: rows }).map((_, i) => (
@@ -17,9 +17,9 @@ export function PageLoading({
             key={i}
             className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3 last:border-b-0"
           >
-            <div className="h-4 flex-1 animate-pulse rounded bg-[var(--surface)]" />
-            <div className="hidden h-4 w-20 animate-pulse rounded bg-[var(--surface)] sm:block" />
-            <div className="hidden h-4 w-24 animate-pulse rounded bg-[var(--surface)] md:block" />
+            <div className="h-4 flex-1 animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
+            <div className="hidden h-4 w-20 animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)] sm:block" />
+            <div className="hidden h-4 w-24 animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)] md:block" />
           </div>
         ))}
       </div>
@@ -31,20 +31,20 @@ export function DetailLoading() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Loading issue">
       <div className="space-y-2">
-        <div className="h-8 w-2/3 max-w-lg animate-pulse rounded-md bg-[var(--surface)]" />
-        <div className="h-4 w-40 animate-pulse rounded-md bg-[var(--surface)]" />
+        <div className="h-8 w-2/3 max-w-lg animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
+        <div className="h-4 w-40 animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
         <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
-          <div className="h-4 w-full animate-pulse rounded bg-[var(--surface)]" />
-          <div className="h-4 w-5/6 animate-pulse rounded bg-[var(--surface)]" />
-          <div className="h-4 w-4/6 animate-pulse rounded bg-[var(--surface)]" />
+          <div className="h-4 w-full animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
+          <div className="h-4 w-5/6 animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
+          <div className="h-4 w-4/6 animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
           <div className="mt-6 h-40 animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
         </div>
         <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
-          <div className="h-4 w-24 animate-pulse rounded bg-[var(--surface)]" />
-          <div className="h-9 w-full animate-pulse rounded bg-[var(--surface)]" />
-          <div className="h-9 w-full animate-pulse rounded bg-[var(--surface)]" />
+          <div className="h-4 w-24 animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
+          <div className="h-9 w-full animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
+          <div className="h-9 w-full animate-pulse rounded-[var(--radius-chip)] bg-[var(--surface)]" />
         </div>
       </div>
     </div>
@@ -94,7 +94,7 @@ export function ChatLoading() {
         <div className="ml-auto h-12 w-1/2 animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
       </div>
       <div className="border-t border-[var(--border)] p-3">
-        <div className="h-11 w-full animate-pulse rounded-md bg-[var(--surface)]" />
+        <div className="h-11 w-full animate-pulse rounded-[var(--radius-control)] bg-[var(--surface)]" />
       </div>
     </div>
   );

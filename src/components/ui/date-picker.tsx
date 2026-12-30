@@ -130,7 +130,8 @@ export function DatePicker({
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="pointer-events-auto z-[90] w-[288px] rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
+          collisionPadding={8}
+          className="pointer-events-auto z-[90] max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-1.5rem),288px)] overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-3 shadow-[var(--shadow-overlay)] outline-none"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <Button

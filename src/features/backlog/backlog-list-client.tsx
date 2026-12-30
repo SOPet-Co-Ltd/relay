@@ -929,9 +929,9 @@ export function BacklogListClient({
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2 pb-2">
+        <div className="flex w-full flex-wrap items-center gap-2 pb-2 lg:w-auto">
           <nav
-            className="inline-flex items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
+            className="no-scrollbar inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
             aria-label={t("backlog.colPlanning")}
           >
             {planningTabs.map((tab) => {
@@ -1112,7 +1112,7 @@ export function BacklogListClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <nav
-              className="inline-flex items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
+              className="no-scrollbar inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
               aria-label={t("backlog.colKind")}
             >
               {filters.map((item) => {
@@ -1211,7 +1211,7 @@ export function BacklogListClient({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
             {view === "table" || view === "cards" ? (
               <Select
                 value={groupBy}
@@ -1223,7 +1223,7 @@ export function BacklogListClient({
               >
                 <SelectTrigger
                   aria-label={t("backlog.groupBy")}
-                  className="h-7 w-auto min-w-[130px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
+                  className="h-7 w-auto min-w-[125px] flex-1 gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px] sm:min-w-[130px] sm:flex-none"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -1313,7 +1313,7 @@ export function BacklogListClient({
             >
               <SelectTrigger
                 aria-label={t("backlog.sortBy")}
-                className="h-7 w-auto min-w-[140px] gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px]"
+                className="h-7 w-auto min-w-[125px] flex-1 gap-1.5 border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px] sm:min-w-[140px] sm:flex-none"
               >
                 <SelectValue />
               </SelectTrigger>

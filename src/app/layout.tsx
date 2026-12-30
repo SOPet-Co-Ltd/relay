@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { IBM_Plex_Mono, Inter, Noto_Sans_Thai } from "next/font/google";
+import { IBM_Plex_Mono, Inter, Noto_Sans_Thai_Looped } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { AppToaster } from "@/components/app-toaster";
 import {
@@ -25,7 +25,7 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const notoSansThai = Noto_Sans_Thai({
+const notoSansThaiLooped = Noto_Sans_Thai_Looped({
   variable: "--font-noto-sans-thai",
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700"],
@@ -108,7 +108,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang={initialLocale}
       suppressHydrationWarning
-      className={`${inter.variable} ${notoSansThai.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${notoSansThaiLooped.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <head>
         <script

@@ -429,7 +429,7 @@ export function RequirementsListClient({
           placeholder={t("requirements.searchPlaceholder")}
           aria-label={t("requirements.searchPlaceholder")}
           clearLabel={t("issues.clearSearch")}
-          wrapperClassName="w-[240px] bg-[var(--panel)]"
+          wrapperClassName="w-full bg-[var(--panel)] sm:w-[240px]"
         />
       </div>
 

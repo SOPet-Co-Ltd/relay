@@ -49,7 +49,7 @@ export const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
           onCheckedChange(indeterminate ? true : !checked);
         }}
         className={cn(
-          "inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-raised)] text-[var(--primary-fg)] outline-none transition-colors duration-150",
+          "inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-chip)] border border-[var(--border-strong)] bg-[var(--surface-raised)] text-[var(--primary-fg)] outline-none transition-colors duration-150",
           "hover:border-[var(--primary)]/70 focus-visible:border-[var(--focus)] focus-visible:ring-2 focus-visible:ring-[var(--focus)]/30",
           "disabled:cursor-not-allowed disabled:opacity-50",
           isOn && "border-[var(--primary)] bg-[var(--primary)] hover:border-[var(--primary-hover)] hover:bg-[var(--primary-hover)]",

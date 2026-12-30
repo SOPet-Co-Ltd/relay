@@ -398,7 +398,7 @@ export function IssueDetailClient({
               <SeverityBadge severity={issue.severity} />
               <ScopeBadge scope={issue.scope} />
               {locked ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--muted)]">
+                <span className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--muted)]">
                   <Lock className="h-3 w-3" />
                   {t("issues.lockedForQa")}
                 </span>
@@ -951,7 +951,7 @@ export function IssueDetailClient({
                 {t("issues.noLinkedTestCases")}
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+              <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-panel)] border border-[var(--border)]">
                 {issue.testCases.map((testCase) => (
                   <li key={testCase.id}>
                     <Link

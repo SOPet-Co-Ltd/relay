@@ -206,7 +206,7 @@ export function BacklogTableView({
           )}
         >
           {showRankCol ? (
-            <td className="px-3 py-2.5">
+            <td className="hidden px-3 py-2.5 sm:table-cell">
               <div className="flex items-center gap-0.5">
                 <Button
                   type="button"
@@ -246,7 +246,7 @@ export function BacklogTableView({
           <td
             className={cn(
               "py-2.5 pr-3 font-mono text-[12px] whitespace-nowrap text-[var(--muted)]",
-              showRankCol ? "pl-2" : "pl-4",
+              showRankCol ? "pl-3 sm:pl-2" : "pl-4",
             )}
           >
             <HoverPrefetchLink
@@ -383,7 +383,7 @@ export function BacklogTableView({
         <thead className="bg-[var(--surface)]/80">
           <tr className="border-b border-[var(--border)] text-[11px] font-semibold text-[var(--muted)]">
             {showRankCol ? (
-              <th scope="col" className="w-16 px-3 py-2.5">
+              <th scope="col" className="hidden w-16 px-3 py-2.5 sm:table-cell">
                 {t("backlog.colRank")}
               </th>
             ) : null}
@@ -544,11 +544,11 @@ export function BacklogBoardView({
   const t = useT();
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
+    <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-2 [-webkit-overflow-scrolling:touch] sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0">
       {columns.map((column) => (
         <section
           key={column.key}
-          className="flex min-w-[272px] w-[272px] shrink-0 flex-col rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]/50"
+          className="flex w-[min(18rem,84vw)] min-w-[min(18rem,84vw)] shrink-0 snap-start flex-col rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]/50 sm:w-[272px] sm:min-w-[272px]"
         >
           <header className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2.5">
             <div className="flex min-w-0 items-center gap-2">

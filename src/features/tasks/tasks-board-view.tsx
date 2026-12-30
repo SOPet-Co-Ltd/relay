@@ -412,8 +412,8 @@ export function TasksBoardView({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full max-w-[220px] space-y-1">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end lg:gap-3">
+        <div className="w-full space-y-1 lg:w-[220px]">
           <Label htmlFor="board-sprint">{t("tasks.filterSprint")}</Label>
           <Select
             value={sprint?.id ?? ""}
@@ -430,7 +430,7 @@ export function TasksBoardView({
             }}
             disabled={sprints.length === 0}
           >
-            <SelectTrigger id="board-sprint" className="h-8 text-[13px]">
+            <SelectTrigger id="board-sprint" className="h-[var(--control-h)] text-[13px] lg:h-8">
               <SelectValue placeholder={t("tasks.noSprint")} />
             </SelectTrigger>
             <SelectContent>
@@ -444,7 +444,7 @@ export function TasksBoardView({
         </div>
 
         {owners.length > 0 ? (
-          <div className="w-full max-w-[180px] space-y-1">
+          <div className="w-full space-y-1 lg:w-[180px]">
             <Label htmlFor="board-owner">{t("tasks.filterOwner")}</Label>
             <Select
               value={ownerFilter || "__all__"}
@@ -460,7 +460,7 @@ export function TasksBoardView({
                 );
               }}
             >
-              <SelectTrigger id="board-owner" className="h-8 text-[13px]">
+              <SelectTrigger id="board-owner" className="h-[var(--control-h)] text-[13px] lg:h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -475,7 +475,7 @@ export function TasksBoardView({
           </div>
         ) : null}
 
-        <form onSubmit={onSearchSubmit} className="flex items-end gap-1.5">
+        <form onSubmit={onSearchSubmit} className="flex w-full items-end gap-1.5 sm:col-span-2 lg:w-auto">
           <SearchInput
             size="sm"
             value={searchText}
@@ -496,9 +496,9 @@ export function TasksBoardView({
             placeholder={t("tasks.searchPlaceholder")}
             aria-label={t("tasks.searchPlaceholder")}
             clearLabel={t("issues.clearSearch")}
-            wrapperClassName="w-[210px]"
+            wrapperClassName="flex-1 lg:w-[210px] lg:flex-none"
           />
-          <Button type="submit" variant="secondary" size="sm">
+          <Button type="submit" variant="secondary" size="sm" className="shrink-0">
             {t("common.search")}
           </Button>
         </form>
@@ -544,7 +544,7 @@ export function TasksBoardView({
                 )}
               </section>
 
-              <div className="-mx-3 overflow-x-auto pb-2 sm:-mx-5 lg:-mx-6">
+              <div className="-mx-3 snap-x snap-mandatory overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch] sm:-mx-5 lg:-mx-6">
                 <div className="flex min-w-max gap-2 px-3 sm:px-5 lg:px-6">
                   {BOARD_TASK_STATUSES.map((status) => {
                     const columnTasks = byStatus.get(status) ?? [];
@@ -552,7 +552,7 @@ export function TasksBoardView({
                       <section
                         key={status}
                         className={cn(
-                          "flex w-64 shrink-0 flex-col rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]",
+                          "flex w-[min(18rem,82vw)] shrink-0 snap-start flex-col rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] sm:w-64 lg:w-72",
                           dragOver === status
                             ? "border-[var(--focus)] ring-2 ring-[var(--focus)]/25"
                             : "",
@@ -779,6 +779,9 @@ function TasksListSubView({
                       t("tasks.entityLabel"),
                     )}
                   </HoverPrefetchLink>
+                  <p className="mt-0.5 text-[11px] text-[var(--muted)] sm:hidden">
+                    {task.owner?.name ?? t("common.unassigned")}
+                  </p>
                 </td>
                 <td className="hidden px-3 py-2.5 text-[var(--muted)] sm:table-cell">
                   {task.owner?.name ?? t("common.unassigned")}
@@ -969,9 +972,11 @@ function TasksGanttSubView({ tasks }: { tasks: BoardTask[] }) {
   const markers = ganttWeekMarkers(win.rangeStart, win.totalDays);
   return (
     <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)]">
-      <div className="min-w-[680px]">
-        <div className="grid grid-cols-[200px_1fr] border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[11px] font-medium text-[var(--muted)]">
-          <span>{t("tasks.colTitle")}</span>
+      <div className="min-w-[600px] sm:min-w-[680px]">
+        <div className="grid grid-cols-[130px_1fr] border-b border-[var(--border)] bg-[var(--surface)] py-2 pr-3 text-[11px] font-medium text-[var(--muted)] sm:grid-cols-[200px_1fr]">
+          <span className="sticky left-0 z-10 bg-[var(--surface)] pl-3 pr-2">
+            {t("tasks.colTitle")}
+          </span>
           <div className="relative h-4">
             {markers.map((m) => {
               const leftPct = (m.offsetDays / win.totalDays) * 100;
@@ -995,11 +1000,11 @@ function TasksGanttSubView({ tasks }: { tasks: BoardTask[] }) {
             return (
               <li
                 key={task.id}
-                className="grid grid-cols-[200px_1fr] items-center px-3 py-2 text-[12px]"
+                className="grid grid-cols-[130px_1fr] items-center py-2 pr-3 text-[12px] sm:grid-cols-[200px_1fr]"
               >
                 <HoverPrefetchLink
                   href={`/tasks/${task.id}`}
-                  className="truncate pr-3 font-medium text-[var(--ink)] hover:underline"
+                  className="sticky left-0 z-10 truncate bg-[var(--panel)] pl-3 pr-3 font-medium text-[var(--ink)] hover:underline"
                 >
                   <span className="font-mono text-[11px] text-[var(--muted)]">
                     {task.code}

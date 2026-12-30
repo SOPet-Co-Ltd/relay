@@ -320,7 +320,7 @@ export function EditableGridCell({
       data-editable={editable ? "true" : "false"}
       aria-selected={isFocused}
       className={cn(
-        "min-w-0 outline-none",
+        "min-w-0 rounded-[var(--radius-chip)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]",
         editable && !editOnDoubleClick && "cursor-pointer",
         className,
       )}
@@ -556,7 +556,7 @@ export function GridSelectEditor({
     >
       <SelectTrigger
         id={id}
-        className={cn("h-8 min-h-8 min-w-[11rem] px-2 text-sm", className)}
+        className={cn("h-8 min-h-8 w-full px-2 text-sm sm:min-w-[11rem]", className)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();

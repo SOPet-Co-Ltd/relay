@@ -904,7 +904,22 @@ export function PlanningWorkspaceClient({
       {/* TAB 1: HIERARCHY (Phase -> FR -> PBI) */}
       {tab === "hierarchy" ? (
         phases.length === 0 && requirements.length === 0 ? (
-          <EmptyState title={t("planning.emptyWorkspace")} />
+          <EmptyState
+            title={t("planning.emptyWorkspace")}
+            action={
+              canManagePhases ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={openCreatePhase}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("phases.newPhase")}
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="space-y-4">
             {phases.map((phase) => {
@@ -1373,12 +1388,12 @@ export function PlanningWorkspaceClient({
       {/* TAB 2: REQUIREMENTS TABLE */}
       {tab === "requirements" ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Select value={reqPhaseFilter} onValueChange={setReqPhaseFilter}>
                 <SelectTrigger
                   aria-label={t("requirements.fieldPhase")}
-                  className="h-8 w-auto min-w-[140px] bg-[var(--panel)] text-[12px]"
+                  className="h-[var(--control-h)] w-auto min-w-[130px] flex-1 bg-[var(--panel)] text-[12px] sm:h-8 sm:min-w-[140px] sm:flex-none"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -1405,7 +1420,7 @@ export function PlanningWorkspaceClient({
               >
                 <SelectTrigger
                   aria-label={t("requirements.colLinkedPbi")}
-                  className="h-8 w-auto min-w-[120px] bg-[var(--panel)] text-[12px]"
+                  className="h-[var(--control-h)] w-auto min-w-[120px] flex-1 bg-[var(--panel)] text-[12px] sm:h-8 sm:flex-none"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -1590,7 +1605,22 @@ export function PlanningWorkspaceClient({
       {/* TAB 3: TIMELINE (GANTT) */}
       {tab === "timeline" ? (
         phases.length === 0 ? (
-          <EmptyState title={t("phases.empty")} />
+          <EmptyState
+            title={t("phases.empty")}
+            action={
+              canManagePhases ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={openCreatePhase}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("phases.newPhase")}
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <section className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
             {!timelineBounds ? (
@@ -1625,8 +1655,8 @@ export function PlanningWorkspaceClient({
                 </div>
 
                 {/* Month header */}
-                <div className="grid grid-cols-[15rem_minmax(0,1fr)] border-b border-[var(--border)] bg-[var(--surface)]">
-                  <div className="px-4 py-2 text-[11px] font-semibold text-[var(--muted)]">
+                <div className="grid grid-cols-[10rem_minmax(0,1fr)] border-b border-[var(--border)] bg-[var(--surface)] sm:grid-cols-[15rem_minmax(0,1fr)]">
+                  <div className="sticky left-0 z-10 bg-[var(--surface)] px-3 py-2 text-[11px] font-semibold text-[var(--muted)] sm:px-4">
                     {t("phases.colPhase")}
                   </div>
                   <div className="relative h-8">
@@ -1664,9 +1694,9 @@ export function PlanningWorkspaceClient({
                       plannedGeom ? plannedGeom.leftPct + plannedGeom.widthPct : null;
 
                     return (
-                      <div key={phase.id} className="px-4 py-3">
-                        <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-center gap-3">
-                          <div className="min-w-0">
+                      <div key={phase.id} className="py-3 pr-3 sm:pr-4">
+                        <div className="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[15rem_minmax(0,1fr)] sm:gap-3">
+                          <div className="sticky left-0 z-10 min-w-0 bg-[var(--panel)] pl-3 pr-2 sm:pl-4">
                             <div className="truncate text-[13px] font-semibold text-[var(--ink)]">
                               {phase.name}
                             </div>
@@ -1746,9 +1776,9 @@ export function PlanningWorkspaceClient({
                               return (
                                 <div
                                   key={sprint.id}
-                                  className="grid grid-cols-[15rem_minmax(0,1fr)] items-center gap-3"
+                                  className="grid grid-cols-[10rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[15rem_minmax(0,1fr)] sm:gap-3"
                                 >
-                                  <div className="min-w-0 pl-3">
+                                  <div className="sticky left-0 z-10 min-w-0 bg-[var(--panel)] pl-5 pr-2 sm:pl-7">
                                     <div className="flex items-center gap-1">
                                       {sprint.source === "pinned" ? (
                                         <Pin

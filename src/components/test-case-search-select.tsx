@@ -140,7 +140,7 @@ export function TestCaseSearchSelect({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-[var(--border)] bg-[var(--surface-raised)] py-1 shadow-md"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] py-1 shadow-[var(--shadow-overlay)]"
         >
           {loading && options.length === 0 ? (
             <li className="px-3 py-2 text-sm text-[var(--muted)]">

@@ -234,7 +234,7 @@ export function TestCaseDetailClient({
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={initial.status} kind="testCase" />
               {initial.feature ? (
-                <span className="rounded-md bg-[var(--hover)] px-2 py-0.5 text-xs text-[var(--muted)]">
+                <span className="rounded-[var(--radius-chip)] bg-[var(--hover)] px-2 py-0.5 text-xs text-[var(--muted)]">
                   {initial.feature}
                   {initial.page ? ` · ${initial.page}` : ""}
                 </span>

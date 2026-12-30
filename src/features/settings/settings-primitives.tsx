@@ -163,7 +163,7 @@ export function SettingsTabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="-mx-1 flex gap-1 overflow-x-auto border-b border-[var(--border)] px-1"
+      className="no-scrollbar -mx-3 flex gap-1 overflow-x-auto overscroll-x-contain border-b border-[var(--border)] px-3 [-webkit-overflow-scrolling:touch] sm:-mx-1 sm:px-1"
     >
       {tabs.map((tab) => {
         const active = tab.id === value;
@@ -177,7 +177,7 @@ export function SettingsTabs<T extends string>({
             aria-controls={`settings-panel-${tab.id}`}
             onClick={() => onValueChange(tab.id)}
             className={cn(
-              "relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2.5 text-[13px] font-medium outline-none transition-colors duration-150",
+              "relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2.5 text-[13px] font-medium outline-none transition-colors duration-150 [@media(pointer:coarse)]:min-h-11",
               "focus-visible:ring-2 focus-visible:ring-[var(--focus)]/30 focus-visible:ring-inset",
               active
                 ? "text-[var(--ink)]"
@@ -188,7 +188,7 @@ export function SettingsTabs<T extends string>({
             {tab.badge !== undefined ? (
               <span
                 className={cn(
-                  "rounded-[var(--radius-chip)] px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none",
+                  "rounded-[var(--radius-chip)] px-1.5 py-0.5 font-mono text-[10px] font-medium leading-normal",
                   active
                     ? "bg-[var(--primary-soft)] text-[var(--primary)]"
                     : "bg-[var(--surface)] text-[var(--muted)]",

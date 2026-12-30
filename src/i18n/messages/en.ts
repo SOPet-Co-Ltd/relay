@@ -572,7 +572,7 @@ const en = {
     manageRequirementsLink: "Manage requirements",
     colPhase: "Phase",
     fieldName: "Phase name",
-    namePlaceholder: "e.g. Phase 3 — Home UX/UI Enhancement",
+    namePlaceholder: "e.g. Phase 3: Home UX/UI Enhancement",
     fieldDetail: "Phase detail",
     fieldPeriod: "Phase period",
     fieldStartDate: "Start date",
@@ -1887,9 +1887,9 @@ const en = {
     title_sprintAssigned: "Assigned to sprint",
     body_taskQaFailed: "QA failed “{code}”. Return to development",
     body_taskQaFailedWithNote:
-      "QA failed “{code}”. Return to development — {note}",
+      "QA failed “{code}”. Return to development: {note}",
     body_taskQaPassed: "QA passed “{code}”",
-    body_taskQaPassedWithNote: "QA passed “{code}” — {note}",
+    body_taskQaPassedWithNote: "QA passed “{code}”: {note}",
     body_taskPrMerged:
       "All linked PRs for {code} have merged. Deploy UAT and send to QA when ready.",
     body_sprintAssigned: "“{code}” was assigned to {sprintName}",
@@ -2360,7 +2360,7 @@ const en = {
     uatPendingTitle: "Waiting for UAT deploy",
     uatPendingHint:
       "Code is ready or merged. Once you deploy to UAT, hand this task off to QA.",
-    uatDeployedSendToQa: "UAT deployed — Send to QA",
+    uatDeployedSendToQa: "UAT deployed: Send to QA",
   },
 
   iam: {

@@ -11,7 +11,7 @@ export const SegmentedControl = React.forwardRef<
   <RadioGroupPrimitive.Root
     ref={ref}
     className={cn(
-      "inline-grid gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5",
+      "inline-grid max-w-full gap-0.5 overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] p-0.5",
       className,
     )}
     {...props}
@@ -26,7 +26,7 @@ export const SegmentedControlItem = React.forwardRef<
   <RadioGroupPrimitive.Item
     ref={ref}
     className={cn(
-      "min-h-7 rounded-[calc(var(--radius-control)-2px)] px-2.5 py-1 text-[13px] font-medium text-[var(--muted)] outline-none transition-colors duration-150",
+      "min-h-7 rounded-[calc(var(--radius-control)-2px)] px-2.5 py-1 text-[13px] font-medium text-[var(--muted)] outline-none transition-colors duration-150 [@media(pointer:coarse)]:min-h-9",
       "hover:text-[var(--ink)]",
       "focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]/25",
       "data-[state=checked]:bg-[var(--panel)] data-[state=checked]:font-medium data-[state=checked]:text-[var(--ink)]",

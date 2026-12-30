@@ -463,7 +463,7 @@ function SideNav({
                   href={link.href}
                   onClick={onNavigate}
                   className={cn(
-                    "group relative flex min-h-8 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-[13px] transition-colors duration-150",
+                    "group relative flex min-h-8 [@media(pointer:coarse)]:min-h-11 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-[13px] transition-colors duration-150",
                     active
                       ? "bg-[var(--primary-soft)] font-medium text-[var(--primary)] before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-[var(--primary)]"
                       : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
@@ -566,7 +566,7 @@ function SidebarChrome({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0"
+            className="shrink-0"
             onClick={onClose}
             aria-label={t("nav.closeMenu")}
           >
@@ -753,13 +753,13 @@ export function AppShell({
         </aside>
 
         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-4 pt-[env(safe-area-inset-top)] shadow-[var(--nav-shadow)]">
+          <header className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--panel)] px-3 pt-[env(safe-area-inset-top)] shadow-[var(--nav-shadow)] sm:px-4">
             <Button
               ref={menuToggleRef}
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 shrink-0 md:hidden"
+              className="shrink-0 md:hidden"
               aria-expanded={open}
               aria-controls={drawerId}
               onClick={() => setOpen((v) => !v)}
@@ -802,7 +802,7 @@ export function AppShell({
           <main
             id="main-content"
             tabIndex={-1}
-            className="min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--panel)] outline-none"
+            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-[var(--panel)] outline-none"
           >
             <div className="px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 lg:px-6">
               <NavProjectsProvider
@@ -843,7 +843,7 @@ export function AppShell({
             aria-modal={open || undefined}
             aria-label={t("nav.navigation")}
             className={cn(
-              "fixed inset-y-0 left-0 z-[60] flex h-dvh w-[min(var(--rail-w),88vw)] flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-3 pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))] transition-[transform,visibility] duration-200 ease-out",
+              "fixed inset-y-0 left-0 z-[60] flex h-dvh w-[min(var(--rail-w),88vw)] flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--sidebar)] px-2 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-drawer)] transition-[transform,visibility] duration-200 ease-out",
               open ? "visible translate-x-0" : "invisible -translate-x-full",
             )}
           >

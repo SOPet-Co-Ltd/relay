@@ -513,12 +513,12 @@ export function IssuesListClient({
             <Link
               href={buildIssuesHref(filterBase, { page: String(page - 1) })}
               prefetch
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface)]"
+              className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface)]"
             >
               {t("common.previous")}
             </Link>
           ) : (
-            <span className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] opacity-50">
+            <span className="rounded-[var(--radius-control)] border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] opacity-50">
               {t("common.previous")}
             </span>
           )}
@@ -529,12 +529,12 @@ export function IssuesListClient({
             <Link
               href={buildIssuesHref(filterBase, { page: String(page + 1) })}
               prefetch
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface)]"
+              className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface)]"
             >
               {t("common.next")}
             </Link>
           ) : (
-            <span className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] opacity-50">
+            <span className="rounded-[var(--radius-control)] border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)] opacity-50">
               {t("common.next")}
             </span>
           )}

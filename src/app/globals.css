@@ -178,6 +178,21 @@ html[lang="th"] body {
   box-sizing: border-box;
 }
 
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --rail-w: 13.75rem;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (pointer: coarse) {
   :root,
   :root[data-density="compact"] {

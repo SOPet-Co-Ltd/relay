@@ -140,13 +140,13 @@ export function ReleaseListClient({
 
       <ProjectSubNav projectId={project.id} active="releases" />
 
-      <div className="flex flex-wrap gap-1 border-b border-[var(--border)]">
+      <div className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto overscroll-x-contain border-b border-[var(--border)] [-webkit-overflow-scrolling:touch]">
         {filters.map((item) => (
           <HoverPrefetchLink
             key={item.key}
             href={hrefFor(project.id, item.key)}
             className={cn(
-              "border-b-2 px-2.5 py-2 text-[13px] transition-colors",
+              "shrink-0 whitespace-nowrap border-b-2 px-2.5 py-2 text-[13px] transition-colors [@media(pointer:coarse)]:min-h-11",
               statusFilter === item.key
                 ? "border-[var(--primary)] font-medium text-[var(--primary)]"
                 : "border-transparent text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]",
@@ -227,16 +227,24 @@ export function ReleaseListClient({
                   key={release.id}
                   className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
                 >
-                  <td className="px-3 py-2.5 sm:px-5 lg:px-6">
+                  <td className="px-3 py-2.5 sm:px-4">
                     <HoverPrefetchLink
                       href={`/releases/${release.id}`}
                       className="font-medium text-[var(--ink)] hover:underline"
                     >
                       {release.name}
                     </HoverPrefetchLink>
-                    <div className="mt-1 sm:hidden">
-                      <StatusBadge status={release.status} kind="release" />
-                    </div>
+                    <p className="mt-0.5 text-[11px] tabular-nums text-[var(--muted)] sm:hidden">
+                      {release.releaseDate ?? "—"} ·{" "}
+                      {release.status === "PLANNED" && release.itemCount > 0
+                        ? t("releases.countsReady", {
+                            ready: release.readyCount,
+                            total: release.itemCount,
+                          })
+                        : t("releases.countsItems", {
+                            count: release.itemCount,
+                          })}
+                    </p>
                   </td>
                   <td className="hidden px-3 py-2.5 text-[var(--muted)] sm:table-cell">
                     {release.releaseDate ?? "—"}
@@ -251,7 +259,7 @@ export function ReleaseListClient({
                           count: release.itemCount,
                         })}
                   </td>
-                  <td className="px-3 py-2.5 text-right sm:px-5 lg:px-6">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right sm:px-4">
                     <StatusBadge status={release.status} kind="release" />
                   </td>
                 </tr>

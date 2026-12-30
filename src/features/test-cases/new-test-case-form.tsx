@@ -177,7 +177,7 @@ export function NewTestCaseForm({
 
       <form onSubmit={onSubmit} className="w-full max-w-none space-y-6">
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.85fr)] xl:items-start">
-          <div className="space-y-6 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-6">
+          <div className="space-y-6 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-6">
             <FormBlock
               title={t("testCases.sectionIdentity")}
               hint={t("testCases.sectionIdentityHint")}
@@ -253,7 +253,7 @@ export function NewTestCaseForm({
           </div>
 
           <aside className="space-y-6 xl:sticky xl:top-4">
-            <div className="space-y-5 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-5">
+            <div className="space-y-5 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-5">
               <FormBlock
                 title={t("testCases.sectionResult")}
                 hint={t("testCases.sectionResultHint")}
@@ -314,7 +314,7 @@ export function NewTestCaseForm({
               </FormBlock>
             </div>
 
-            <div className="space-y-5 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-5">
+            <div className="space-y-5 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-5">
               <FormBlock
                 title={t("testCases.sectionMeta")}
                 hint={t("testCases.sectionMetaHint")}

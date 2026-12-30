@@ -276,8 +276,8 @@ export function SprintListClient({
 
       <ProjectSubNav projectId={project.id} active="sprints" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-col gap-2 border-b border-[var(--border)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="no-scrollbar flex flex-nowrap gap-1 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]">
           {filters.map((item) => (
             <HoverPrefetchLink
               key={item.key}
@@ -286,7 +286,7 @@ export function SprintListClient({
                 sort: activeSort,
               })}
               className={cn(
-                "border-b-2 px-2.5 py-2 text-[13px] transition-colors",
+                "shrink-0 whitespace-nowrap border-b-2 px-2.5 py-2 text-[13px] transition-colors [@media(pointer:coarse)]:min-h-11",
                 stateFilter === item.key
                   ? "border-[var(--primary)] font-medium text-[var(--primary)]"
                   : "border-transparent text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]",
@@ -296,7 +296,7 @@ export function SprintListClient({
             </HoverPrefetchLink>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-3 pb-1.5">
+        <div className="flex w-full flex-col gap-2 pb-1.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           {cadence ? (
             <p className="text-[12px] text-[var(--muted)]">
               {t("sprints.cadenceActive", {
@@ -313,7 +313,7 @@ export function SprintListClient({
           >
             <SelectTrigger
               aria-label={t("sprints.sortBy")}
-              className="h-8 w-auto min-w-[175px] bg-[var(--panel)] text-[12px]"
+              className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[12px] sm:h-8 sm:w-auto sm:min-w-[175px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -430,6 +430,18 @@ export function SprintListClient({
         <EmptyState
           title={t("sprints.empty")}
           description={t("sprints.emptyHint")}
+          action={
+            canPlan && !showCadence ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowCadence(true)}
+              >
+                {t("sprints.configureCadence")}
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
@@ -520,7 +532,7 @@ export function SprintListClient({
                   key={sprint.id}
                   className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
                 >
-                  <td className="px-3 py-2.5 sm:px-5 lg:px-6">
+                  <td className="px-3 py-2.5 sm:px-4">
                     <HoverPrefetchLink
                       href={`/sprints/${sprint.id}`}
                       className="font-medium text-[var(--ink)] hover:underline"
@@ -532,9 +544,10 @@ export function SprintListClient({
                         {sprint.goal}
                       </p>
                     ) : null}
-                    <div className="mt-1 sm:hidden">
-                      <StatusBadge status={sprint.state} kind="sprint" />
-                    </div>
+                    <p className="mt-1 text-[11px] tabular-nums text-[var(--muted)] sm:hidden">
+                      {sprint.startDate} → {sprint.endDate} · {sprint.itemCount}{" "}
+                      {t("projects.unitItems")}
+                    </p>
                   </td>
                   <td className="hidden px-3 py-2.5 text-[var(--muted)] tabular-nums sm:table-cell">
                     {sprint.startDate} → {sprint.endDate}
@@ -542,7 +555,7 @@ export function SprintListClient({
                   <td className="hidden px-3 py-2.5 text-[var(--muted)] tabular-nums md:table-cell">
                     {sprint.itemCount}
                   </td>
-                  <td className="px-3 py-2.5 text-right sm:px-5 lg:px-6">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right sm:px-4">
                     <StatusBadge status={sprint.state} kind="sprint" />
                   </td>
                 </tr>

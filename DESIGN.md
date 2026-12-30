@@ -17,7 +17,7 @@ colors:
   focus: "#1d4ed8"
 typography:
   page:
-    fontFamily: "Inter, Noto Sans Thai, sans-serif"
+    fontFamily: "Inter, Noto Sans Thai Looped, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 600
     lineHeight: 1.35
@@ -52,7 +52,7 @@ Defined on `:root` and `:root[data-theme="dark"]` in `src/app/globals.css`.
 
 - Color: `--bg`, `--panel`, `--sidebar`, `--ink`, `--muted`, `--border`, `--border-strong`, `--primary`, `--danger`, `--success`, `--focus`, `--hover`, `--selected`.
 - Status dots: `--mark-open` through `--mark-reopened`, plus severity marks.
-- Type: Inter + Noto Sans Thai at 13px. Page title 15px/600. Section 13px/600. Codes use IBM Plex Mono.
+- Type: Inter + Noto Sans Thai Looped at 13px. Page title 15px/600. Section 13px/600. Codes use IBM Plex Mono.
 - Spacing: `--space-1` through `--space-5`, `--control-h`, `--row-py`, `--row-px`.
 - Radius: 6px controls, 4px chips, 8px overlays. The main column is not a floating card.
 - Elevation: hairline borders at rest. `--shadow-overlay` on menus. `--shadow-drawer` on the mobile drawer.

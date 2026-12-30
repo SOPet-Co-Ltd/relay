@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
@@ -165,8 +165,8 @@ export function WorkLogClient({
       />
 
       {/* Filter toolbar */}
-      <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-        <div className="w-[240px] space-y-1">
+      <div className="grid grid-cols-1 gap-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+        <div className="w-full space-y-1 lg:w-[240px]">
           <Label htmlFor="wl-date-range" className="text-[11px]">
             {t("workLog.fromDate")} – {t("workLog.toDate")}
           </Label>
@@ -179,7 +179,7 @@ export function WorkLogClient({
             }
           />
         </div>
-        <div className="space-y-1">
+        <div className="w-full space-y-1 lg:w-auto">
           <Label htmlFor="wl-project" className="text-[11px]">
             {t("tickets.project")}
           </Label>
@@ -191,7 +191,7 @@ export function WorkLogClient({
           >
             <SelectTrigger
               id="wl-project"
-              className="h-8 w-[170px] bg-[var(--panel)] text-[13px]"
+              className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[170px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -205,7 +205,7 @@ export function WorkLogClient({
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1">
+        <div className="w-full space-y-1 lg:w-auto">
           <Label htmlFor="wl-person" className="text-[11px]">
             {t("workLog.person")}
           </Label>
@@ -215,7 +215,7 @@ export function WorkLogClient({
           >
             <SelectTrigger
               id="wl-person"
-              className="h-8 w-[170px] bg-[var(--panel)] text-[13px]"
+              className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[170px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -229,7 +229,7 @@ export function WorkLogClient({
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1">
+        <div className="w-full space-y-1 lg:w-auto">
           <Label htmlFor="wl-role" className="text-[11px]">
             {t("workLog.role")}
           </Label>
@@ -239,7 +239,7 @@ export function WorkLogClient({
           >
             <SelectTrigger
               id="wl-role"
-              className="h-8 w-[140px] bg-[var(--panel)] text-[13px]"
+              className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[140px]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -256,7 +256,7 @@ export function WorkLogClient({
         {hasFilters ? (
           <HoverPrefetchLink
             href="/work-log"
-            className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px] text-[var(--ink)] hover:bg-[var(--hover)]"
+            className="inline-flex h-[var(--control-h)] w-fit items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px] text-[var(--ink)] hover:bg-[var(--hover)] lg:h-8"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             {t("workLog.clear")}
@@ -337,21 +337,44 @@ export function WorkLogClient({
           {t("workLog.byPersonTitle")}
         </h2>
         {report.byPerson.length === 0 ? (
-          <EmptyState title={t("workLog.empty")} />
+          <EmptyState
+            title={t("workLog.empty")}
+            action={
+              hasFilters ? (
+                <HoverPrefetchLink
+                  href="/work-log"
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "sm",
+                  })}
+                >
+                  {t("workLog.clear")}
+                </HoverPrefetchLink>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
             <table className="min-w-full text-left text-[13px]">
               <thead className="bg-[var(--surface)] text-[11px] font-semibold text-[var(--muted)]">
                 <tr className="border-b border-[var(--border)]">
-                  <th className="px-4 py-2.5">{t("workLog.person")}</th>
-                  <th className="px-3 py-2.5">{t("workLog.role")}</th>
-                  <th className="px-3 py-2.5 text-right">
+                  <th className="px-3 py-2.5 sm:px-4">{t("workLog.person")}</th>
+                  <th className="hidden px-3 py-2.5 sm:table-cell">
+                    {t("workLog.role")}
+                  </th>
+                  <th className="hidden px-3 py-2.5 text-right md:table-cell">
                     {t("workLog.entriesCount")}
                   </th>
-                  <th className="px-3 py-2.5 text-right">DEV</th>
-                  <th className="px-3 py-2.5 text-right">QA</th>
-                  <th className="px-3 py-2.5 text-right">PM</th>
-                  <th className="px-4 py-2.5 text-right">
+                  <th className="hidden px-3 py-2.5 text-right md:table-cell">
+                    DEV
+                  </th>
+                  <th className="hidden px-3 py-2.5 text-right md:table-cell">
+                    QA
+                  </th>
+                  <th className="hidden px-3 py-2.5 text-right md:table-cell">
+                    PM
+                  </th>
+                  <th className="px-3 py-2.5 text-right sm:px-4">
                     {t("workLog.totalTime")}
                   </th>
                 </tr>
@@ -366,41 +389,58 @@ export function WorkLogClient({
                         "bg-[var(--primary-soft)]/30",
                     )}
                   >
-                    <td className="px-4 py-2.5 font-medium text-[var(--ink)]">
-                      <HoverPrefetchLink
-                        href={buildHref({ ...filters, actorId: person.actorId })}
-                        className="hover:text-[var(--primary)] hover:underline"
-                      >
-                        {person.actorName}
-                      </HoverPrefetchLink>
-                      {person.actorId === currentUserId ? (
-                        <span className="ml-1.5 text-[11px] text-[var(--primary)]">
-                          ({t("workLog.you")})
+                    <td className="px-3 py-2.5 font-medium text-[var(--ink)] sm:px-4">
+                      <div>
+                        <HoverPrefetchLink
+                          href={buildHref({ ...filters, actorId: person.actorId })}
+                          className="hover:text-[var(--primary)] hover:underline"
+                        >
+                          {person.actorName}
+                        </HoverPrefetchLink>
+                        {person.actorId === currentUserId ? (
+                          <span className="ml-1.5 text-[11px] text-[var(--primary)]">
+                            ({t("workLog.you")})
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-[11px] font-normal tabular-nums text-[var(--muted)] md:hidden">
+                        <span className="sm:hidden">
+                          {roleLabel(person.actorRole as AppRole, t)} ·{" "}
                         </span>
-                      ) : null}
+                        {person.rounds}×
+                        {person.devMinutes > 0
+                          ? ` · DEV ${formatMinutesAsHours(person.devMinutes)}`
+                          : ""}
+                        {person.qaMinutes > 0
+                          ? ` · QA ${formatMinutesAsHours(person.qaMinutes)}`
+                          : ""}
+                        {person.pmMinutes > 0
+                          ? ` · PM ${formatMinutesAsHours(person.pmMinutes)}`
+                          : ""}
+                      </p>
                     </td>
-                    <td className="px-3 py-2.5 text-[var(--muted)]">
+                    <td className="hidden px-3 py-2.5 text-[var(--muted)] sm:table-cell">
                       {roleLabel(person.actorRole as AppRole, t)}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--muted)]">
+                    <td className="hidden px-3 py-2.5 text-right tabular-nums text-[var(--muted)] md:table-cell">
                       {person.rounds}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
+                    <td className="hidden px-3 py-2.5 text-right tabular-nums md:table-cell">
                       {person.devMinutes > 0
                         ? formatMinutesAsHours(person.devMinutes)
                         : "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
+                    <td className="hidden px-3 py-2.5 text-right tabular-nums md:table-cell">
                       {person.qaMinutes > 0
                         ? formatMinutesAsHours(person.qaMinutes)
                         : "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
+                    <td className="hidden px-3 py-2.5 text-right tabular-nums md:table-cell">
                       {person.pmMinutes > 0
                         ? formatMinutesAsHours(person.pmMinutes)
                         : "—"}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-[var(--ink)]">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-[var(--ink)] sm:px-4">
                       {formatMinutesAsHours(person.totalMinutes)}{" "}
                       <span className="text-[11px] font-normal text-[var(--muted)]">
                         ({person.totalMinutes}m)
@@ -424,14 +464,20 @@ export function WorkLogClient({
             <table className="min-w-full text-left text-[13px]">
               <thead className="bg-[var(--surface)] text-[11px] font-semibold text-[var(--muted)]">
                 <tr className="border-b border-[var(--border)]">
-                  <th className="px-4 py-2.5">{t("workLog.colDate")}</th>
+                  <th className="hidden px-4 py-2.5 md:table-cell">
+                    {t("workLog.colDate")}
+                  </th>
                   <th className="px-3 py-2.5">{t("workLog.person")}</th>
-                  <th className="px-3 py-2.5">{t("workLog.colAction")}</th>
-                  <th className="px-3 py-2.5">{t("workLog.colTask")}</th>
+                  <th className="hidden px-3 py-2.5 sm:table-cell">
+                    {t("workLog.colAction")}
+                  </th>
+                  <th className="hidden px-3 py-2.5 sm:table-cell">
+                    {t("workLog.colTask")}
+                  </th>
                   <th className="hidden px-3 py-2.5 md:table-cell">
                     {t("workLog.colNote")}
                   </th>
-                  <th className="px-4 py-2.5 text-right">
+                  <th className="px-3 py-2.5 text-right sm:px-4">
                     {t("workLog.colDuration")}
                   </th>
                 </tr>
@@ -442,19 +488,36 @@ export function WorkLogClient({
                     key={log.id}
                     className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
                   >
-                    <td className="whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-[var(--muted)]">
+                    <td className="hidden whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-[var(--muted)] md:table-cell">
                       {log.createdAt.slice(0, 16).replace("T", " ")}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-medium text-[var(--ink)]">
-                      {log.actorName}
+                    <td className="px-3 py-2.5 font-medium text-[var(--ink)] sm:whitespace-nowrap">
+                      <div>{log.actorName}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-normal text-[var(--muted)] md:hidden">
+                        <span className="tabular-nums">
+                          {log.createdAt.slice(0, 16).replace("T", " ")}
+                        </span>
+                        <span className="sm:hidden">
+                          · #{log.round} {t(`tasks.workLogAction.${log.action}`)}
+                        </span>
+                        <span className="font-mono sm:hidden">
+                          ·{" "}
+                          <HoverPrefetchLink
+                            href={`/tasks/${log.taskId}`}
+                            className="text-[var(--primary)] hover:underline"
+                          >
+                            {log.taskCode}
+                          </HoverPrefetchLink>
+                        </span>
+                      </div>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-xs">
+                    <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs sm:table-cell">
                       <span className="mr-1 font-mono text-[var(--muted)]">
                         #{log.round}
                       </span>
                       {t(`tasks.workLogAction.${log.action}`)}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs">
+                    <td className="hidden whitespace-nowrap px-3 py-2.5 font-mono text-xs sm:table-cell">
                       <HoverPrefetchLink
                         href={`/tasks/${log.taskId}`}
                         className="text-[var(--primary)] hover:underline"
@@ -472,7 +535,7 @@ export function WorkLogClient({
                     <td className="hidden max-w-[18rem] truncate px-3 py-2.5 text-xs text-[var(--muted)] md:table-cell">
                       {log.note || "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-[var(--ink)]">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-[var(--ink)] sm:px-4">
                       {editingLogId === log.id ? (
                         <form
                           onSubmit={(e) => {

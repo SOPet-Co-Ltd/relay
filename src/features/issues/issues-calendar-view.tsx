@@ -118,7 +118,7 @@ export function IssuesCalendarView({
                 <Link
                   href={`/issues/${issue.id}`}
                   prefetch
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 text-xs text-[var(--ink)] hover:bg-[var(--hover)]"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 text-xs text-[var(--ink)] hover:bg-[var(--hover)]"
                 >
                   <span className="font-mono text-[var(--muted)]">
                     {issue.code}

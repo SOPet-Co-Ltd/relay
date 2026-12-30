@@ -125,7 +125,7 @@ export function IssuesGanttView({ issues }: { issues: IssuesListIssue[] }) {
                       <Link
                         href={`/issues/${issue.id}`}
                         prefetch
-                        className="absolute top-1/2 z-[2] h-5 min-w-[6px] -translate-y-1/2 rounded-sm opacity-90 transition-opacity hover:opacity-100"
+                        className="absolute top-1/2 z-[2] h-5 min-w-[6px] -translate-y-1/2 rounded-[var(--radius-chip)] opacity-90 transition-opacity hover:opacity-100"
                         style={{
                           left: `${layout.leftPct}%`,
                           width: `${Math.max(layout.widthPct, (1 / totalDays) * 100)}%`,
@@ -163,7 +163,7 @@ export function IssuesGanttView({ issues }: { issues: IssuesListIssue[] }) {
                 <Link
                   href={`/issues/${issue.id}`}
                   prefetch
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 text-xs text-[var(--ink)] hover:bg-[var(--hover)]"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 py-1 text-xs text-[var(--ink)] hover:bg-[var(--hover)]"
                 >
                   <span className="font-mono text-[var(--muted)]">
                     {issue.code}
