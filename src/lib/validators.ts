@@ -331,7 +331,19 @@ export const ticketRequestInfoSchema = z.object({
 /** Complete acknowledgement after an acknowledging session (effort from server timestamps). */
 export const ticketAcknowledgeSchema = z.object({}).strict().optional();
 
+const backlogNameSegmentSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(/^[^\[\]\r\n]+$/, {
+    message: "Feature and page cannot contain brackets or line breaks",
+  });
+
 export const ticketTriageSchema = z.object({
+  feature: backlogNameSegmentSchema.optional(),
+  page: backlogNameSegmentSchema.optional(),
+  title: z.string().trim().min(3).max(255).optional(),
   ticketType: z.enum(["INCIDENT", "REQUEST"]),
   severity: z.enum(["COSMETIC", "LOW", "MEDIUM", "HIGH", "BLOCKER"]),
   analysisNotes: z.string().trim().max(10_000).default(""),
@@ -359,7 +371,9 @@ const storyPointsField = z
 
 export const backlogItemCreateSchema = z.object({
   kind: z.enum(["PBI", "BUG"]),
-  title: z.string().trim().min(3).max(160),
+  feature: backlogNameSegmentSchema.optional(),
+  page: backlogNameSegmentSchema.optional(),
+  title: z.string().trim().min(3).max(255),
   description: z.string().trim().max(10_000).optional(),
   epicId: z.string().cuid().nullable().optional(),
   functionalRequirementId: z.string().cuid().nullable().optional(),
@@ -390,7 +404,9 @@ export const backlogItemCreateSchema = z.object({
 });
 
 export const backlogItemUpdateSchema = z.object({
-  title: z.string().trim().min(3).max(160).optional(),
+  feature: backlogNameSegmentSchema.nullable().optional(),
+  page: backlogNameSegmentSchema.nullable().optional(),
+  title: z.string().trim().min(3).max(255).optional(),
   description: z.string().trim().max(10_000).optional(),
   epicId: z.string().cuid().nullable().optional(),
   functionalRequirementId: z.string().cuid().nullable().optional(),

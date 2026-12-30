@@ -4,6 +4,7 @@ import {
   createBacklogItem,
   createEpic,
   getBacklogItem,
+  getBacklogNameParts,
   listProjectBacklog,
   listProjectEpics,
   searchWorkspaceBacklogItems,
@@ -210,7 +211,7 @@ export function registerWorkTools(server: McpServer) {
     {
       title: "Triage ticket",
       description:
-        "Classify type and severity, create a PBI or BUG backlog item, and record effort estimate hours.",
+        "Classify type and severity, create a PBI or BUG backlog item, and record effort estimate hours. Optionally pass feature and page (and title) to format the backlog name as [feature][page] - {title}.",
       inputSchema: ticketTriageSchema.extend({
         ticketId: z.string().min(1),
       }),
@@ -292,11 +293,30 @@ export function registerWorkTools(server: McpServer) {
   );
 
   server.registerTool(
+    "get_backlog_name_parts",
+    {
+      title: "Get backlog name parts",
+      description:
+        "List existing feature and page values from backlog items in a project for consistent [feature][page] - {title} naming.",
+      inputSchema: z.object({
+        projectId: z.string().optional(),
+        feature: z.string().optional(),
+      }),
+    },
+    async ({ projectId: rawProjectId, feature }, ctx) =>
+      runTool(async () => {
+        const user = getMcpUser(ctx);
+        const projectId = rawProjectId ?? (await getDefaultProject()).id;
+        return getBacklogNameParts(user, projectId, { feature });
+      }),
+  );
+
+  server.registerTool(
     "create_backlog_item",
     {
       title: "Create backlog item",
       description:
-        "Create a PBI or BUG directly in a project's backlog. QA, DEVELOPER, PM, and ADMIN can create PBI or BUG.",
+        "Create a PBI or BUG directly in a project's backlog. QA, DEVELOPER, PM, and ADMIN can create PBI or BUG. Optionally pass feature and page to format the backlog name as [feature][page] - {title}.",
       inputSchema: backlogItemCreateSchema.extend({
         projectId: z.string().optional(),
       }),
@@ -319,7 +339,7 @@ export function registerWorkTools(server: McpServer) {
     {
       title: "Update backlog item",
       description:
-        "Update any PBI/BUG fields: title, description, epicId, functionalRequirementId, severity, userStory, functionalRequirements, acceptanceCriteria, nonFunctionalRequirements, outOfScope, storyPoints, reproductionSteps, expectedResult, actualResult, findings, scope, mediaUrls, status, rank/beforeId/afterId (reorder), or sprintId. Effort and assignees are managed on tasks.",
+        "Update any PBI/BUG fields: feature, page (formatted as [feature][page] - {title}), title, description, epicId, functionalRequirementId, severity, userStory, functionalRequirements, acceptanceCriteria, nonFunctionalRequirements, outOfScope, storyPoints, reproductionSteps, expectedResult, actualResult, findings, scope, mediaUrls, status, rank/beforeId/afterId (reorder), or sprintId. Effort and assignees are managed on tasks.",
       inputSchema: backlogItemUpdateSchema.extend({
         backlogItemId: z.string().min(1),
       }),

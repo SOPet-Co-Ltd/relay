@@ -4,10 +4,10 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bug, FileText, ImageIcon, Layers } from "lucide-react";
 import { toast } from "sonner";
+import { BacklogNameFields } from "@/components/backlog-name-fields";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceTile, ChoiceTileGroup } from "@/components/ui/choice-tile";
-import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,14 +25,15 @@ import { type AppIssueScope } from "@/lib/types";
 export function NewIssueForm({
   projectId,
   mediaHint,
-  requireMedia,
 }: {
   projectId: string;
   mediaHint: string;
-  requireMedia: boolean;
+  requireMedia?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
+  const [feature, setFeature] = useState("");
+  const [page, setPage] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [reproductionSteps, setReproductionSteps] = useState("");
@@ -64,7 +65,7 @@ export function NewIssueForm({
       actualResult,
       severity,
       mediaCount: cleaned.length,
-      requireMedia,
+      requireMedia: false,
       reportingEffortMinutes: Number.isFinite(reportingMinutes)
         ? reportingMinutes
         : null,
@@ -81,6 +82,8 @@ export function NewIssueForm({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         kind: "BUG",
+        feature: feature.trim(),
+        page: page.trim(),
         title: title.trim(),
         description: description.trim(),
         reproductionSteps: reproductionSteps.trim(),
@@ -121,6 +124,8 @@ export function NewIssueForm({
   const canSubmit =
     scope &&
     severity &&
+    feature.trim().length >= 1 &&
+    page.trim().length >= 1 &&
     Number.isInteger(reportingMinutesParsed) &&
     reportingMinutesParsed >= 1 &&
     title.trim().length >= 3 &&
@@ -128,8 +133,7 @@ export function NewIssueForm({
     reproductionSteps.trim().length >=
       BUG_BACKLOG_MIN_LENGTHS.reproductionSteps &&
     expectedResult.trim().length >= BUG_BACKLOG_MIN_LENGTHS.expectedResult &&
-    actualResult.trim().length >= BUG_BACKLOG_MIN_LENGTHS.actualResult &&
-    (!requireMedia || cleanMediaUrls(mediaUrls).length > 0);
+    actualResult.trim().length >= BUG_BACKLOG_MIN_LENGTHS.actualResult;
 
   return (
     <div className="min-w-0 w-full max-w-none space-y-5">
@@ -137,9 +141,7 @@ export function NewIssueForm({
         eyebrow={t("nav.newIssue")}
         title={t("issues.createTitle")}
         description={t("issues.createSubtitle", {
-          mediaPolicy: requireMedia
-            ? t("issues.mediaRequired")
-            : t("issues.mediaOptional"),
+          mediaPolicy: t("issues.mediaOptional"),
         })}
       />
 
@@ -222,20 +224,18 @@ export function NewIssueForm({
               </h2>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="title" required>
-                {t("issues.titleLabel")}
-              </Label>
-              <Input
-                id="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-                minLength={3}
-                placeholder={t("issues.titlePlaceholder")}
-                className="text-[14px]"
-              />
-            </div>
+            <BacklogNameFields
+              projectId={projectId}
+              feature={feature}
+              page={page}
+              title={title}
+              onFeatureChange={setFeature}
+              onPageChange={setPage}
+              onTitleChange={setTitle}
+              requireStructure
+              idPrefix="bug"
+              titlePlaceholder={t("issues.titlePlaceholder")}
+            />
 
             <div className="space-y-1.5">
               <Label htmlFor="description" required>
@@ -333,7 +333,7 @@ export function NewIssueForm({
             <MediaUrlsField
               urls={mediaUrls}
               onChange={setMediaUrls}
-              required={requireMedia}
+              required={false}
               hint={mediaHint}
             />
           </section>

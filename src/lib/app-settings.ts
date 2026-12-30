@@ -28,7 +28,7 @@ export async function getIssueCreateSettings(): Promise<{
 }> {
   const map = await fetchAllAppSettings();
   return {
-    requireMedia: (map.require_media_url ?? "false") === "true",
+    requireMedia: false,
     mediaHint: map.default_media_hint ?? DEFAULT_MEDIA_HINT,
   };
 }

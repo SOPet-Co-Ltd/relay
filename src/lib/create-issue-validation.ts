@@ -41,7 +41,7 @@ export function createBugBacklogFieldError(input: {
   actualResult: string;
   severity: string | null | undefined;
   mediaCount: number;
-  requireMedia: boolean;
+  requireMedia?: boolean;
   reportingEffortMinutes?: number | null;
   requireReportingEffort?: boolean;
 }): BugBacklogFieldError | null {
@@ -49,7 +49,9 @@ export function createBugBacklogFieldError(input: {
   if (!input.severity || !isWorkSeverity(input.severity)) {
     return "chooseSeverity";
   }
-  if (input.requireMedia && input.mediaCount === 0) return "addMediaUrl";
+  if ((input.requireMedia ?? false) && input.mediaCount === 0) {
+    return "addMediaUrl";
+  }
   if (input.description.trim().length < BUG_BACKLOG_MIN_LENGTHS.description) {
     return "descriptionTooShort";
   }

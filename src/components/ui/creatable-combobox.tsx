@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -23,8 +24,13 @@ type CreatableComboboxProps = {
   className?: string;
   pattern?: string;
   createLabel?: string;
+  sanitize?: (value: string) => string;
+  mono?: boolean;
   "aria-label"?: string;
 };
+
+const defaultSanitize = (value: string) =>
+  value.replace(/[^A-Za-z0-9]/g, "");
 
 export function CreatableCombobox({
   id,
@@ -38,6 +44,8 @@ export function CreatableCombobox({
   className,
   pattern,
   createLabel,
+  sanitize = defaultSanitize,
+  mono = true,
   "aria-label": ariaLabel,
 }: CreatableComboboxProps) {
   const listId = useId();
@@ -46,15 +54,18 @@ export function CreatableCombobox({
   const [highlight, setHighlight] = useState(0);
 
   const filtered = useMemo(() => {
-    const q = value.trim().toLowerCase();
+    const trimmed = value.trim();
+    const q = trimmed.toLowerCase();
+    const exact =
+      q.length > 0 && options.some((option) => option.toLowerCase() === q);
+    if (exact) {
+      return options;
+    }
     const list = options.filter((option) =>
       q ? option.toLowerCase().includes(q) : true,
     );
-    const exact = options.some(
-      (option) => option.toLowerCase() === value.trim().toLowerCase(),
-    );
-    if (value.trim() && !exact) {
-      return [`${value.trim()}`, ...list.filter((o) => o !== value.trim())];
+    if (trimmed) {
+      return [trimmed, ...list.filter((o) => o !== trimmed)];
     }
     return list;
   }, [options, value]);
@@ -69,11 +80,17 @@ export function CreatableCombobox({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
-  const highlightKey = `${value}:${open ? "1" : "0"}`;
+  const highlightKey = `${value}:${open ? "1" : "0"}:${filtered.length}`;
   const [seenHighlightKey, setSeenHighlightKey] = useState(highlightKey);
   if (seenHighlightKey !== highlightKey) {
     setSeenHighlightKey(highlightKey);
-    setHighlight(0);
+    const trimmedLower = value.trim().toLowerCase();
+    const matchIndex = trimmedLower
+      ? filtered.findIndex(
+          (option) => option.toLowerCase() === trimmedLower,
+        )
+      : -1;
+    setHighlight(matchIndex >= 0 ? matchIndex : 0);
   }
 
   function selectOption(option: string) {
@@ -123,7 +140,7 @@ export function CreatableCombobox({
         id={id}
         value={value}
         onChange={(event) => {
-          const next = event.target.value.replace(/[^A-Za-z0-9]/g, "");
+          const next = sanitize(event.target.value);
           onChange(next);
           setOpen(true);
         }}
@@ -141,7 +158,11 @@ export function CreatableCombobox({
         aria-activedescendant={activeOptionId}
         role="combobox"
         autoComplete="off"
-        className={cn("font-mono", className)}
+        className={cn("pr-8", mono && "font-mono", className)}
+      />
+      <ChevronDown
+        className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+        aria-hidden="true"
       />
       {open && filtered.length > 0 ? (
         <ul
@@ -165,7 +186,8 @@ export function CreatableCombobox({
                 role="option"
                 aria-selected={index === highlight}
                 className={cn(
-                  "flex w-full cursor-pointer items-center px-3 py-1.5 text-left font-mono text-sm text-[var(--ink)] select-none",
+                  "flex w-full cursor-pointer items-center px-3 py-1.5 text-left text-sm leading-normal text-[var(--ink)] select-none",
+                  mono && "font-mono",
                   index === highlight
                     ? "bg-[var(--hover)]"
                     : "hover:bg-[var(--hover)]",

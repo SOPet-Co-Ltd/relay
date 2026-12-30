@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BacklogNameFields } from "@/components/backlog-name-fields";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { MediaUrlsField, cleanMediaUrls } from "@/components/media-urls-field";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
@@ -74,12 +75,14 @@ export function NewPbiClient({
     requirements.length > 0 ? "select" : "create",
   );
   const [inlineReqId, setInlineReqId] = useState("");
-  const [inlineReqType, setInlineReqType] = useState("Functional Requirement");
+  const [inlineReqType, setInlineReqType] = useState("");
   const [inlineReqModule, setInlineReqModule] = useState("");
   const [inlineReqTitle, setInlineReqTitle] = useState("");
   const [inlineReqDesc, setInlineReqDesc] = useState("");
   const [reqPending, setReqPending] = useState(false);
 
+  const [feature, setFeature] = useState("");
+  const [page, setPage] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [userStory, setUserStory] = useState("");
@@ -180,7 +183,7 @@ export function NewPbiClient({
         setSelectedReqId(created.id);
       }
       setInlineReqId("");
-      setInlineReqType("Functional Requirement");
+      setInlineReqType("");
       setInlineReqModule("");
       setInlineReqTitle("");
       setInlineReqDesc("");
@@ -234,7 +237,7 @@ export function NewPbiClient({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (title.trim().length < 3) return;
+    if (!feature.trim() || !page.trim() || title.trim().length < 3) return;
     setPending(true);
     setError(null);
     try {
@@ -243,6 +246,8 @@ export function NewPbiClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           kind: "PBI",
+          feature: feature.trim(),
+          page: page.trim(),
           title: title.trim(),
           description: description.trim() || undefined,
           userStory: userStory.trim() || undefined,
@@ -328,20 +333,17 @@ export function NewPbiClient({
               description={t("backlog.createPbiOverviewHint")}
             />
             <FormCardBody className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="pbi-title" required>
-                  {t("backlog.fieldTitle")}
-                </Label>
-                <Input
-                  id="pbi-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  minLength={3}
-                  maxLength={160}
-                  className="text-[14px]"
-                />
-              </div>
+              <BacklogNameFields
+                projectId={project.id}
+                feature={feature}
+                page={page}
+                title={title}
+                onFeatureChange={setFeature}
+                onPageChange={setPage}
+                onTitleChange={setTitle}
+                requireStructure
+                idPrefix="pbi"
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="pbi-description">
                   {t("backlog.fieldDescription")}
@@ -350,6 +352,7 @@ export function NewPbiClient({
                   id="pbi-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder={t("backlog.descriptionPlaceholder")}
                   rows={4}
                 />
               </div>
@@ -359,6 +362,7 @@ export function NewPbiClient({
                   id="pbi-story"
                   value={userStory}
                   onChange={(e) => setUserStory(e.target.value)}
+                  placeholder={t("tickets.userStoryPlaceholder")}
                   rows={3}
                 />
               </div>
@@ -471,6 +475,7 @@ export function NewPbiClient({
                       id="inline-fr-type"
                       value={inlineReqType}
                       onChange={(e) => setInlineReqType(e.target.value)}
+                      placeholder="Functional Requirement"
                       className="bg-[var(--panel)]"
                     />
                   </div>
@@ -482,6 +487,7 @@ export function NewPbiClient({
                       id="inline-fr-module"
                       value={inlineReqModule}
                       onChange={(e) => setInlineReqModule(e.target.value)}
+                      placeholder={t("requirements.pageModulePlaceholder")}
                       className="bg-[var(--panel)]"
                     />
                   </div>
@@ -494,6 +500,7 @@ export function NewPbiClient({
                     id="inline-fr-title"
                     value={inlineReqTitle}
                     onChange={(e) => setInlineReqTitle(e.target.value)}
+                    placeholder={t("requirements.titlePlaceholder")}
                     className="bg-[var(--panel)]"
                   />
                 </div>
@@ -505,6 +512,7 @@ export function NewPbiClient({
                     id="inline-fr-desc"
                     value={inlineReqDesc}
                     onChange={(e) => setInlineReqDesc(e.target.value)}
+                    placeholder={t("requirements.descriptionPlaceholder")}
                     rows={2}
                     className="bg-[var(--panel)]"
                   />
@@ -614,6 +622,7 @@ export function NewPbiClient({
                   id="pbi-fr"
                   value={functionalRequirements}
                   onChange={(e) => setFunctionalRequirements(e.target.value)}
+                  placeholder={t("backlog.specNotesPlaceholder")}
                   rows={4}
                 />
               </div>

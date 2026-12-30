@@ -287,4 +287,67 @@ describe("CreatableCombobox", () => {
     expect(combobox.getAttribute("aria-activedescendant")).toBe(options[1].id);
     expect(options[1].getAttribute("aria-selected")).toBe("true");
   });
+
+  it("supports custom sanitize, non-mono styling, exact-match full list, and creating a new value", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <CreatableCombobox
+        value="Auth"
+        onChange={onChange}
+        options={["Auth", "Checkout"]}
+        sanitize={(v) => v.replace(/[\[\]\r\n]/g, "")}
+        mono={false}
+        createLabel="Create “{value}”"
+        aria-label="Feature"
+      />,
+    );
+    const combobox = screen.getByRole("combobox", { name: "Feature" });
+    expect(combobox.className).not.toContain("font-mono");
+
+    fireEvent.focus(combobox);
+    const exactOptions = screen.getAllByRole("option");
+    expect(exactOptions).toHaveLength(2);
+    expect(exactOptions[0].textContent).toBe("Auth");
+    expect(exactOptions[1].textContent).toBe("Checkout");
+
+    fireEvent.change(combobox, { target: { value: "[Orders] Main" } });
+    expect(onChange).toHaveBeenCalledWith("Orders Main");
+
+    rerender(
+      <CreatableCombobox
+        value="Orders Main"
+        onChange={onChange}
+        options={["Auth", "Checkout"]}
+        sanitize={(v) => v.replace(/[\[\]\r\n]/g, "")}
+        mono={false}
+        createLabel="Create “{value}”"
+        aria-label="Feature"
+      />,
+    );
+    const createOptions = screen.getAllByRole("option");
+    expect(createOptions[0].textContent).toBe("Create “Orders Main”");
+  });
+
+  it("highlights the matching option on exact match so Enter does not overwrite with options[0]", () => {
+    const onChange = vi.fn();
+    render(
+      <CreatableCombobox
+        value="Checkout"
+        onChange={onChange}
+        options={["Auth", "Checkout", "Orders"]}
+        sanitize={(v) => v.replace(/[\[\]\r\n]/g, "")}
+        mono={false}
+        aria-label="Feature"
+      />,
+    );
+    const combobox = screen.getByRole("combobox", { name: "Feature" });
+    fireEvent.focus(combobox);
+
+    const options = screen.getAllByRole("option");
+    expect(options[1].getAttribute("aria-selected")).toBe("true");
+    expect(combobox.getAttribute("aria-activedescendant")).toBe(options[1].id);
+
+    fireEvent.keyDown(combobox, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("Checkout");
+  });
 });

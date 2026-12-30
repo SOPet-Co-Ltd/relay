@@ -29,13 +29,6 @@ export const WORKSPACE_SETTINGS: WorkspaceSettingDef[] = [
     defaultValue: "Prefer short video URLs (Loom, Drive, S3, etc.)",
   },
   {
-    key: "require_media_url",
-    label: "Require media URL on new issues",
-    description: "When on, QA must include at least one media link before creating an issue.",
-    type: "toggle",
-    defaultValue: "false",
-  },
-  {
     key: "auto_assign_on_ack",
     label: "Assign developer on acknowledge",
     description:
@@ -45,6 +38,7 @@ export const WORKSPACE_SETTINGS: WorkspaceSettingDef[] = [
   },
 ];
 
-export const KNOWN_SETTING_KEYS = new Set(
-  WORKSPACE_SETTINGS.map((field) => field.key),
-);
+export const KNOWN_SETTING_KEYS = new Set([
+  ...WORKSPACE_SETTINGS.map((field) => field.key),
+  "require_media_url",
+]);

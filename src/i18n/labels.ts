@@ -183,6 +183,12 @@ export function mapApiError(message: string, t: TranslateFn): string {
       "errors.actualTooShort",
     "Reporting effort must be at least 1 minute":
       "errors.reportingEffortRequired",
+    "Feature and page must be provided together":
+      "errors.featureAndPageRequired",
+    "Feature and page cannot contain brackets or line breaks":
+      "errors.featureAndPageRequired",
+    "Title must be at least 3 characters": "errors.titleTooShort",
+    "Title must be at most 160 characters": "errors.titleTooLong",
     "Update failed": "errors.updateFailed",
     "Status update failed": "errors.statusUpdateFailed",
     "Assignee update failed": "errors.assigneeUpdateFailed",

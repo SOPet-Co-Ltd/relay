@@ -35,10 +35,6 @@ const FIELD_I18N: Record<
     description: "admin.mediaHintDescription",
     placeholder: "admin.mediaHintPlaceholder",
   },
-  require_media_url: {
-    label: "admin.requireMediaLabel",
-    description: "admin.requireMediaDescription",
-  },
   auto_assign_on_ack: {
     label: "admin.autoAssignLabel",
     description: "admin.autoAssignDescription",

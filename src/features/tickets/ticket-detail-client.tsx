@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BacklogNameFields } from "@/components/backlog-name-fields";
 import { ProjectContextSync } from "@/components/layout/active-project-context";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { MediaUrlsField } from "@/components/media-urls-field";
@@ -65,6 +66,7 @@ import {
   isTicketAcknowledgingClaimant,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { parseStructuredBacklogTitle } from "@/lib/backlog-name";
 import { WORK_SEVERITY_VALUES, type WorkSeverity } from "@/lib/severity";
 import { suggestSeverityFromIntake } from "@/lib/ticket-intake";
 import type { TicketType } from "@/lib/ticket-workflow";
@@ -139,7 +141,6 @@ export function TicketDetailClient({
   userId,
   userRole,
   permissions,
-  requireMedia = false,
   mediaHint = "",
 }: {
   ticket: TicketDetail;
@@ -160,6 +161,17 @@ export function TicketDetailClient({
   const [responseBody, setResponseBody] = useState(ticket.description);
   const [editTitle, setEditTitle] = useState(ticket.title);
   const [editDescription, setEditDescription] = useState(ticket.description);
+  const parsedTicketTitle = parseStructuredBacklogTitle(ticket.title);
+  const [backlogFeature, setBacklogFeature] = useState(
+    parsedTicketTitle?.feature ?? "",
+  );
+  const [backlogPage, setBacklogPage] = useState(
+    parsedTicketTitle?.page ?? "",
+  );
+  const [backlogTitle, setBacklogTitle] = useState(
+    parsedTicketTitle?.title ?? ticket.title,
+  );
+  const [backlogTitleTouched, setBacklogTitleTouched] = useState(false);
   const [, setTick] = useState(0);
   const [ticketType, setTicketType] = useState<TicketType | "">(
     ticket.ticketType ?? "",
@@ -366,6 +378,17 @@ export function TicketDetailClient({
       setError(t("errors.chooseWorkSeverity"));
       return;
     }
+    const featureTrimmed = backlogFeature.trim();
+    const pageTrimmed = backlogPage.trim();
+    const titleTrimmed = backlogTitle.trim();
+    if (!featureTrimmed || !pageTrimmed) {
+      setError(t("errors.featureAndPageRequired"));
+      return;
+    }
+    if (titleTrimmed.length < 3) {
+      setError(t("errors.titleTooShort"));
+      return;
+    }
     if (showAcknowledgingClaimant && hasDetailsEdits) {
       setPending(true);
       setError(null);
@@ -378,6 +401,9 @@ export function TicketDetailClient({
     await postJson(
       `/api/tickets/${ticket.id}/triage`,
       {
+        feature: featureTrimmed,
+        page: pageTrimmed,
+        title: titleTrimmed,
         ticketType,
         severity,
         analysisNotes,
@@ -757,7 +783,14 @@ export function TicketDetailClient({
                     <Input
                       id="editTitle"
                       value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setEditTitle(next);
+                        if (!backlogTitleTouched) {
+                          const parsed = parseStructuredBacklogTitle(next);
+                          setBacklogTitle(parsed?.title ?? next);
+                        }
+                      }}
                       required
                       minLength={3}
                     />
@@ -1026,7 +1059,22 @@ export function TicketDetailClient({
           </div>
 
           <div className="space-y-5 p-5">
-            <fieldset className="space-y-2">
+            <BacklogNameFields
+              projectId={ticket.project.id}
+              feature={backlogFeature}
+              page={backlogPage}
+              title={backlogTitle}
+              onFeatureChange={setBacklogFeature}
+              onPageChange={setBacklogPage}
+              onTitleChange={(value) => {
+                setBacklogTitleTouched(true);
+                setBacklogTitle(value);
+              }}
+              requireStructure
+              idPrefix="triage-backlog"
+            />
+
+            <fieldset className="space-y-2 border-t border-[var(--border)] pt-5">
               <legend className="text-sm font-medium text-[var(--ink)]">
                 {t("tickets.ticketType")}
               </legend>
@@ -1181,6 +1229,7 @@ export function TicketDetailClient({
                     id="functionalRequirements"
                     value={functionalRequirements}
                     onChange={(e) => setFunctionalRequirements(e.target.value)}
+                    placeholder={t("backlog.specNotesPlaceholder")}
                     rows={3}
                   />
                 </div>
@@ -1204,6 +1253,7 @@ export function TicketDetailClient({
                       step={15}
                       value={effortEstimateMinutes}
                       onChange={setEffortEstimateMinutes}
+                      placeholder={t("issues.reportingEffortPlaceholder")}
                     />
                   </div>
                 </div>
@@ -1236,6 +1286,7 @@ export function TicketDetailClient({
                     id="reproductionSteps"
                     value={reproductionSteps}
                     onChange={(e) => setReproductionSteps(e.target.value)}
+                    placeholder={t("issues.howToRecreatePlaceholder")}
                     rows={3}
                   />
                 </div>
@@ -1247,6 +1298,7 @@ export function TicketDetailClient({
                     id="expectedResult"
                     value={expectedResult}
                     onChange={(e) => setExpectedResult(e.target.value)}
+                    placeholder={t("issues.expectedResultPlaceholder")}
                     rows={2}
                   />
                 </div>
@@ -1258,6 +1310,7 @@ export function TicketDetailClient({
                     id="actualResult"
                     value={actualResult}
                     onChange={(e) => setActualResult(e.target.value)}
+                    placeholder={t("issues.actualResultPlaceholder")}
                     rows={2}
                   />
                 </div>
@@ -1267,6 +1320,7 @@ export function TicketDetailClient({
                     id="findings"
                     value={findings}
                     onChange={(e) => setFindings(e.target.value)}
+                    placeholder={t("issues.findingsPlaceholder")}
                     rows={2}
                   />
                 </div>
@@ -1327,7 +1381,7 @@ export function TicketDetailClient({
                   <MediaUrlsField
                     urls={incidentMediaUrls}
                     onChange={setIncidentMediaUrls}
-                    required={requireMedia}
+                    required={false}
                     hint={mediaHint || undefined}
                   />
                 )}

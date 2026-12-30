@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BacklogNameFields } from "@/components/backlog-name-fields";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { MediaUrlsField, cleanMediaUrls } from "@/components/media-urls-field";
 import { ProjectSubNav } from "@/components/project-sub-nav";
@@ -185,6 +186,8 @@ export function BacklogListClient({
 
   const [showNewPbi, setShowNewPbi] = useState(false);
   const [pbiError, setPbiError] = useState<string | null>(null);
+  const [pbiFeature, setPbiFeature] = useState("");
+  const [pbiPage, setPbiPage] = useState("");
   const [pbiTitle, setPbiTitle] = useState("");
   const [pbiDescription, setPbiDescription] = useState("");
   const [pbiUserStory, setPbiUserStory] = useState("");
@@ -628,6 +631,8 @@ export function BacklogListClient({
 
   function resetPbiForm() {
     setPbiError(null);
+    setPbiFeature("");
+    setPbiPage("");
     setPbiTitle("");
     setPbiDescription("");
     setPbiUserStory("");
@@ -781,7 +786,7 @@ export function BacklogListClient({
 
   async function onCreatePbi(e: FormEvent) {
     e.preventDefault();
-    if (pbiTitle.trim().length < 3) return;
+    if (!pbiFeature.trim() || !pbiPage.trim() || pbiTitle.trim().length < 3) return;
     setPending(true);
     setPbiError(null);
     try {
@@ -790,6 +795,8 @@ export function BacklogListClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           kind: "PBI",
+          feature: pbiFeature.trim(),
+          page: pbiPage.trim(),
           title: pbiTitle.trim(),
           description: pbiDescription.trim() || undefined,
           userStory: pbiUserStory.trim() || undefined,
@@ -1506,19 +1513,17 @@ export function BacklogListClient({
                   <legend className="text-[11px] font-semibold text-[var(--muted)]">
                     {t("backlog.pbiSectionOverview")}
                   </legend>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="pbi-title" required>
-                      {t("backlog.fieldTitle")}
-                    </Label>
-                    <Input
-                      id="pbi-title"
-                      value={pbiTitle}
-                      onChange={(e) => setPbiTitle(e.target.value)}
-                      required
-                      minLength={3}
-                      maxLength={160}
-                    />
-                  </div>
+                  <BacklogNameFields
+                    projectId={project.id}
+                    feature={pbiFeature}
+                    page={pbiPage}
+                    title={pbiTitle}
+                    onFeatureChange={setPbiFeature}
+                    onPageChange={setPbiPage}
+                    onTitleChange={setPbiTitle}
+                    requireStructure
+                    idPrefix="pbi-modal"
+                  />
                   <div className="space-y-1.5">
                     <Label htmlFor="pbi-description">
                       {t("backlog.fieldDescription")}
@@ -1527,6 +1532,7 @@ export function BacklogListClient({
                       id="pbi-description"
                       value={pbiDescription}
                       onChange={(e) => setPbiDescription(e.target.value)}
+                      placeholder={t("backlog.descriptionPlaceholder")}
                       rows={2}
                     />
                   </div>
@@ -1536,6 +1542,7 @@ export function BacklogListClient({
                       id="pbi-story"
                       value={pbiUserStory}
                       onChange={(e) => setPbiUserStory(e.target.value)}
+                      placeholder={t("tickets.userStoryPlaceholder")}
                       rows={2}
                     />
                   </div>
@@ -1556,6 +1563,7 @@ export function BacklogListClient({
                       onChange={(e) =>
                         setPbiFunctionalRequirements(e.target.value)
                       }
+                      placeholder={t("backlog.specNotesPlaceholder")}
                       rows={3}
                     />
                   </div>

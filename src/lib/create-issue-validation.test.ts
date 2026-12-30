@@ -106,6 +106,26 @@ describe("createBugBacklogFieldError", () => {
     );
   });
 
+  it("allows empty media when optional or omitted", () => {
+    assert.equal(
+      createBugBacklogFieldError({
+        ...complete,
+        mediaCount: 0,
+        requireMedia: false,
+      }),
+      null,
+    );
+    const { requireMedia: _unused, ...withoutRequireMedia } = complete;
+    void _unused;
+    assert.equal(
+      createBugBacklogFieldError({
+        ...withoutRequireMedia,
+        mediaCount: 0,
+      }),
+      null,
+    );
+  });
+
   it("requires reporting effort when QA filing a BUG", () => {
     assert.equal(
       createBugBacklogFieldError({

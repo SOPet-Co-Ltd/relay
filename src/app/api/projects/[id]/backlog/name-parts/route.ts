@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { requireSession } from "@/lib/session";
+import { getBacklogNameParts } from "@/lib/services/backlog";
+import { ServiceError } from "@/lib/services/errors";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function GET(req: Request, ctx: Ctx) {
+  try {
+    const user = await requireSession();
+    const { id } = await ctx.params;
+    const { searchParams } = new URL(req.url);
+    const feature = searchParams.get("feature") ?? undefined;
+    const result = await getBacklogNameParts(user, id, { feature });
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof Response) return error;
+    if (error instanceof ServiceError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    return NextResponse.json(
+      { error: "Failed to load backlog name parts" },
+      { status: 500 },
+    );
+  }
+}

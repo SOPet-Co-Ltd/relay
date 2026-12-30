@@ -44,6 +44,8 @@ export type BacklogListItem = {
   projectId: string;
   kind: BacklogKind;
   code: string;
+  feature?: string | null;
+  page?: string | null;
   title: string;
   rank: number;
   severity: WorkSeverity | null;

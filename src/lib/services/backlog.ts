@@ -23,11 +23,16 @@ import {
   BUG_BACKLOG_FIELD_ERROR_MESSAGES,
   createBugBacklogFieldError,
 } from "@/lib/create-issue-validation";
-import { getIssueCreateSettings } from "@/lib/app-settings";
 import { createNotification, notifyUsers } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { parseReportingEffortMinutes } from "@/lib/ticket-workflow";
-import { hasPermission } from "@/lib/iam";
+import {
+  BacklogNameValidationError,
+  mergeBacklogNameParts,
+  resolveBacklogNameForCreate,
+  resolveBacklogNameForUpdate,
+} from "@/lib/backlog-name";
+import { hasAnyPermission, hasPermission } from "@/lib/iam";
 import { type SessionUser } from "@/lib/permissions";
 import {
   assignBacklogItems,
@@ -459,6 +464,37 @@ export async function searchWorkspaceBacklogItems(filters: {
   };
 }
 
+export async function getBacklogNameParts(
+  user: SessionUser,
+  projectId: string,
+  filters?: { feature?: string },
+) {
+  const access = await getProjectAccess(user, projectId);
+  if (
+    !hasAnyPermission(access, [
+      "backlog.view",
+      "backlog.create_pbi",
+      "backlog.create_bug",
+      "backlog.edit_pbi",
+      "backlog.edit_bug",
+      "tickets.triage",
+    ])
+  ) {
+    throw new ServiceError("Forbidden", 403);
+  }
+
+  const backlogRows = await prisma.backlogItem.findMany({
+    where: {
+      projectId,
+      OR: [{ feature: { not: null } }, { page: { not: null } }],
+    },
+    select: { feature: true, page: true },
+    distinct: ["feature", "page"],
+  });
+
+  return mergeBacklogNameParts(backlogRows, filters?.feature);
+}
+
 export async function getBacklogItem(id: string) {
   const item = await getBacklogItemOrThrow(id);
   const [activity, tasks, sprint] = await Promise.all([
@@ -557,7 +593,6 @@ export async function createBacklogItem(
 
   let reportingEffort: number | null = null;
   if (input.kind === "BUG") {
-    const { requireMedia } = await getIssueCreateSettings();
     const requireReportingEffort = access.effectiveRole === "QA";
     const fieldError = createBugBacklogFieldError({
       scope: input.scope ?? "",
@@ -567,7 +602,7 @@ export async function createBacklogItem(
       actualResult: input.actualResult ?? "",
       severity: input.severity,
       mediaCount: input.mediaUrls?.length ?? 0,
-      requireMedia,
+      requireMedia: false,
       reportingEffortMinutes: input.reportingEffortMinutes,
       requireReportingEffort,
     });
@@ -595,6 +630,20 @@ export async function createBacklogItem(
     );
   }
 
+  let resolvedName: { feature: string | null; page: string | null; title: string };
+  try {
+    resolvedName = resolveBacklogNameForCreate({
+      feature: input.feature,
+      page: input.page,
+      title: input.title,
+    });
+  } catch (error) {
+    if (error instanceof BacklogNameValidationError) {
+      throw new ServiceError(error.message, 400);
+    }
+    throw error;
+  }
+
   const item = await prisma.$transaction(async (tx) => {
     const { seq, code } = await allocateIssueCode(tx);
     const maxRank = await tx.backlogItem.aggregate({
@@ -607,7 +656,9 @@ export async function createBacklogItem(
         kind: input.kind,
         code,
         seq,
-        title: input.title,
+        feature: resolvedName.feature,
+        page: resolvedName.page,
+        title: resolvedName.title,
         description: input.description ?? "",
         rank: nextAppendRank(maxRank._max.rank),
         createdById: user.id,
@@ -713,6 +764,8 @@ export async function updateBacklogItem(
   const wantsAssignee = input.assigneeId !== undefined;
   const wantsSprint = input.sprintId !== undefined;
   const wantsCommon =
+    input.feature !== undefined ||
+    input.page !== undefined ||
     input.title !== undefined ||
     input.description !== undefined ||
     input.severity !== undefined ||
@@ -736,16 +789,6 @@ export async function updateBacklogItem(
     }
     if (!hasPermission(access, "backlog.edit_bug")) {
       throw new ServiceError("You do not have permission to edit BUG fields", 403);
-    }
-  }
-  if (
-    existing.kind === "BUG" &&
-    input.mediaUrls !== undefined &&
-    input.mediaUrls.length === 0
-  ) {
-    const { requireMedia } = await getIssueCreateSettings();
-    if (requireMedia) {
-      throw new ServiceError("At least one media URL is required", 400);
     }
   }
   if (wantsCommon) {
@@ -803,8 +846,42 @@ export async function updateBacklogItem(
     );
   }
 
+  let resolvedName: { feature: string | null; page: string | null; title: string } | null =
+    null;
+  if (
+    input.title !== undefined ||
+    input.feature !== undefined ||
+    input.page !== undefined
+  ) {
+    try {
+      resolvedName = resolveBacklogNameForUpdate(
+        {
+          feature: existing.feature,
+          page: existing.page,
+          title: existing.title,
+        },
+        {
+          feature: input.feature,
+          page: input.page,
+          title: input.title,
+        },
+      );
+    } catch (error) {
+      if (error instanceof BacklogNameValidationError) {
+        throw new ServiceError(error.message, 400);
+      }
+      throw error;
+    }
+  }
+
   const data = {
-    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(resolvedName
+      ? {
+          feature: resolvedName.feature,
+          page: resolvedName.page,
+          title: resolvedName.title,
+        }
+      : {}),
     ...(input.description !== undefined
       ? { description: input.description }
       : {}),

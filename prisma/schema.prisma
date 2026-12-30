@@ -591,6 +591,8 @@ model BacklogItem {
   kind                   BacklogItemKind
   code                   String          @unique
   seq                    Int             @unique
+  feature                String?
+  page                   String?
   title                  String
   description            String          @default("")
   rank                   Int             @default(0)
@@ -653,6 +655,7 @@ model BacklogItem {
   @@index([updatedAt])
   @@index([createdAt])
   @@index([status, updatedAt])
+  @@index([projectId, feature, page])
 }
 
 model Phase {

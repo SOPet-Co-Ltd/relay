@@ -1,6 +1,9 @@
 import { recordActivity } from "@/lib/activity-log";
 import { allocateIssueCode } from "@/lib/allocate-issue-code";
-import { getIssueCreateSettings } from "@/lib/app-settings";
+import {
+  BacklogNameValidationError,
+  resolveBacklogNameForCreate,
+} from "@/lib/backlog-name";
 import { prisma } from "@/lib/db";
 import { createNotification, notifyUsers } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
@@ -810,12 +813,6 @@ export async function triageTicket(
       ...(input.mediaUrls ?? []),
     ]),
   ];
-  if (input.ticketType === "INCIDENT") {
-    const { requireMedia } = await getIssueCreateSettings();
-    if (requireMedia && mediaUrls.length === 0) {
-      throw new ServiceError("At least one media URL is required", 400);
-    }
-  }
   let effortEstimate: number | undefined;
   if (input.effortEstimateHours != null) {
     try {
@@ -826,6 +823,20 @@ export async function triageTicket(
         400,
       );
     }
+  }
+
+  let resolvedName: { feature: string | null; page: string | null; title: string };
+  try {
+    resolvedName = resolveBacklogNameForCreate({
+      feature: input.feature,
+      page: input.page,
+      title: input.title ?? existing.title,
+    });
+  } catch (error) {
+    if (error instanceof BacklogNameValidationError) {
+      throw new ServiceError(error.message, 400);
+    }
+    throw error;
   }
 
   const ticket = await prisma.$transaction(async (tx) => {
@@ -840,7 +851,9 @@ export async function triageTicket(
         kind,
         code,
         seq,
-        title: existing.title,
+        feature: resolvedName.feature,
+        page: resolvedName.page,
+        title: resolvedName.title,
         description: existing.description,
         rank: (maxRank._max.rank ?? 0) + 1,
         severity: input.severity,

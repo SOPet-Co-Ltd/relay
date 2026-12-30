@@ -13,6 +13,7 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { enUS, th } from "date-fns/locale";
 import { toast } from "sonner";
+import { BacklogNameFields } from "@/components/backlog-name-fields";
 import { CopyBacklogPromptButton } from "@/components/copy-backlog-prompt-button";
 import { ProjectContextSync } from "@/components/layout/active-project-context";
 import { MediaUrlsField, cleanMediaUrls } from "@/components/media-urls-field";
@@ -65,6 +66,7 @@ import {
   type AppIssueStatus,
   type AppRole,
 } from "@/lib/types";
+import { parseStructuredBacklogTitle } from "@/lib/backlog-name";
 import {
   backlogPlanningState,
   countPlannedTasks,
@@ -158,7 +160,14 @@ export function BacklogDetailClient({
     status: item.status,
   });
 
-  const [title, setTitle] = useState(item.title);
+  const parsedInitialTitle = parseStructuredBacklogTitle(item.title);
+  const [feature, setFeature] = useState(
+    item.feature ?? parsedInitialTitle?.feature ?? "",
+  );
+  const [page, setPage] = useState(
+    item.page ?? parsedInitialTitle?.page ?? "",
+  );
+  const [title, setTitle] = useState(parsedInitialTitle?.title ?? item.title);
   const [description, setDescription] = useState(item.description);
   const [userStory, setUserStory] = useState(item.userStory);
   const [functionalRequirements, setFunctionalRequirements] = useState(
@@ -300,11 +309,29 @@ export function BacklogDetailClient({
     }
   }
 
+  function openEditRequirement() {
+    const parsed = parseStructuredBacklogTitle(item.title);
+    setFeature(item.feature ?? parsed?.feature ?? "");
+    setPage(item.page ?? parsed?.page ?? "");
+    setTitle(parsed?.title ?? item.title);
+    setEditingRequirement(true);
+  }
+
   async function onSavePbi(e: FormEvent) {
     e.preventDefault();
+    const featureTrimmed = feature.trim();
+    const pageTrimmed = page.trim();
+    const titleTrimmed = title.trim();
+    if (Boolean(featureTrimmed) !== Boolean(pageTrimmed)) {
+      setError(t("errors.featureAndPageRequired"));
+      return;
+    }
     const ok = await patch(
       {
-        title,
+        ...(featureTrimmed && pageTrimmed
+          ? { feature: featureTrimmed, page: pageTrimmed }
+          : {}),
+        title: titleTrimmed,
         description,
         userStory,
         functionalRequirements,
@@ -324,9 +351,19 @@ export function BacklogDetailClient({
 
   async function onSaveBug(e: FormEvent) {
     e.preventDefault();
+    const featureTrimmed = feature.trim();
+    const pageTrimmed = page.trim();
+    const titleTrimmed = title.trim();
+    if (Boolean(featureTrimmed) !== Boolean(pageTrimmed)) {
+      setError(t("errors.featureAndPageRequired"));
+      return;
+    }
     const ok = await patch(
       {
-        title,
+        ...(featureTrimmed && pageTrimmed
+          ? { feature: featureTrimmed, page: pageTrimmed }
+          : {}),
+        title: titleTrimmed,
         description,
         reproductionSteps,
         expectedResult,
@@ -1027,7 +1064,7 @@ export function BacklogDetailClient({
             type="button"
             size="sm"
             variant="secondary"
-            onClick={() => setEditingRequirement(true)}
+            onClick={openEditRequirement}
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             {t("common.edit")}
@@ -1047,19 +1084,23 @@ export function BacklogDetailClient({
               <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.pbiSectionOverview")}
               </h3>
-              <div className="space-y-1.5">
-                <Label htmlFor="title" required>
-                  {t("backlog.fieldTitle")}
-                </Label>
-                <Input
-                  id="title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  minLength={3}
-                  maxLength={160}
-                />
-              </div>
+              <BacklogNameFields
+                projectId={item.project.id}
+                feature={feature}
+                page={page}
+                title={title}
+                onFeatureChange={setFeature}
+                onPageChange={setPage}
+                onTitleChange={setTitle}
+                requireStructure={Boolean(
+                  item.feature ||
+                    item.page ||
+                    parseStructuredBacklogTitle(item.title) ||
+                    feature.trim() ||
+                    page.trim(),
+                )}
+                idPrefix="edit-pbi"
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="description">
                   {t("backlog.fieldDescription")}
@@ -1068,6 +1109,7 @@ export function BacklogDetailClient({
                   id="description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder={t("backlog.descriptionPlaceholder")}
                   rows={4}
                 />
               </div>
@@ -1083,6 +1125,7 @@ export function BacklogDetailClient({
                   id="userStory"
                   value={userStory}
                   onChange={(e) => setUserStory(e.target.value)}
+                  placeholder={t("tickets.userStoryPlaceholder")}
                   rows={4}
                 />
               </div>
@@ -1094,6 +1137,7 @@ export function BacklogDetailClient({
                   id="functionalRequirements"
                   value={functionalRequirements}
                   onChange={(e) => setFunctionalRequirements(e.target.value)}
+                  placeholder={t("backlog.specNotesPlaceholder")}
                   rows={5}
                 />
               </div>
@@ -1402,18 +1446,23 @@ export function BacklogDetailClient({
               <h3 className="text-[12px] font-semibold text-[var(--muted)]">
                 {t("backlog.pbiSectionOverview")}
               </h3>
-              <div className="space-y-1.5">
-                <Label htmlFor="bug-title" required>
-                  {t("backlog.fieldTitle")}
-                </Label>
-                <Input
-                  id="bug-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  minLength={3}
-                />
-              </div>
+              <BacklogNameFields
+                projectId={item.project.id}
+                feature={feature}
+                page={page}
+                title={title}
+                onFeatureChange={setFeature}
+                onPageChange={setPage}
+                onTitleChange={setTitle}
+                requireStructure={Boolean(
+                  item.feature ||
+                    item.page ||
+                    parseStructuredBacklogTitle(item.title) ||
+                    feature.trim() ||
+                    page.trim(),
+                )}
+                idPrefix="edit-bug"
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="bug-desc">
                   {t("backlog.fieldDescription")}
@@ -1422,6 +1471,7 @@ export function BacklogDetailClient({
                   id="bug-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder={t("issues.createBugDescriptionPlaceholder")}
                   rows={3}
                 />
               </div>
@@ -1437,6 +1487,7 @@ export function BacklogDetailClient({
                   id="repro"
                   value={reproductionSteps}
                   onChange={(e) => setReproductionSteps(e.target.value)}
+                  placeholder={t("issues.howToRecreatePlaceholder")}
                   rows={4}
                 />
               </div>
@@ -1449,6 +1500,7 @@ export function BacklogDetailClient({
                     id="expected"
                     value={expectedResult}
                     onChange={(e) => setExpectedResult(e.target.value)}
+                    placeholder={t("issues.expectedResultPlaceholder")}
                     rows={3}
                   />
                 </div>
@@ -1458,6 +1510,7 @@ export function BacklogDetailClient({
                     id="actual"
                     value={actualResult}
                     onChange={(e) => setActualResult(e.target.value)}
+                    placeholder={t("issues.actualResultPlaceholder")}
                     rows={3}
                   />
                 </div>
@@ -1468,6 +1521,7 @@ export function BacklogDetailClient({
                   id="findings"
                   value={findings}
                   onChange={(e) => setFindings(e.target.value)}
+                  placeholder={t("issues.findingsPlaceholder")}
                   rows={3}
                 />
               </div>
