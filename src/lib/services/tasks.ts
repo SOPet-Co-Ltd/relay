@@ -34,6 +34,7 @@ import {
   assertProjectAcceptsWrites,
   getProject,
   getProjectAccess,
+  listProjectUserIdsWithAnyPermission,
   requireProjectPermission,
 } from "@/lib/services/projects";
 import { formatBacklogTaskCode, formatTaskCode } from "@/lib/task-code";
@@ -907,6 +908,15 @@ export async function createBacklogTask(
       targetId: task.id,
       summary: `Created ${task.code} for ${item.code}`,
     });
+    if (ownerId && ownerId !== user.id) {
+      await createNotification({
+        userId: ownerId,
+        taskId: task.id,
+        type: "ISSUE_ASSIGNED",
+        title: "Task assigned to you",
+        body: `${user.name} assigned ${task.code} (“${item.code}”) to you`,
+      });
+    }
     revalidateTaskCaches(item.projectId, item.sprintId ?? undefined, task.id);
     revalidatePath(`/backlog/${item.id}`);
     return serializeTask(task);
@@ -1033,6 +1043,15 @@ export async function createBacklogTasks(
         : `Created ${created.length} tasks (${created.map((t) => t.code).join(", ")}) for ${item.code}`,
   });
   for (const task of created) {
+    if (task.ownerId && task.ownerId !== user.id) {
+      await createNotification({
+        userId: task.ownerId,
+        taskId: task.id,
+        type: "ISSUE_ASSIGNED",
+        title: "Task assigned to you",
+        body: `${user.name} assigned ${task.code} (“${item.code}”) to you`,
+      });
+    }
     revalidateTaskCaches(item.projectId, item.sprintId ?? undefined, task.id);
   }
   revalidatePath(`/backlog/${item.id}`);
@@ -1152,6 +1171,20 @@ export async function updateTask(
     targetId: task.id,
     summary,
   });
+  if (
+    wantsOwnerChange &&
+    nextOwnerId &&
+    nextOwnerId !== existing.ownerId &&
+    nextOwnerId !== user.id
+  ) {
+    await createNotification({
+      userId: nextOwnerId,
+      taskId: task.id,
+      type: "ISSUE_ASSIGNED",
+      title: "Task assigned to you",
+      body: `${user.name} assigned ${task.code} (“${task.backlogItem.code}”) to you`,
+    });
+  }
   revalidateTaskCaches(existing.projectId, existing.sprintId, task.id);
   revalidatePath(`/backlog/${existing.backlogItemId}`);
   return serializeTask(task);
@@ -1406,6 +1439,19 @@ export async function handoffTaskToQa(
     targetId: task.id,
     summary: `Handed ${task.backlogItem.code} to QA`,
   });
+  const qaRecipients = await listProjectUserIdsWithAnyPermission(
+    existing.projectId,
+    ["tasks.qa_review"],
+    user.id,
+  );
+  if (qaRecipients.length > 0) {
+    await notifyUsers(qaRecipients, {
+      taskId: task.id,
+      type: "ISSUE_STATUS_CHANGED",
+      title: "Task ready for QA",
+      body: `${user.name} sent ${task.code} (“${task.backlogItem.code}”) to QA`,
+    });
+  }
   revalidateTaskCaches(existing.projectId, existing.sprintId, task.id);
   return serializeTask(task);
 }
@@ -1696,6 +1742,20 @@ export async function sendTaskToQa(
       title: "Bug ready for retest",
       body: `${existing.code} on “${backlogMeta.code}” was sent back to you for QA`,
     });
+  } else if (!qaOwnerId) {
+    const qaRecipients = await listProjectUserIdsWithAnyPermission(
+      existing.projectId,
+      ["tasks.qa_review"],
+      user.id,
+    );
+    if (qaRecipients.length > 0) {
+      await notifyUsers(qaRecipients, {
+        taskId: result.qaTask.id,
+        type: "ISSUE_STATUS_CHANGED",
+        title: "Task ready for QA",
+        body: `${user.name} sent ${existing.code} (“${backlogMeta.code}”) to QA`,
+      });
+    }
   }
 
   await appendTaskWorkLog(prisma, {

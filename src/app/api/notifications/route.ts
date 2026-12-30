@@ -55,7 +55,10 @@ export async function GET(req: Request) {
         where: { userId: user.id, read: false },
       }),
     ]);
-    return NextResponse.json({ notifications, unreadCount });
+    return NextResponse.json(
+      { notifications, unreadCount },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     if (error instanceof Response) return error;
     console.error("[GET /api/notifications]", error);

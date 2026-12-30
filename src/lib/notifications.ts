@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { NotificationType } from "@/generated/prisma/enums";
+import { schedulePushNotifications } from "@/lib/web-push";
 import type { AppRole } from "@/lib/types";
 
 type NotifyInput = {
@@ -16,12 +17,23 @@ type NotifyInput = {
 export async function createNotification(input: NotifyInput) {
   const prefs = await prisma.userPreference.findUnique({
     where: { userId: input.userId },
-    select: { mutedNotificationTypes: true },
+    select: { mutedNotificationTypes: true, locale: true },
   });
   if (prefs?.mutedNotificationTypes.includes(input.type)) {
     return null;
   }
-  return prisma.notification.create({ data: input });
+  const created = await prisma.notification.create({ data: input });
+  schedulePushNotifications(
+    [
+      {
+        userId: input.userId,
+        locale: prefs?.locale,
+        notificationId: created.id,
+      },
+    ],
+    input,
+  );
+  return created;
 }
 
 export async function notifyUsers(
@@ -33,20 +45,30 @@ export async function notifyUsers(
 
   const prefs = await prisma.userPreference.findMany({
     where: { userId: { in: unique } },
-    select: { userId: true, mutedNotificationTypes: true },
+    select: { userId: true, mutedNotificationTypes: true, locale: true },
   });
   const mutedByUser = new Map(
     prefs.map((p) => [p.userId, new Set(p.mutedNotificationTypes)]),
   );
+  const localeByUser = new Map(prefs.map((p) => [p.userId, p.locale]));
 
   const recipients = unique.filter(
     (userId) => !mutedByUser.get(userId)?.has(payload.type),
   );
   if (recipients.length === 0) return;
 
-  await prisma.notification.createMany({
+  const created = await prisma.notification.createManyAndReturn({
     data: recipients.map((userId) => ({ ...payload, userId })),
+    select: { id: true, userId: true },
   });
+  schedulePushNotifications(
+    created.map((row) => ({
+      userId: row.userId,
+      locale: localeByUser.get(row.userId),
+      notificationId: row.id,
+    })),
+    payload,
+  );
 }
 
 export async function notifyRole(

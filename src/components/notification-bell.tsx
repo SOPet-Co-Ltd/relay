@@ -10,6 +10,8 @@ import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/i18n/locale-provider";
 import { localizeNotification } from "@/i18n/localize-notification";
+import { syncAppBadge } from "@/lib/push-client";
+import { notificationHref } from "@/lib/push-utils";
 import { cn } from "@/lib/utils";
 
 type NotificationItem = {
@@ -21,7 +23,11 @@ type NotificationItem = {
   createdAt: string;
   issue?: { id: string; title: string } | null;
   ticket?: { id: string; title: string } | null;
-  task?: { id: string } | null;
+  task?: {
+    id: string;
+    code?: string;
+    backlogItem?: { id: string; code: string; title: string } | null;
+  } | null;
   backlogItem?: { id: string; code?: string; title?: string } | null;
 };
 
@@ -43,6 +49,7 @@ export function NotificationBell() {
     latestId: string | null;
   } | null>(null);
   const lastFetchAtRef = useRef(0);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
     openRef.current = open;
@@ -60,6 +67,7 @@ export function NotificationBell() {
       const data = await res.json();
       if (!mountedRef.current || controller.signal.aborted) return;
       lastFetchAtRef.current = Date.now();
+      hasLoadedRef.current = true;
       lastSummaryRef.current = {
         unreadCount: data.unreadCount,
         latestId: data.notifications?.[0]?.id ?? null,
@@ -91,6 +99,7 @@ export function NotificationBell() {
       };
       if (!mountedRef.current || controller.signal.aborted) return;
       lastFetchAtRef.current = Date.now();
+      hasLoadedRef.current = true;
       const prev = lastSummaryRef.current;
       if (
         prev &&
@@ -139,6 +148,18 @@ export function NotificationBell() {
     };
     document.addEventListener("visibilitychange", onVisibility);
 
+    const onServiceWorkerMessage = (event: MessageEvent) => {
+      if (
+        event.data?.type === "RELAY_PUSH_RECEIVED" ||
+        event.data?.type === "RELAY_NOTIFICATION_READ"
+      ) {
+        void loadSummary();
+      }
+    };
+    const swContainer =
+      typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+    swContainer?.addEventListener("message", onServiceWorkerMessage);
+
     return () => {
       cancelled = true;
       mountedRef.current = false;
@@ -152,8 +173,14 @@ export function NotificationBell() {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
+      swContainer?.removeEventListener("message", onServiceWorkerMessage);
     };
   }, [loadSummary]);
+
+  useEffect(() => {
+    if (!hasLoadedRef.current) return;
+    syncAppBadge(unread);
+  }, [unread]);
 
   async function markAllRead() {
     if (unread === 0) return;
@@ -181,6 +208,12 @@ export function NotificationBell() {
       prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
     );
     setUnread((count) => Math.max(0, count - 1));
+    if (lastSummaryRef.current) {
+      lastSummaryRef.current = {
+        ...lastSummaryRef.current,
+        unreadCount: Math.max(0, lastSummaryRef.current.unreadCount - 1),
+      };
+    }
 
     try {
       const res = await fetch("/api/notifications", {
@@ -195,6 +228,12 @@ export function NotificationBell() {
         prev.map((n) => (n.id === id ? { ...n, read: false } : n)),
       );
       setUnread((count) => count + 1);
+      if (lastSummaryRef.current) {
+        lastSummaryRef.current = {
+          ...lastSummaryRef.current,
+          unreadCount: lastSummaryRef.current.unreadCount + 1,
+        };
+      }
       toast.error(t("errors.updateFailed"));
     }
   }
@@ -263,17 +302,7 @@ export function NotificationBell() {
                 return (
                   <HoverPrefetchLink
                     key={n.id}
-                    href={
-                      n.task
-                        ? `/tasks/${n.task.id}`
-                        : n.ticket
-                          ? `/tickets/${n.ticket.id}`
-                          : n.backlogItem
-                            ? `/backlog/${n.backlogItem.id}`
-                            : n.issue
-                              ? `/issues/${n.issue.id}`
-                              : "/projects"
-                    }
+                    href={notificationHref(n)}
                     className={cn(
                       "block border-b border-[var(--border)] px-3 py-3 transition-colors hover:bg-[var(--surface)]",
                       !n.read && "bg-[var(--unread)]",
@@ -299,6 +328,15 @@ export function NotificationBell() {
                 );
               })
             )}
+          </div>
+          <div className="border-t border-[var(--border)] px-3 py-2">
+            <HoverPrefetchLink
+              href="/settings?tab=notifications"
+              className="block text-center text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+              onClick={() => setOpen(false)}
+            >
+              {t("notifications.openSettingsLink")}
+            </HoverPrefetchLink>
           </div>
         </Popover.Content>
       </Popover.Portal>

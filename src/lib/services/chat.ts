@@ -54,7 +54,14 @@ async function assertWorkspaceTask(id: string) {
       projectId: true,
       description: true,
       ownerId: true,
-      backlogItem: { select: { code: true, title: true } },
+      backlogItem: {
+        select: {
+          code: true,
+          title: true,
+          createdById: true,
+          assigneeId: true,
+        },
+      },
     },
   });
   if (!task) {
@@ -204,7 +211,11 @@ export async function postThreadMessage(
       "tasks.comment",
       "You do not have permission to comment on tasks",
     );
-    recipients = task.ownerId && task.ownerId !== user.id ? [task.ownerId] : [];
+    recipients = [
+      task.ownerId,
+      task.backlogItem?.createdById,
+      task.backlogItem?.assigneeId,
+    ].filter((id): id is string => Boolean(id) && id !== user.id);
     targetType = "task";
     targetId = task.id;
     action = "task.message";
@@ -228,12 +239,24 @@ export async function postThreadMessage(
     notifyIssueId = issue.id;
   }
 
+  const previousAuthors = await prisma.message.findMany({
+    where: chatMessageWhere(thread),
+    select: { authorId: true },
+    distinct: ["authorId"],
+  });
+  const recipientSet = new Set(recipients);
+  for (const row of previousAuthors) {
+    if (row.authorId && row.authorId !== user.id) {
+      recipientSet.add(row.authorId);
+    }
+  }
+
   const message = await prisma.message.create({
     data: chatCreateData(thread, user.id, body),
     include: { author: { select: authorSelect } },
   });
 
-  await notifyUsers(recipients, {
+  await notifyUsers([...recipientSet], {
     type: "CHAT_MESSAGE",
     title: "New chat message",
     body: `${user.name}: ${body.slice(0, 120)}`,

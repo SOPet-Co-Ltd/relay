@@ -566,6 +566,65 @@ export async function userHasPermissionInAnyProject(
   return ids !== null && ids.length > 0;
 }
 
+export async function listProjectUserIdsWithAnyPermission(
+  projectId: string,
+  permissions: readonly IamPermission[],
+  excludeUserId?: string,
+): Promise<string[]> {
+  const project = await getProject(projectId);
+  const [memberships, builtInPermsMap, admins] = await Promise.all([
+    prisma.projectMember.findMany({
+      where: {
+        projectId: project.id,
+        user: { active: true },
+      },
+      select: {
+        userId: true,
+        role: true,
+        iamRoleId: true,
+        customRoleName: true,
+        visibleSections: true,
+        permissions: true,
+        useCustomPermissions: true,
+        user: { select: { role: true } },
+        iamRole: {
+          select: {
+            id: true,
+            name: true,
+            baseRole: true,
+            permissions: true,
+          },
+        },
+      },
+    }),
+    getBuiltInRolePermissionsMap(project.workspaceId),
+    prisma.user.findMany({
+      where: { role: "ADMIN", active: true },
+      select: { id: true },
+    }),
+  ]);
+
+  const userIds = new Set<string>();
+  for (const admin of admins) {
+    userIds.add(admin.id);
+  }
+  for (const membership of memberships) {
+    const access = resolveProjectAccessFromMembership({
+      userRole: membership.user.role,
+      projectId: project.id,
+      membership,
+      builtInRolePermissions: builtInPermsMap.get(membership.role) ?? null,
+    });
+    if (access && hasAnyPermission(access, permissions)) {
+      userIds.add(membership.userId);
+    }
+  }
+  if (excludeUserId) {
+    userIds.delete(excludeUserId);
+  }
+  return [...userIds];
+}
+
 export type ProjectMemberView = {
   id: string;
   username: string;

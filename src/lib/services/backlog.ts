@@ -24,7 +24,7 @@ import {
   createBugBacklogFieldError,
 } from "@/lib/create-issue-validation";
 import { getIssueCreateSettings } from "@/lib/app-settings";
-import { notifyUsers } from "@/lib/notifications";
+import { createNotification, notifyUsers } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { parseReportingEffortMinutes } from "@/lib/ticket-workflow";
 import { hasPermission } from "@/lib/iam";
@@ -38,6 +38,7 @@ import {
   assertProjectAcceptsWrites,
   getProject,
   getProjectAccess,
+  listProjectUserIdsWithAnyPermission,
   requireProjectPermission,
 } from "@/lib/services/projects";
 import { effortMinutesToHours } from "@/lib/ticket-workflow";
@@ -651,6 +652,21 @@ export async function createBacklogItem(
         ? `Created ${item.kind} ${item.code} “${item.title}” (${item.reportingEffort} min reporting)`
         : `Created ${item.kind} ${item.code} “${item.title}”`,
   });
+  if (item.kind === "BUG") {
+    const recipients = await listProjectUserIdsWithAnyPermission(
+      project.id,
+      ["tasks.create", "backlog.edit_bug", "backlog.edit_pbi"],
+      user.id,
+    );
+    if (recipients.length > 0) {
+      await notifyUsers(recipients, {
+        backlogItemId: item.id,
+        type: "ISSUE_CREATED",
+        title: "New issue opened",
+        body: `${user.name} created “${item.title}”`,
+      });
+    }
+  }
   revalidateBacklogCaches(project.id, item.id);
   return serializeBacklogItem(item);
 }
@@ -890,6 +906,21 @@ export async function updateBacklogItem(
       targetType: "backlog_item",
       targetId: id,
       summary: `Updated ${existing.kind} ${existing.code}: ${contentKeys.join(", ")}`,
+    });
+  }
+
+  if (
+    wantsAssignee &&
+    input.assigneeId &&
+    input.assigneeId !== existing.assigneeId &&
+    input.assigneeId !== user.id
+  ) {
+    await createNotification({
+      userId: input.assigneeId,
+      backlogItemId: id,
+      type: "ISSUE_ASSIGNED",
+      title: "Issue assigned to you",
+      body: `You were assigned “${updated.title}”`,
     });
   }
 

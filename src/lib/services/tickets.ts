@@ -2,7 +2,7 @@ import { recordActivity } from "@/lib/activity-log";
 import { allocateIssueCode } from "@/lib/allocate-issue-code";
 import { getIssueCreateSettings } from "@/lib/app-settings";
 import { prisma } from "@/lib/db";
-import { createNotification } from "@/lib/notifications";
+import { createNotification, notifyUsers } from "@/lib/notifications";
 import { revalidateIssueCaches } from "@/lib/revalidate-issues";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
@@ -20,6 +20,7 @@ import {
   assertProjectAcceptsWrites,
   getProject,
   listProjectIdsWithPermission,
+  listProjectUserIdsWithAnyPermission,
   requireProjectPermission,
 } from "@/lib/services/projects";
 import { ticketIntakeMediaUrls } from "@/lib/ticket-intake";
@@ -358,6 +359,19 @@ export async function createTicket(
     targetId: ticket.id,
     summary: `Opened ticket “${ticket.title}”`,
   });
+  const recipients = await listProjectUserIdsWithAnyPermission(
+    project.id,
+    ["tickets.acknowledge", "tickets.triage"],
+    user.id,
+  );
+  if (recipients.length > 0) {
+    await notifyUsers(recipients, {
+      ticketId: ticket.id,
+      type: "ISSUE_CREATED",
+      title: "New ticket opened",
+      body: `${user.name} opened “${ticket.title}”`,
+    });
+  }
   revalidateTicketCaches(ticket.id);
   return serializeTicket(ticket);
 }
@@ -457,6 +471,19 @@ export async function updateTicket(
       targetId: id,
       summary: `Responded to info request on “${ticket.title}”`,
     });
+    const recipients = await listProjectUserIdsWithAnyPermission(
+      existing.projectId,
+      ["tickets.acknowledge", "tickets.triage"],
+      user.id,
+    );
+    if (recipients.length > 0) {
+      await notifyUsers(recipients, {
+        ticketId: id,
+        type: "TICKET_NEEDS_INFO",
+        title: "Ticket info updated",
+        body: `${user.name} added info on “${ticket.title}”`,
+      });
+    }
     revalidateTicketCaches(ticket.id);
     return serializeTicket(ticket);
   }

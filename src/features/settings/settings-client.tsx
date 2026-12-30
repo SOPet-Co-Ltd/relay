@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ApiKeysSection } from "@/features/settings/api-keys-section";
+import { PushNotificationsSection } from "@/features/settings/push-notifications-section";
 import {
   SaveStateBadge,
   SettingsRow,
@@ -92,7 +93,7 @@ const NOTIFICATION_GROUPS: Array<{
   {
     id: "tasks",
     titleKey: "settings.notifGroupTasks",
-    types: ["TASK_QA_FAILED", "TASK_QA_PASSED"],
+    types: ["TASK_QA_FAILED", "TASK_QA_PASSED", "TASK_PR_MERGED"],
   },
   {
     id: "sprints",
@@ -555,6 +556,8 @@ export function SettingsClient({
           aria-labelledby="settings-tab-notifications"
           className="space-y-5"
         >
+          <PushNotificationsSection />
+
           <SettingsSection
             title={t("settings.notificationsTitle")}
             description={t("settings.notificationsSubtitle")}

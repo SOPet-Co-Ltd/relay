@@ -46,6 +46,7 @@ import { roleLabel } from "@/i18n/labels";
 import { cn } from "@/lib/utils";
 import { homePathForRole } from "@/lib/home-path";
 import { hasPermission } from "@/lib/iam";
+import { unregisterCurrentDeviceOnServer } from "@/lib/push-client";
 import type { ProjectNavEntry } from "@/lib/services/projects";
 import type { AppRole } from "@/lib/types";
 
@@ -515,7 +516,10 @@ function SidebarFooter({
         variant="ghost"
         size="sm"
         className="w-full justify-start text-[var(--muted)]"
-        onClick={() => signOut({ callbackUrl: "/login" })}
+        onClick={async () => {
+          await unregisterCurrentDeviceOnServer().catch(() => {});
+          await signOut({ callbackUrl: "/login" });
+        }}
       >
         <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
         {t("nav.signOut")}

@@ -3,12 +3,18 @@ import { statusLabel } from "@/i18n/labels";
 
 const TITLE_KEY_BY_ENGLISH: Record<string, string> = {
   "New issue opened": "notifications.title_newIssue",
+  "New ticket opened": "notifications.title_newTicket",
+  "Ticket info updated": "notifications.title_ticketInfoUpdated",
   "Issue re-opened": "notifications.title_reopened",
   "Issue cancelled": "notifications.title_cancelled",
   "Issue in progress": "notifications.title_inProgress",
   "Sent back to QA": "notifications.title_sentBackToQa",
   "Issue status updated": "notifications.title_statusUpdated",
   "Issue assigned to you": "notifications.title_assigned",
+  "Task assigned to you": "notifications.title_taskAssigned",
+  "Bug ready for retest": "notifications.title_bugReadyForRetest",
+  "Task ready for QA": "notifications.title_taskReadyForQa",
+  "PR merged — deploy UAT pending": "notifications.title_taskPrMerged",
   "New chat message": "notifications.title_chat",
 };
 
@@ -21,6 +27,7 @@ type NotificationLike = {
   backlogItem?: { id: string; title?: string } | null;
   task?: {
     id: string;
+    code?: string;
     description?: string;
     backlogItem?: { code: string; title: string } | null;
   } | null;
@@ -34,6 +41,90 @@ export function localizeNotification(
     n.ticket?.title ?? n.backlogItem?.title ?? n.issue?.title;
   const titleKey = TITLE_KEY_BY_ENGLISH[n.title];
   const title = titleKey ? t(titleKey) : n.title;
+
+  if (n.title === "New ticket opened") {
+    const match = n.body.match(/^(.+?) opened [“"](.+)[”"]$/);
+    const name = match?.[1] ?? "";
+    const extractedTitle = issueTitle ?? match?.[2] ?? "";
+    return {
+      title: t("notifications.title_newTicket"),
+      body:
+        name && extractedTitle
+          ? t("notifications.body_newTicket", {
+              name,
+              ticketTitle: extractedTitle,
+            })
+          : n.body,
+    };
+  }
+
+  if (n.title === "Ticket info updated") {
+    const match = n.body.match(/^(.+?) added info on [“"](.+)[”"]$/);
+    const name = match?.[1] ?? "";
+    const extractedTitle = issueTitle ?? match?.[2] ?? "";
+    return {
+      title: t("notifications.title_ticketInfoUpdated"),
+      body:
+        name && extractedTitle
+          ? t("notifications.body_ticketInfoUpdated", {
+              name,
+              ticketTitle: extractedTitle,
+            })
+          : n.body,
+    };
+  }
+
+  if (n.title === "Task assigned to you") {
+    const match = n.body.match(/^(.+?) assigned (\S+) \([“"](.+?)[”"]\) to you$/);
+    const name = match?.[1] ?? "";
+    const taskCode = match?.[2] ?? n.task?.code ?? "";
+    const code = match?.[3] ?? n.task?.backlogItem?.code ?? "";
+    return {
+      title: t("notifications.title_taskAssigned"),
+      body:
+        name && taskCode && code
+          ? t("notifications.body_taskAssigned", { name, taskCode, code })
+          : n.body,
+    };
+  }
+
+  if (n.title === "Bug ready for retest") {
+    const match = n.body.match(/^(\S+) on [“"](.+?)[”"] was sent back to you for QA$/);
+    const taskCode = match?.[1] ?? n.task?.code ?? "";
+    const code = match?.[2] ?? n.task?.backlogItem?.code ?? "";
+    return {
+      title: t("notifications.title_bugReadyForRetest"),
+      body:
+        taskCode && code
+          ? t("notifications.body_bugReadyForRetest", { taskCode, code })
+          : n.body,
+    };
+  }
+
+  if (n.title === "Task ready for QA") {
+    const match = n.body.match(/^(.+?) sent (\S+) \([“"](.+?)[”"]\) to QA$/);
+    const name = match?.[1] ?? "";
+    const taskCode = match?.[2] ?? n.task?.code ?? "";
+    const code = match?.[3] ?? n.task?.backlogItem?.code ?? "";
+    return {
+      title: t("notifications.title_taskReadyForQa"),
+      body:
+        name && taskCode && code
+          ? t("notifications.body_taskReadyForQa", { name, taskCode, code })
+          : n.body,
+    };
+  }
+
+  if (n.type === "TASK_PR_MERGED" || n.title === "PR merged — deploy UAT pending") {
+    const code =
+      n.task?.code ?? n.body.match(/for (\S+) have merged/)?.[1] ?? "";
+    return {
+      title: t("notifications.title_taskPrMerged"),
+      body: code
+        ? t("notifications.body_taskPrMerged", { code })
+        : n.body,
+    };
+  }
 
   if (n.type === "TICKET_NEEDS_INFO" || n.title === "Ticket needs more information") {
     const colon = n.body.indexOf(": ");
@@ -60,15 +151,38 @@ export function localizeNotification(
     };
   }
 
-  if (n.type === "TASK_QA_FAILED" || n.title === "QA failed") {
+  if (
+    n.type === "TASK_QA_FAILED" ||
+    n.title === "QA failed" ||
+    n.title === "QA failed — sent back to you"
+  ) {
+    const resendMatch = n.body.match(/^(\S+) \(([^)]+)\): (.+)$/);
+    if (resendMatch) {
+      return {
+        title: t("notifications.title_taskQaFailed"),
+        body: t("notifications.body_taskQaFailedWithNote", {
+          code: resendMatch[1],
+          note: resendMatch[3],
+        }),
+      };
+    }
     const code =
       n.task?.backlogItem?.code ??
       n.body.match(/[“"](.+?)[”"]/)?.[1] ??
       "";
+    const noteMatch = n.body.match(/(?::|—)\s*(.+)$/);
+    const rawNote = noteMatch?.[1]?.trim() ?? "";
+    const note =
+      rawNote && !rawNote.toLowerCase().startsWith("return to development")
+        ? rawNote
+        : n.body.match(/return to development\s*(?:—|:|-)\s*(.+)$/i)?.[1]?.trim() ??
+          "";
     return {
       title: t("notifications.title_taskQaFailed"),
       body: code
-        ? t("notifications.body_taskQaFailed", { code })
+        ? note
+          ? t("notifications.body_taskQaFailedWithNote", { code, note })
+          : t("notifications.body_taskQaFailed", { code })
         : n.body,
     };
   }
@@ -78,10 +192,14 @@ export function localizeNotification(
       n.task?.backlogItem?.code ??
       n.body.match(/[“"](.+?)[”"]/)?.[1] ??
       "";
+    const note =
+      n.body.match(/[”"]\s*(?::|—|-)\s*(.+)$/)?.[1]?.trim() ?? "";
     return {
       title: t("notifications.title_taskQaPassed"),
       body: code
-        ? t("notifications.body_taskQaPassed", { code })
+        ? note
+          ? t("notifications.body_taskQaPassedWithNote", { code, note })
+          : t("notifications.body_taskQaPassed", { code })
         : n.body,
     };
   }

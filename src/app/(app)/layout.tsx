@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { AppShell } from "@/components/layout/app-shell";
 import { DEFAULT_ORG_NAME, OrgName } from "@/components/org-name";
 import { ThemeSync } from "@/components/theme-sync";
+import { PushSubscriptionSync } from "@/components/push-subscription-sync";
 import { LocaleSync } from "@/i18n/locale-sync";
 import { listUserProjectNavs } from "@/lib/services/projects";
 import { getUserPreferenceState } from "@/lib/user-preferences-server";
@@ -44,6 +45,7 @@ export default async function AppLayout({
     >
       <ThemeSync theme={preferences.theme} density={preferences.density} />
       <LocaleSync locale={preferences.locale} persisted={persisted} />
+      <PushSubscriptionSync />
       {children}
     </AppShell>
   );
