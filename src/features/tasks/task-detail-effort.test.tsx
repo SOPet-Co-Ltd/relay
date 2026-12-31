@@ -283,3 +283,110 @@ describe("TaskDetailClient effort editing", () => {
     });
   });
 });
+
+describe("TaskDetailClient deploy pending -> ready to SIT flow", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  beforeEach(() => {
+    refreshMock.mockReset();
+    vi.restoreAllMocks();
+  });
+
+  it("moves an IN_PROGRESS PBI dev task to deploy pending instead of sending straight to QA", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const permissions: IamPermission[] = ["tasks.view", "tasks.edit_own"];
+    renderWithLocale(
+      <TaskDetailClient
+        task={makeTask({
+          status: "IN_PROGRESS",
+          completedAt: null,
+          effortMinutes: null,
+          developerEffort: null,
+          sprint: {
+            id: "sp_1",
+            name: "Sprint 40",
+            state: "ACTIVE",
+            startDate: "2026-12-01",
+            endDate: "2026-12-14",
+          },
+          workLogs: [],
+          workLogSummary: undefined,
+        })}
+        userId="dev_1"
+        userRole="DEVELOPER"
+        permissions={permissions}
+      />,
+    );
+
+    const effortInput = screen.getByLabelText(/Effort \(minutes\)/i);
+    fireEvent.change(effortInput, { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mark deploy pending" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/tasks/task_1/complete",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ effortMinutes: 45 }),
+        }),
+      );
+    });
+    expect(refreshMock).toHaveBeenCalled();
+  });
+
+  it("allows switching a DEPLOY_UAT_PENDING task to Ready to SIT via send-to-qa", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const permissions: IamPermission[] = [
+      "tasks.view",
+      "tasks.edit_own",
+      "tasks.handoff_qa",
+    ];
+    renderWithLocale(
+      <TaskDetailClient
+        task={makeTask({
+          status: "DEPLOY_UAT_PENDING",
+          completedAt: null,
+          effortMinutes: 45,
+          developerEffort: 45,
+          sprint: {
+            id: "sp_1",
+            name: "Sprint 40",
+            state: "ACTIVE",
+            startDate: "2026-12-01",
+            endDate: "2026-12-14",
+          },
+          workLogs: [],
+          workLogSummary: undefined,
+        })}
+        userId="dev_1"
+        userRole="DEVELOPER"
+        permissions={permissions}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark Ready to SIT" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/tasks/task_1/send-to-qa",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ effortMinutes: 45 }),
+        }),
+      );
+    });
+    expect(refreshMock).toHaveBeenCalled();
+  });
+});

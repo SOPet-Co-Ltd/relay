@@ -39,7 +39,6 @@ import type { TicketUserOption } from "@/lib/services/ticket-users";
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
 import {
-  canCreateUnassignedQaTask,
   canSendBackToBugOwner,
   defaultTaskDetails,
   visibleTaskTitle,
@@ -173,7 +172,6 @@ export function TaskDetailClient({
   );
   const showUatPending =
     task.kind !== "QA" && task.status === "DEPLOY_UAT_PENDING";
-  const isPbiHandoff = canCreateUnassignedQaTask(task.backlogItem.kind);
   const isBugBackToOwner = canSendBackToBugOwner({
     backlogItemKind: task.backlogItem.kind,
     createdByRole: task.backlogItem.createdBy?.role,
@@ -305,22 +303,10 @@ export function TaskDetailClient({
       setError(t("errors.qaEffortRequired"));
       return;
     }
-    if (isPbiHandoff || isBugBackToOwner) {
-      const ok = await postJson(
-        `/api/tasks/${task.id}/send-to-qa`,
-        { effortMinutes: minutes },
-        isBugBackToOwner
-          ? "toasts.taskSentToBugOwner"
-          : "toasts.qaTaskCreatedUnassigned",
-        t("errors.failedToCompleteTask"),
-      );
-      if (ok) router.refresh();
-      return;
-    }
     await postJson(
       `/api/tasks/${task.id}/complete`,
       { effortMinutes: minutes },
-      "toasts.taskHandedToQa",
+      "toasts.taskMarkedDeployPending",
       t("errors.failedToCompleteTask"),
     );
   }
@@ -1210,24 +1196,8 @@ export function TaskDetailClient({
       {showComplete ? (
         <form onSubmit={onComplete} className={formCardClassName("max-w-3xl")}>
           <FormCardHeader
-            title={
-              isBugBackToOwner
-                ? t("tasks.sendToBugOwnerTitle")
-                : isPbiHandoff
-                  ? t("tasks.createQaTaskTitle")
-                  : t("tasks.completeTitle")
-            }
-            description={
-              isBugBackToOwner
-                ? t("tasks.sendToBugOwnerHint", {
-                    name:
-                      task.backlogItem.createdBy?.name ??
-                      t("common.unassigned"),
-                  })
-                : isPbiHandoff
-                  ? t("tasks.createQaTaskHint")
-                  : t("tasks.completeHint")
-            }
+            title={t("tasks.completeTitle")}
+            description={t("tasks.completeHint")}
           />
           <FormCardBody className="space-y-4">
             <div className="max-w-xs space-y-1.5">
@@ -1246,15 +1216,7 @@ export function TaskDetailClient({
           </FormCardBody>
           <FormCardFooter>
             <Button type="submit" disabled={pending}>
-              {isBugBackToOwner
-                ? t("tasks.sendToBugOwnerButton", {
-                    name:
-                      task.backlogItem.createdBy?.name ??
-                      t("common.unassigned"),
-                  })
-                : isPbiHandoff
-                  ? t("tasks.createQaTaskButton")
-                  : t("tasks.markDone")}
+              {t("tasks.markDone")}
             </Button>
           </FormCardFooter>
         </form>

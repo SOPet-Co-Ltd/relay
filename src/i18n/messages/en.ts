@@ -1038,8 +1038,8 @@ const en = {
       "Remove task {code}? Any linked test cases will remain, unlinked from this task.",
     completeTitle: "Finish development",
     completeHint:
-      "Record effort in minutes. The task moves to Deploy UAT pending until UAT is ready for QA.",
-    markDone: "Mark ready for UAT",
+      "Record effort in minutes. The task moves to Deploy pending until deployed to UAT.",
+    markDone: "Mark deploy pending",
   },
 
   taskStatus: {
@@ -1047,11 +1047,11 @@ const en = {
     TODO_description: "Pulled; work has not started.",
     IN_PROGRESS_label: "In progress",
     IN_PROGRESS_description: "The owner is implementing.",
-    DEPLOY_UAT_PENDING_label: "Deploy UAT pending",
+    DEPLOY_UAT_PENDING_label: "Deploy pending",
     DEPLOY_UAT_PENDING_description:
-      "Code is finished or merged. Deploy to UAT, then send to QA.",
-    IN_QA_label: "In QA",
-    IN_QA_description: "Handed to QA for testing.",
+      "Code is finished or merged. Deploy to UAT, then switch to Ready to SIT.",
+    IN_QA_label: "Ready to SIT",
+    IN_QA_description: "Deployed to UAT and ready for QA testing.",
     FAILED_QA_label: "Failed QA",
     FAILED_QA_description: "QA sent the work back to the developer.",
     DONE_label: "Done",
@@ -2247,6 +2247,7 @@ const en = {
     tasksCreated: "Created {count} tasks",
     taskReopened: "Task reopened",
     taskCompleted: "Task sent to QA",
+    taskMarkedDeployPending: "Moved to Deploy pending",
     taskMoved: "Moved to {status}",
     taskHandedToQa: "Handed to QA",
     taskQaPassed: "QA passed",
@@ -2357,10 +2358,10 @@ const en = {
     ciState_FAILURE: "Checks failed",
     branchDeleted: "Deleted",
     unlink: "Unlink",
-    uatPendingTitle: "Waiting for UAT deploy",
+    uatPendingTitle: "Deploy pending",
     uatPendingHint:
-      "Code is ready or merged. Once you deploy to UAT, hand this task off to QA.",
-    uatDeployedSendToQa: "UAT deployed: Send to QA",
+      "Code is ready or merged. Once deployed to UAT, switch status to Ready to SIT to notify QA.",
+    uatDeployedSendToQa: "Mark Ready to SIT",
   },
 
   iam: {

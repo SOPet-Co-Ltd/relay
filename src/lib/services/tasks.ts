@@ -1930,12 +1930,16 @@ export async function sendTaskToQa(
   const qaOwnerId = isBugFromQa ? backlogMeta.createdById : null;
   const today = bangkokTodayDate();
 
+  const alreadyLoggedDevEffort =
+    existing.status === "DEPLOY_UAT_PENDING" &&
+    existing.effort != null &&
+    existing.effort > 0;
   const result = await prisma.$transaction(async (tx) => {
     const updatedDev = await tx.task.update({
       where: { id: existing.id },
       data: {
         status: nextDevStatus,
-        ...effortFieldsForKind("DEV", effort),
+        ...(alreadyLoggedDevEffort ? {} : effortFieldsForKind("DEV", effort)),
       },
       include: taskInclude,
     });
@@ -1996,17 +2000,19 @@ export async function sendTaskToQa(
     }
   }
 
-  await appendTaskWorkLog(prisma, {
-    taskId: existing.id,
-    backlogItemId: existing.backlogItemId,
-    sprintId: existing.sprintId,
-    projectId: existing.projectId,
-    actorId: user.id,
-    role: access.effectiveRole,
-    action: "DEV_HANDOFF",
-    effortMinutes: effort,
-    note: input.note,
-  });
+  if (!alreadyLoggedDevEffort) {
+    await appendTaskWorkLog(prisma, {
+      taskId: existing.id,
+      backlogItemId: existing.backlogItemId,
+      sprintId: existing.sprintId,
+      projectId: existing.projectId,
+      actorId: user.id,
+      role: access.effectiveRole,
+      action: "DEV_HANDOFF",
+      effortMinutes: effort,
+      note: input.note,
+    });
+  }
 
   await recordActivity({
     actorId: user.id,

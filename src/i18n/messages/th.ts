@@ -1034,8 +1034,8 @@ const th: Messages = {
       "ลบงาน {code} ใช่ไหม? เคสทดสอบที่ลิงก์ไว้จะยังอยู่ แต่จะยกเลิกการผูกกับงานนี้",
     completeTitle: "ปิดงานพัฒนา",
     completeHint:
-      "บันทึกเวลาทำงานเป็นนาที จากนั้นงานจะย้ายไปสถานะรอดีพลอย UAT จนกว่าจะพร้อมส่งให้ QA",
-    markDone: "พร้อมดีพลอย UAT",
+      "บันทึกเวลาทำงานเป็นนาที จากนั้นงานจะย้ายไปสถานะรอดีพลอยจนกว่าจะดีพลอยขึ้น UAT",
+    markDone: "ย้ายไปรอดีพลอย",
   },
 
   taskStatus: {
@@ -1043,11 +1043,11 @@ const th: Messages = {
     TODO_description: "ดึงแล้ว ยังไม่ได้ลงมือ",
     IN_PROGRESS_label: "กำลังทำ",
     IN_PROGRESS_description: "เจ้าของงานกำลังลงมือ",
-    DEPLOY_UAT_PENDING_label: "รอดีพลอย UAT",
+    DEPLOY_UAT_PENDING_label: "รอดีพลอย",
     DEPLOY_UAT_PENDING_description:
-      "โค้ดเสร็จหรือ merge แล้ว ดีพลอยขึ้น UAT แล้วค่อยส่ง QA",
-    IN_QA_label: "ส่ง QA",
-    IN_QA_description: "ส่งให้ QA ทดสอบ",
+      "โค้ดเสร็จหรือ merge แล้ว ดีพลอยขึ้น UAT แล้วค่อยเปลี่ยนเป็นพร้อมทดสอบ (Ready to SIT)",
+    IN_QA_label: "พร้อมทดสอบ (SIT)",
+    IN_QA_description: "ดีพลอยขึ้น UAT แล้ว พร้อมให้ QA ทดสอบ",
     FAILED_QA_label: "QA ไม่ผ่าน",
     FAILED_QA_description: "QA ส่งงานกลับให้นักพัฒนา",
     DONE_label: "เสร็จ",
@@ -2215,6 +2215,7 @@ const th: Messages = {
     taskPulled: "สร้างงานแล้ว",
     tasksCreated: "สร้าง {count} งานแล้ว",
     taskCompleted: "ส่งงานให้ QA แล้ว",
+    taskMarkedDeployPending: "ย้ายไปสถานะรอดีพลอยแล้ว",
     taskReopened: "เปิดงานอีกครั้งแล้ว",
     taskMoved: "ย้ายไป {status}",
     taskHandedToQa: "ส่งให้ QA แล้ว",
@@ -2326,10 +2327,10 @@ const th: Messages = {
     ciState_FAILURE: "ไม่ผ่าน",
     branchDeleted: "ลบแล้ว",
     unlink: "นำออก",
-    uatPendingTitle: "รอดีพลอยขึ้น UAT",
+    uatPendingTitle: "รอดีพลอย",
     uatPendingHint:
-      "โค้ดพร้อมหรือ merge แล้ว เมื่อดีพลอยขึ้น UAT เสร็จให้กดส่งงานให้ QA ตรวจสอบ",
-    uatDeployedSendToQa: "ดีพลอย UAT แล้ว — ส่งให้ QA",
+      "โค้ดพร้อมหรือ merge แล้ว เมื่อดีพลอยขึ้น UAT เสร็จให้เปลี่ยนสถานะเป็น Ready to SIT เพื่อเริ่มทดสอบ",
+    uatDeployedSendToQa: "เปลี่ยนเป็นพร้อมทดสอบ (SIT)",
   },
 
   iam: {
