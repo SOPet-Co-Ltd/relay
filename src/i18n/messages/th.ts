@@ -924,6 +924,10 @@ const th: Messages = {
     noTasks: "ยังไม่มีงานในสปรินต์นี้",
     pull: "ดึงงาน",
     rePull: "ดึงอีกครั้ง",
+    createFixTask: "สร้างงานแก้ไข",
+    lockedByQaTitle: "กำลังตรวจสอบโดย QA",
+    lockedByQaHint:
+      "QA รับงานนี้ไปตรวจสอบแล้ว นักพัฒนาไม่สามารถแก้ไขหรือย้ายสถานะได้จนกว่า QA จะตรวจสอบเสร็จ",
     boardDragHandle: "ลากงาน",
     boardTransitionDenied: "คุณย้ายงานนี้ไปสถานะนั้นไม่ได้",
     owner: "{name}",
@@ -1048,6 +1052,9 @@ const th: Messages = {
       "โค้ดเสร็จหรือ merge แล้ว ดีพลอยขึ้น UAT แล้วค่อยเปลี่ยนเป็นพร้อมทดสอบ (Ready to SIT)",
     IN_QA_label: "พร้อมทดสอบ (SIT)",
     IN_QA_description: "ดีพลอยขึ้น UAT แล้ว พร้อมให้ QA ทดสอบ",
+    EVALUATING_label: "กำลังตรวจสอบ",
+    EVALUATING_description:
+      "QA รับงานไปตรวจสอบแล้ว งานฝั่งนักพัฒนาถูกล็อกชั่วคราว",
     FAILED_QA_label: "QA ไม่ผ่าน",
     FAILED_QA_description: "QA ส่งงานกลับให้นักพัฒนา",
     DONE_label: "เสร็จ",
@@ -2088,6 +2095,12 @@ const th: Messages = {
     itemNotInActiveSprint: "รายการแบ็กล็อกต้องอยู่ในสปรินต์ที่กำลังทำ",
     activeTaskExists: "รายการแบ็กล็อกมีงานที่ยังไม่จบอยู่แล้ว",
     actorTaskExists: "คุณมีงานที่ยังไม่จบบนรายการนี้แล้ว",
+    taskLockedByQa:
+      "งานนี้กำลังถูกตรวจสอบโดย QA และไม่สามารถแก้ไขได้",
+    taskNotReadyToSit:
+      "งานต้องอยู่ในสถานะพร้อมทดสอบ (SIT) ก่อนที่ QA จะรับงานได้",
+    relatedTaskNotReadyToSit:
+      "งานที่เกี่ยวข้องต้องอยู่ในสถานะพร้อมทดสอบ (SIT) ก่อนที่ QA จะรับงานได้",
     onlyActorsCreateTask: "เฉพาะ QA นักพัฒนา PM และผู้ดูแลที่สร้างงานได้",
     failedToCreateTask: "สร้างงานนี้ไม่ได้",
     failedToCompleteTask: "ทำเครื่องหมายว่างานเสร็จไม่ได้",

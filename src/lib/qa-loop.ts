@@ -71,6 +71,48 @@ export function assertCanHandoffToQa(input: {
   return qaHandoffStatus(input.from);
 }
 
+/**
+ * Once a task enters EVALUATING (claimed by QA), developers cannot edit or
+ * transition it until QA finishes evaluation.
+ */
+export function isTaskLockedForDev(input: { status: TaskStatus }): boolean {
+  return input.status === "EVALUATING";
+}
+
+export function assertTaskNotLockedForDev(input: {
+  status: TaskStatus;
+  allowOverride?: boolean;
+}): void {
+  if (isTaskLockedForDev(input) && !input.allowOverride) {
+    throw new QaLoopError(
+      "Task is currently being evaluated by QA and cannot be edited",
+    );
+  }
+}
+
+/**
+ * QA may only claim a QA task after it reaches Ready to SIT (IN_QA) —
+ * never while the paired DEV task is still in TODO, IN_PROGRESS, or DEPLOY_UAT_PENDING.
+ */
+export function assertCanClaimQaTask(input: {
+  taskStatus: TaskStatus;
+  sourceTaskStatus?: TaskStatus | null;
+}): void {
+  if (input.taskStatus !== "IN_QA") {
+    throw new QaLoopError(
+      "Task must be in Ready to SIT before QA can claim it",
+    );
+  }
+  if (
+    input.sourceTaskStatus != null &&
+    input.sourceTaskStatus !== "IN_QA"
+  ) {
+    throw new QaLoopError(
+      "Related task must be in Ready to SIT before QA can claim it",
+    );
+  }
+}
+
 export function assertCanRecordQaResult(input: {
   role: AppRole;
   permissions?: readonly IamPermission[];
@@ -93,7 +135,11 @@ export function assertCanRecordQaResult(input: {
   if (!allowed) {
     throw new QaLoopError("You do not have permission to record a QA result");
   }
-  if (input.from !== "IN_QA" && input.from !== "IN_PROGRESS") {
+  if (
+    input.from !== "IN_QA" &&
+    input.from !== "EVALUATING" &&
+    input.from !== "IN_PROGRESS"
+  ) {
     throw new QaLoopError("Task must be in QA before recording a result");
   }
   const to = qaResultStatus(input.result);

@@ -246,6 +246,7 @@ export const STATUS_BAR_COLORS: Record<string, string> = {
   TODO: "#87909e",
   DEPLOY_UAT_PENDING: "#fdab3d",
   IN_QA: "#fdab3d",
+  EVALUATING: "#579bfc",
   FAILED_QA: "#e8384f",
   DONE: "#2ecd6f",
   CANCELLED: "#64748b",

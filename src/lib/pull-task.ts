@@ -15,6 +15,7 @@ export const TASK_STATUS_VALUES = [
   "IN_PROGRESS",
   "DEPLOY_UAT_PENDING",
   "IN_QA",
+  "EVALUATING",
   "FAILED_QA",
   "DONE",
   "CANCELLED",
@@ -30,6 +31,7 @@ export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = [
   "IN_PROGRESS",
   "DEPLOY_UAT_PENDING",
   "IN_QA",
+  "EVALUATING",
   "FAILED_QA",
 ];
 
@@ -44,14 +46,16 @@ export const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
     "CANCELLED",
   ],
   DEPLOY_UAT_PENDING: ["IN_PROGRESS", "IN_QA", "CANCELLED"],
-  IN_QA: ["IN_PROGRESS", "DEPLOY_UAT_PENDING", "FAILED_QA", "DONE"],
+  IN_QA: ["IN_PROGRESS", "DEPLOY_UAT_PENDING", "EVALUATING", "FAILED_QA", "DONE"],
+  EVALUATING: ["FAILED_QA", "DONE"],
   FAILED_QA: ["IN_PROGRESS", "CANCELLED"],
   DONE: [],
   CANCELLED: ["TODO"],
 };
 
-/** Owner developers cannot apply QA pass/fail; that is Phase 6. */
+/** Owner developers cannot apply QA evaluation or pass/fail statuses. */
 const OWNER_BLOCKED_STATUSES: ReadonlySet<TaskStatus> = new Set([
+  "EVALUATING",
   "DONE",
   "FAILED_QA",
 ]);
@@ -151,6 +155,9 @@ export function taskStatusOptionsWithIam(
   const next = nextTaskStatuses(current);
   const canEdit = canUpdateTaskWithIam(perms, ownerId, userId);
   const canQa = hasPermission(perms, "tasks.qa_review");
+  if (current === "EVALUATING") {
+    return canQa ? next : [];
+  }
   return next.filter((status) => {
     if (OWNER_BLOCKED_STATUSES.has(status)) {
       return canQa;
@@ -167,6 +174,7 @@ export function taskStatusOptionsFor(
 ): TaskStatus[] {
   const next = nextTaskStatuses(current);
   if (role === "ADMIN") return next;
+  if (current === "EVALUATING") return [];
   if (ownerId != null && ownerId === userId) {
     return next.filter((status) => !OWNER_BLOCKED_STATUSES.has(status));
   }

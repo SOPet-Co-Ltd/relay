@@ -266,6 +266,12 @@ export function mapApiError(message: string, t: TranslateFn): string {
     "Backlog item already has an active task": "errors.activeTaskExists",
     "You already have an active task on this backlog item":
       "errors.actorTaskExists",
+    "Task is currently being evaluated by QA and cannot be edited":
+      "errors.taskLockedByQa",
+    "Task must be in Ready to SIT before QA can claim it":
+      "errors.taskNotReadyToSit",
+    "Related task must be in Ready to SIT before QA can claim it":
+      "errors.relatedTaskNotReadyToSit",
     "Only QA, developers, and admins can create tasks":
       "errors.onlyActorsCreateTask",
     "Only QA, developers, PM, and admins can create tasks":

@@ -927,6 +927,10 @@ const en = {
     noTasks: "No tasks in this sprint yet.",
     pull: "Pull",
     rePull: "Re-pull",
+    createFixTask: "Create fix task",
+    lockedByQaTitle: "Evaluating by QA",
+    lockedByQaHint:
+      "QA has claimed this work and is evaluating it. Developers cannot edit or move this task until QA finishes.",
     boardDragHandle: "Drag task",
     boardTransitionDenied: "You cannot move this task to that status.",
     owner: "{name}",
@@ -1052,6 +1056,9 @@ const en = {
       "Code is finished or merged. Deploy to UAT, then switch to Ready to SIT.",
     IN_QA_label: "Ready to SIT",
     IN_QA_description: "Deployed to UAT and ready for QA testing.",
+    EVALUATING_label: "Evaluating",
+    EVALUATING_description:
+      "QA claimed this task and is testing it. Developer edits are locked.",
     FAILED_QA_label: "Failed QA",
     FAILED_QA_description: "QA sent the work back to the developer.",
     DONE_label: "Done",
@@ -2112,6 +2119,12 @@ const en = {
     itemNotInActiveSprint: "Backlog item must be in the active sprint",
     activeTaskExists: "Backlog item already has an active task",
     actorTaskExists: "You already have an active task on this backlog item",
+    taskLockedByQa:
+      "Task is currently being evaluated by QA and cannot be edited",
+    taskNotReadyToSit:
+      "Task must be in Ready to SIT before QA can claim it",
+    relatedTaskNotReadyToSit:
+      "Related task must be in Ready to SIT before QA can claim it",
     onlyActorsCreateTask:
       "Only QA, developers, PM, and admins can create tasks",
     failedToCreateTask: "Could not create this task",

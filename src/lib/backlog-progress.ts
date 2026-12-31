@@ -35,6 +35,63 @@ export function sprintScopedTaskStatuses(
     .map((task) => task.status);
 }
 
+/**
+ * Drop FAILED_QA tasks that are superseded by a follow-up fix task linked via
+ * `sourceTaskId` (whether linked to the failed QA task OR its paired failed DEV task),
+ * so historical failures stay visible without blocking completion.
+ */
+export function effectiveBacklogTaskStatuses(
+  tasks: ReadonlyArray<{
+    id: string;
+    status: string;
+    sourceTaskId?: string | null;
+    followUpCount?: number;
+  }>,
+): string[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const supersededIds = new Set<string>();
+
+  for (const task of tasks) {
+    if ((task.followUpCount ?? 0) > 0 && task.status === "FAILED_QA") {
+      supersededIds.add(task.id);
+    }
+    if (!task.sourceTaskId) continue;
+    const source = byId.get(task.sourceTaskId);
+    // A newer task created after a failure supersedes that failed task
+    // (don't let a FAILED_QA QA task supersede its own paired FAILED_QA DEV task).
+    if (source && source.status === "FAILED_QA" && task.status !== "FAILED_QA") {
+      supersededIds.add(source.id);
+      if (source.sourceTaskId) {
+        const paired = byId.get(source.sourceTaskId);
+        if (paired && paired.status === "FAILED_QA") {
+          supersededIds.add(paired.id);
+        }
+      }
+    }
+  }
+
+  // Also supersede any FAILED_QA task whose paired source task was superseded.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const task of tasks) {
+      if (
+        task.status === "FAILED_QA" &&
+        !supersededIds.has(task.id) &&
+        task.sourceTaskId &&
+        supersededIds.has(task.sourceTaskId)
+      ) {
+        supersededIds.add(task.id);
+        changed = true;
+      }
+    }
+  }
+
+  return tasks
+    .filter((task) => task.status !== "FAILED_QA" || !supersededIds.has(task.id))
+    .map((task) => task.status);
+}
+
 export function isParentWorkDone(taskStatuses: readonly string[]): boolean {
   const hasDone = taskStatuses.includes("DONE");
   const hasActive = taskStatuses.some((status) =>

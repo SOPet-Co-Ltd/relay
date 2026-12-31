@@ -56,6 +56,7 @@ describe("task statuses (PMS-TSK-003, PMS-BRD-001)", () => {
       "IN_PROGRESS",
       "DEPLOY_UAT_PENDING",
       "IN_QA",
+      "EVALUATING",
       "FAILED_QA",
       "DONE",
       "CANCELLED",
@@ -86,6 +87,7 @@ describe("task statuses (PMS-TSK-003, PMS-BRD-001)", () => {
       "IN_PROGRESS",
       "DEPLOY_UAT_PENDING",
       "IN_QA",
+      "EVALUATING",
       "FAILED_QA",
     ]);
     for (const status of TASK_STATUS_VALUES) {
@@ -112,8 +114,11 @@ describe("task status transitions (PMS-TSK-003–005)", () => {
     ["DEPLOY_UAT_PENDING", "CANCELLED"],
     ["IN_QA", "IN_PROGRESS"],
     ["IN_QA", "DEPLOY_UAT_PENDING"],
+    ["IN_QA", "EVALUATING"],
     ["IN_QA", "FAILED_QA"],
     ["IN_QA", "DONE"],
+    ["EVALUATING", "FAILED_QA"],
+    ["EVALUATING", "DONE"],
     ["FAILED_QA", "IN_PROGRESS"],
     ["FAILED_QA", "CANCELLED"],
     ["CANCELLED", "TODO"],

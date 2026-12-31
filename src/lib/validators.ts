@@ -648,9 +648,19 @@ export const taskCreateSchema = z.object({
   startDate: calendarDateField,
   kind: z.enum(["DEV", "QA", "PM"]).optional(),
   ownerId: z.string().trim().min(1).nullable().optional(),
+  sourceTaskId: z.string().trim().min(1).nullable().optional(),
   allowMultiple: z.boolean().optional(),
   status: z
-    .enum(["TODO", "IN_PROGRESS", "IN_QA", "FAILED_QA", "DONE", "CANCELLED"])
+    .enum([
+      "TODO",
+      "IN_PROGRESS",
+      "DEPLOY_UAT_PENDING",
+      "IN_QA",
+      "EVALUATING",
+      "FAILED_QA",
+      "DONE",
+      "CANCELLED",
+    ])
     .optional(),
 });
 
@@ -694,6 +704,7 @@ export const taskStatusSchema = z.object({
     "IN_PROGRESS",
     "DEPLOY_UAT_PENDING",
     "IN_QA",
+    "EVALUATING",
     "FAILED_QA",
     "DONE",
     "CANCELLED",

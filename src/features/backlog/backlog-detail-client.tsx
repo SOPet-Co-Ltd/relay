@@ -947,7 +947,65 @@ export function BacklogDetailClient({
                         : "—"}
                     </td>
                     <td className="px-3 py-2">
-                      <StatusBadge status={task.status} kind="task" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={task.status} kind="task" />
+                        {task.status === "FAILED_QA" && canCreateTask ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[11px]"
+                            disabled={pending}
+                            onClick={async () => {
+                              setPending(true);
+                              setError(null);
+                              const res = await fetch(
+                                `/api/backlog-items/${item.id}/tasks`,
+                                {
+                                  method: "POST",
+                                  headers: {
+                                    "Content-Type": "application/json",
+                                  },
+                                  body: JSON.stringify({
+                                    sourceTaskId: task.id,
+                                    kind: "DEV",
+                                    status: "IN_PROGRESS",
+                                    ownerId: userId,
+                                    allowMultiple: true,
+                                    title: `Fix ${item.code} (${task.code})`,
+                                  }),
+                                },
+                              );
+                              const data = await res.json().catch(() => ({}));
+                              setPending(false);
+                              if (!res.ok) {
+                                toast.error(
+                                  mapApiError(
+                                    typeof data.error === "string"
+                                      ? data.error
+                                      : t("errors.failedToCreateTask"),
+                                    t,
+                                  ),
+                                );
+                                return;
+                              }
+                              toast.success(t("toasts.taskPulled"));
+                              const createdId =
+                                typeof data.task === "object" &&
+                                data.task !== null
+                                  ? (data.task as { id?: string }).id
+                                  : undefined;
+                              if (createdId) {
+                                router.push(`/tasks/${createdId}`);
+                              } else {
+                                router.refresh();
+                              }
+                            }}
+                          >
+                            {t("tasks.createFixTask")}
+                          </Button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}

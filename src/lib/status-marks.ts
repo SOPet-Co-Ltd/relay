@@ -49,6 +49,7 @@ export const TASK_MARK: Record<string, string> = {
   IN_PROGRESS: "var(--mark-progress)",
   DEPLOY_UAT_PENDING: "var(--mark-deploy)",
   IN_QA: "var(--mark-sent)",
+  EVALUATING: "var(--mark-ready)",
   FAILED_QA: "var(--mark-reopened)",
   DONE: "var(--mark-resolved)",
   CANCELLED: "var(--mark-closed)",

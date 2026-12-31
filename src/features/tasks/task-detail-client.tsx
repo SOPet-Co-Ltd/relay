@@ -125,35 +125,33 @@ export function TaskDetailClient({
     permissions ?? defaultPermissionsForRole(userRole);
   const canResult = hasPermission(effectivePermissions, "tasks.qa_review");
   const canPull = hasPermission(effectivePermissions, "tasks.create");
-  const canEdit = canUpdateTaskWithIam(
-    effectivePermissions,
-    task.ownerId,
-    userId,
-  );
-  const canDelete = canDeleteTaskWithIam(
-    effectivePermissions,
-    task.ownerId,
-    userId,
-  );
-  const canClaim = canClaimTaskWithIam(effectivePermissions, task.ownerId);
-  const canRelease = canReleaseTaskWithIam(
-    effectivePermissions,
-    task.ownerId,
-    userId,
-  );
-  const canAssign = canAssignTaskWithIam(
-    effectivePermissions,
-    task.ownerId,
-    userId,
-  );
+  const isEvaluating = task.status === "EVALUATING";
+  const isLockedByQa =
+    isEvaluating && task.kind !== "QA" && userRole !== "ADMIN";
+  const canEdit =
+    !isLockedByQa &&
+    canUpdateTaskWithIam(effectivePermissions, task.ownerId, userId);
+  const canDelete =
+    !isLockedByQa &&
+    canDeleteTaskWithIam(effectivePermissions, task.ownerId, userId);
+  const qaReadyToClaim =
+    task.kind !== "QA" ||
+    (task.status === "IN_QA" &&
+      (task.sourceTask == null || task.sourceTask.status === "IN_QA"));
+  const canClaim =
+    qaReadyToClaim && canClaimTaskWithIam(effectivePermissions, task.ownerId);
+  const canRelease =
+    !isLockedByQa &&
+    canReleaseTaskWithIam(effectivePermissions, task.ownerId, userId);
+  const canAssign =
+    !isLockedByQa &&
+    canAssignTaskWithIam(effectivePermissions, task.ownerId, userId);
   const canLinkCases =
     hasPermission(effectivePermissions, "test_cases.edit") ||
     hasPermission(effectivePermissions, "test_cases.create");
-  const canManageGit = canManageTaskGitWithIam(
-    effectivePermissions,
-    task.ownerId,
-    userId,
-  );
+  const canManageGit =
+    !isLockedByQa &&
+    canManageTaskGitWithIam(effectivePermissions, task.ownerId, userId);
   const canSyncGit = hasPermission(effectivePermissions, "git.sync_task");
   const canManageReleases = hasPermission(
     effectivePermissions,
@@ -193,7 +191,8 @@ export function TaskDetailClient({
   const hasLinks = (task.relatedLinks ?? []).length > 0;
   const showResult =
     canResult &&
-    (task.status === "IN_QA" ||
+    (task.status === "EVALUATING" ||
+      task.status === "IN_QA" ||
       (task.kind === "QA" && task.status === "IN_PROGRESS"));
   const showRePull =
     (canPull || task.ownerId === userId) && task.status === "FAILED_QA";
@@ -639,12 +638,46 @@ export function TaskDetailClient({
   }
 
   async function onRePull() {
-    await postJson(
-      `/api/backlog-items/${task.backlogItemId}/tasks`,
-      {},
-      "toasts.taskReopened",
-      t("errors.failedToCreateTask"),
-    );
+    setPending(true);
+    setError(null);
+    const res = await fetch(`/api/backlog-items/${task.backlogItemId}/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sourceTaskId: task.id,
+        kind: "DEV",
+        status: "IN_PROGRESS",
+        ownerId: userId,
+        allowMultiple: true,
+        title: `Fix ${task.backlogItem.code} (${task.code})`,
+        description: task.latestQaFailNote
+          ? `QA failed (${task.code}): ${task.latestQaFailNote}`
+          : undefined,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setPending(false);
+    if (!res.ok) {
+      setError(
+        mapApiError(
+          typeof data.error === "string"
+            ? data.error
+            : t("errors.failedToCreateTask"),
+          t,
+        ),
+      );
+      return;
+    }
+    toast.success(t("toasts.taskPulled"));
+    const createdId =
+      typeof data.task === "object" && data.task !== null
+        ? (data.task as { id?: string }).id
+        : undefined;
+    if (createdId) {
+      router.push(`/tasks/${createdId}`);
+    } else {
+      router.refresh();
+    }
   }
 
   async function linkExistingTestCase(
@@ -1176,6 +1209,20 @@ export function TaskDetailClient({
         </section>
       ) : null}
 
+      {isEvaluating && task.kind !== "QA" ? (
+        <section
+          role="status"
+          className="max-w-3xl rounded-[var(--radius-panel)] border border-[var(--mark-ready)]/40 bg-[var(--mark-ready)]/10 px-4 py-3"
+        >
+          <h2 className="text-sm font-semibold text-[var(--ink)]">
+            {t("tasks.lockedByQaTitle")}
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">
+            {t("tasks.lockedByQaHint")}
+          </p>
+        </section>
+      ) : null}
+
       {task.status === "FAILED_QA" && task.latestQaFailNote ? (
         <section className="max-w-3xl rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
           <h2 className="text-sm font-semibold">
@@ -1322,7 +1369,7 @@ export function TaskDetailClient({
               disabled={pending}
               onClick={() => void onRePull()}
             >
-              {t("tasks.rePull")}
+              {t("tasks.createFixTask")}
             </Button>
           </FormCardFooter>
         </section>

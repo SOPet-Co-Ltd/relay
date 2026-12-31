@@ -97,7 +97,7 @@ function allowedBoardMovesFor(
   const options = new Set<TaskStatus>(base);
   if (
     hasPermission(permissions, "tasks.qa_review") &&
-    task.status === "IN_QA"
+    (task.status === "IN_QA" || task.status === "EVALUATING")
   ) {
     options.add("DONE");
     options.add("FAILED_QA");
@@ -262,7 +262,7 @@ export function TasksBoardView({
       payload = { status: "IN_QA", effortMinutes: minutes };
     } else if (
       (targetStatus === "DONE" || targetStatus === "FAILED_QA") &&
-      task.status === "IN_QA"
+      (task.status === "IN_QA" || task.status === "EVALUATING")
     ) {
       url = `/api/tasks/${task.id}/qa-result`;
       payload = {

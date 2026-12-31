@@ -1,5 +1,9 @@
 import { recordActivity } from "@/lib/activity-log";
 import {
+  effectiveBacklogTaskStatuses,
+  isParentWorkDone,
+} from "@/lib/backlog-progress";
+import {
   bangkokTodayDate,
   formatCalendarDateString,
 } from "@/lib/bangkok-calendar";
@@ -56,7 +60,9 @@ import {
   type TaskStatus,
 } from "@/lib/pull-task";
 import {
+  assertCanClaimQaTask,
   assertQaHasTestCases,
+  assertTaskNotLockedForDev,
   QaLoopError,
   assertCanHandoffToQa,
   assertCanRecordQaResult,
@@ -808,6 +814,34 @@ function resolveTaskStartAndStatus(
   return { startDate, status };
 }
 
+async function syncBacklogItemStatusAfterQa(
+  tx: Prisma.TransactionClient,
+  backlogItemId: string,
+  result: QaResult,
+): Promise<void> {
+  if (result === "pass") {
+    const siblings = await tx.task.findMany({
+      where: { backlogItemId },
+      select: { id: true, status: true, sourceTaskId: true },
+    });
+    const effective = effectiveBacklogTaskStatuses(siblings);
+    if (isParentWorkDone(effective)) {
+      await tx.backlogItem.update({
+        where: { id: backlogItemId },
+        data: { status: "RESOLVED" },
+      });
+    }
+    return;
+  }
+  await tx.backlogItem.updateMany({
+    where: {
+      id: backlogItemId,
+      status: { in: ["RESOLVED", "CLOSED"] },
+    },
+    data: { status: "REOPENED" },
+  });
+}
+
 export async function createBacklogTask(
   user: SessionUser,
   backlogItemId: string,
@@ -842,8 +876,29 @@ export async function createBacklogTask(
     }
   }
 
+  const sourceTask = input.sourceTaskId
+    ? await prisma.task.findFirst({
+        where: { id: input.sourceTaskId, backlogItemId: item.id },
+        select: {
+          id: true,
+          code: true,
+          kind: true,
+          status: true,
+          ownerId: true,
+          description: true,
+        },
+      })
+    : null;
+  if (input.sourceTaskId && !sourceTask) {
+    throw new ServiceError("Source task not found on this backlog item", 404);
+  }
+  const isFixTask = sourceTask?.status === "FAILED_QA";
+
   const bypassActorLimit =
-    input.allowMultiple === true || ownerId === null || ownerId !== user.id;
+    isFixTask ||
+    input.allowMultiple === true ||
+    ownerId === null ||
+    ownerId !== user.id;
 
   const actorTask = bypassActorLimit
     ? null
@@ -872,6 +927,7 @@ export async function createBacklogTask(
         actorTask: actorTask
           ? { id: actorTask.id, status: actorTask.status }
           : null,
+        isFixTask,
       });
     }
   } catch (error) {
@@ -881,7 +937,25 @@ export async function createBacklogTask(
   const kind: TaskKind =
     input.kind && isTaskKind(input.kind) && access.isAdmin
       ? input.kind
-      : taskKindForRole(access.effectiveRole);
+      : isFixTask
+        ? "DEV"
+        : taskKindForRole(access.effectiveRole);
+
+  const shouldLockRelatedDev =
+    kind === "QA" &&
+    ownerId === user.id &&
+    sourceTask != null &&
+    sourceTask.kind !== "QA";
+  if (shouldLockRelatedDev) {
+    try {
+      assertCanClaimQaTask({
+        taskStatus: "IN_QA",
+        sourceTaskStatus: sourceTask.status,
+      });
+    } catch (error) {
+      wrapPull(error);
+    }
+  }
 
   try {
     if (decision.action === "reopen") {
@@ -915,18 +989,36 @@ export async function createBacklogTask(
       return serializeTask(task);
     }
 
-    const { startDate, status } = resolveTaskStartAndStatus(
+    const { startDate, status: resolvedStatus } = resolveTaskStartAndStatus(
       kind,
       ownerId,
       input,
     );
+    const status: TaskStatus = shouldLockRelatedDev
+      ? "EVALUATING"
+      : resolvedStatus;
     const now = new Date();
     const inheritedReleaseId =
       item.release?.status === "PLANNED" ? item.release.id : null;
 
+    const latestFailNote =
+      isFixTask && !input.description?.trim() && sourceTask
+        ? (
+            await prisma.taskWorkLog.findFirst({
+              where: {
+                taskId: sourceTask.id,
+                action: { in: ["QA_FAIL", "QA_RESEND_TO_DEV"] },
+                note: { not: "" },
+              },
+              orderBy: { createdAt: "desc" },
+              select: { note: true },
+            })
+          )?.note
+        : null;
+
     const task = await prisma.$transaction(async (tx) => {
       const code = await allocateTaskCode(tx, item.sprintId, item.projectId);
-      return tx.task.create({
+      const created = await tx.task.create({
         data: {
           code,
           backlogItemId: item.id,
@@ -934,10 +1026,18 @@ export async function createBacklogTask(
           projectId: item.projectId,
           releaseId: inheritedReleaseId,
           ownerId,
+          sourceTaskId: sourceTask?.id ?? null,
           kind,
-          title: input.title?.trim() || defaultTaskTitle(kind, access.effectiveRole),
+          title:
+            input.title?.trim() ||
+            (isFixTask && sourceTask
+              ? `Fix ${item.code} (${sourceTask.code})`
+              : defaultTaskTitle(kind, access.effectiveRole)),
           description:
-            input.description?.trim() || defaultTaskDetails(item),
+            input.description?.trim() ||
+            (latestFailNote
+              ? `QA failed (${sourceTask?.code}): ${latestFailNote}`
+              : defaultTaskDetails(item)),
           relatedLinks: input.relatedLinks ?? [],
           status,
           startDate,
@@ -946,7 +1046,17 @@ export async function createBacklogTask(
         },
         include: taskInclude,
       });
+      if (shouldLockRelatedDev && sourceTask) {
+        await tx.task.update({
+          where: { id: sourceTask.id },
+          data: { status: "EVALUATING" },
+        });
+      }
+      return created;
     });
+    if (sourceTask) {
+      revalidatePath(`/tasks/${sourceTask.id}`);
+    }
     await recordActivity({
       actorId: user.id,
       action: "task.pull",
@@ -1218,6 +1328,10 @@ export async function updateTask(
   );
   if (hasOtherFieldUpdates) {
     try {
+      assertTaskNotLockedForDev({
+        status: existing.status,
+        allowOverride: access.isAdmin,
+      });
       assertCanUpdateTaskFields(
         user,
         existing.ownerId,
@@ -1229,6 +1343,14 @@ export async function updateTask(
     }
   } else {
     assertProjectAcceptsWrites(existing.project);
+    try {
+      assertTaskNotLockedForDev({
+        status: existing.status,
+        allowOverride: access.isAdmin,
+      });
+    } catch (error) {
+      wrapPull(error);
+    }
   }
 
   const targetQaBucket =
@@ -1430,6 +1552,14 @@ export async function deleteTask(user: SessionUser, id: string) {
   if (!canDeleteTaskWithIam(access, existing.ownerId, user.id)) {
     throw new ServiceError("You cannot delete this task", 403);
   }
+  try {
+    assertTaskNotLockedForDev({
+      status: existing.status,
+      allowOverride: access.isAdmin,
+    });
+  } catch (error) {
+    wrapPull(error);
+  }
   await prisma.task.delete({ where: { id } });
   await recordActivity({
     actorId: user.id,
@@ -1541,21 +1671,51 @@ export async function changeTaskStatus(
 
   const now = new Date();
   const today = bangkokTodayDate(now);
-  const task = await prisma.task.update({
-    where: { id },
-    data: {
-      status,
-      completedAt: completedAtForStatus(status, now),
-      ...(status === "DONE" ? { endDate: today } : {}),
-      ...(devEffortUpdate !== undefined
-        ? { developerEffort: devEffortUpdate, effort: devEffortUpdate }
-        : {}),
-      ...(qaEffortUpdate !== undefined
-        ? { qaEffort: qaEffortUpdate, effort: qaEffortUpdate }
-        : {}),
-    },
-    include: taskInclude,
+  const task = await prisma.$transaction(async (tx) => {
+    const updated = await tx.task.update({
+      where: { id },
+      data: {
+        status,
+        completedAt: completedAtForStatus(status, now),
+        ...(status === "DONE" ? { endDate: today } : {}),
+        ...(devEffortUpdate !== undefined
+          ? { developerEffort: devEffortUpdate, effort: devEffortUpdate }
+          : {}),
+        ...(qaEffortUpdate !== undefined
+          ? { qaEffort: qaEffortUpdate, effort: qaEffortUpdate }
+          : {}),
+      },
+      include: taskInclude,
+    });
+    if (
+      existing.kind === "QA" &&
+      (status === "DONE" || status === "FAILED_QA")
+    ) {
+      if (existing.sourceTaskId) {
+        await tx.task.update({
+          where: { id: existing.sourceTaskId },
+          data: {
+            status,
+            completedAt: completedAtForStatus(status, now),
+            ...(status === "DONE" ? { endDate: today } : {}),
+          },
+        });
+      }
+      await syncBacklogItemStatusAfterQa(
+        tx,
+        existing.backlogItemId,
+        status === "DONE" ? "pass" : "fail",
+      );
+    }
+    return updated;
   });
+  if (
+    existing.kind === "QA" &&
+    existing.sourceTaskId &&
+    (status === "DONE" || status === "FAILED_QA")
+  ) {
+    revalidatePath(`/tasks/${existing.sourceTaskId}`);
+  }
 
   if (status === "DONE" || status === "FAILED_QA") {
     const noteSuffix = input?.note?.trim() ? `: ${input.note.trim()}` : "";
@@ -1733,18 +1893,41 @@ export async function recordTaskQaResult(
   }
   const now = new Date();
   const today = bangkokTodayDate(now);
-  const task = await prisma.task.update({
-    where: { id },
-    data: {
-      status: nextStatus,
-      qaEffort,
-      effort: qaEffort,
-      ...(existing.ownerId == null ? { ownerId: user.id } : {}),
-      endDate: input.result === "pass" ? today : existing.endDate,
-      completedAt: completedAtForQaResult(input.result, now),
-    },
-    include: taskInclude,
+  const task = await prisma.$transaction(async (tx) => {
+    const updated = await tx.task.update({
+      where: { id },
+      data: {
+        status: nextStatus,
+        qaEffort,
+        effort: qaEffort,
+        ...(existing.ownerId == null ? { ownerId: user.id } : {}),
+        endDate: input.result === "pass" ? today : existing.endDate,
+        completedAt: completedAtForQaResult(input.result, now),
+      },
+      include: taskInclude,
+    });
+    if (existing.kind === "QA") {
+      if (existing.sourceTaskId) {
+        await tx.task.update({
+          where: { id: existing.sourceTaskId },
+          data: {
+            status: nextStatus,
+            endDate: input.result === "pass" ? today : existing.endDate,
+            completedAt: completedAtForQaResult(input.result, now),
+          },
+        });
+      }
+      await syncBacklogItemStatusAfterQa(
+        tx,
+        existing.backlogItemId,
+        input.result,
+      );
+    }
+    return updated;
   });
+  if (existing.kind === "QA" && existing.sourceTaskId) {
+    revalidatePath(`/tasks/${existing.sourceTaskId}`);
+  }
 
   const noteSuffix = input.note?.trim() ? `: ${input.note.trim()}` : "";
   const notifyIds = new Set<string>();
@@ -1826,6 +2009,14 @@ export async function completeDevTask(
   if (existing.kind === "QA") {
     throw new ServiceError("Record a QA result on a QA task", 400);
   }
+  try {
+    assertTaskNotLockedForDev({
+      status: existing.status,
+      allowOverride: access.isAdmin,
+    });
+  } catch (error) {
+    wrapPull(error);
+  }
   let nextStatus: TaskStatus;
   try {
     nextStatus = nextStatusAfterDevComplete(existing.status);
@@ -1888,6 +2079,14 @@ export async function sendTaskToQa(
   assertProjectAcceptsWrites(existing.project);
   if (existing.kind === "QA") {
     throw new ServiceError("QA tasks cannot be sent to QA again", 400);
+  }
+  try {
+    assertTaskNotLockedForDev({
+      status: existing.status,
+      allowOverride: access.isAdmin,
+    });
+  } catch (error) {
+    wrapPull(error);
   }
   if (existing.sprint?.state !== "ACTIVE") {
     throw new ServiceError(
@@ -2045,19 +2244,83 @@ export async function claimTask(user: SessionUser, id: string) {
   if (!canClaimTaskWithIam(access, existing.ownerId)) {
     throw new ServiceError("You cannot claim this task", 403);
   }
-  const task = await prisma.task.update({
-    where: { id: existing.id },
-    data: { ownerId: user.id },
-    include: taskInclude,
+  if (existing.kind === "QA") {
+    try {
+      assertCanClaimQaTask({
+        taskStatus: existing.status,
+        sourceTaskStatus: existing.sourceTask?.status ?? null,
+      });
+    } catch (error) {
+      wrapPull(error);
+    }
+  }
+  const shouldMoveToEvaluating = existing.kind === "QA";
+  const task = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.task.updateMany({
+      where: {
+        id: existing.id,
+        ownerId: null,
+        ...(shouldMoveToEvaluating ? { status: "IN_QA" } : {}),
+      },
+      data: {
+        ownerId: user.id,
+        ...(shouldMoveToEvaluating ? { status: "EVALUATING" } : {}),
+      },
+    });
+    if (claimed.count === 0) {
+      throw new ServiceError(
+        shouldMoveToEvaluating
+          ? "Task is already assigned or no longer in Ready to SIT"
+          : "This task is already assigned",
+        409,
+      );
+    }
+    if (shouldMoveToEvaluating && existing.sourceTaskId) {
+      const locked = await tx.task.updateMany({
+        where: {
+          id: existing.sourceTaskId,
+          status: "IN_QA",
+        },
+        data: { status: "EVALUATING" },
+      });
+      if (locked.count === 0) {
+        throw new ServiceError(
+          "Related task must be in Ready to SIT before QA can claim it",
+          409,
+        );
+      }
+    }
+    return tx.task.findUniqueOrThrow({
+      where: { id: existing.id },
+      include: taskInclude,
+    });
   });
+  if (
+    shouldMoveToEvaluating &&
+    existing.sourceTask?.ownerId &&
+    existing.sourceTask.ownerId !== user.id
+  ) {
+    await createNotification({
+      userId: existing.sourceTask.ownerId,
+      taskId: existing.sourceTask.id,
+      type: "ISSUE_STATUS_CHANGED",
+      title: "QA started evaluating",
+      body: `${user.name} claimed ${task.code} — ${existing.sourceTask.code} is now evaluating and locked`,
+    });
+  }
   await recordActivity({
     actorId: user.id,
     action: "task.update",
     targetType: "task",
     targetId: task.id,
-    summary: `Claimed ${task.code}`,
+    summary: shouldMoveToEvaluating
+      ? `Claimed ${task.code} and moved to Evaluating`
+      : `Claimed ${task.code}`,
   });
   revalidateTaskCaches(existing.projectId, existing.sprintId, task.id);
+  if (shouldMoveToEvaluating && existing.sourceTaskId) {
+    revalidatePath(`/tasks/${existing.sourceTaskId}`);
+  }
   revalidatePath(`/backlog/${existing.backlogItemId}`);
   return serializeTask(task);
 }
@@ -2130,17 +2393,18 @@ export async function resendTaskToDeveloper(
       },
       include: taskInclude,
     });
-    const reopenedDev = targetDevTaskId
+    const failedDev = targetDevTaskId
       ? await tx.task.update({
           where: { id: targetDevTaskId },
           data: {
-            status: "IN_PROGRESS",
+            status: "FAILED_QA",
             completedAt: null,
           },
           include: taskInclude,
         })
       : null;
-    return { qaTask: updatedQa, devTask: reopenedDev };
+    await syncBacklogItemStatusAfterQa(tx, existing.backlogItemId, "fail");
+    return { qaTask: updatedQa, devTask: failedDev };
   });
 
   if (devTask?.ownerId && devTask.ownerId !== user.id) {

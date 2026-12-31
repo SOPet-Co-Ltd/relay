@@ -6,11 +6,14 @@ import {
 } from "./permissions";
 import {
   QaLoopError,
+  assertCanClaimQaTask,
   assertCanHandoffToQa,
   assertCanRecordQaResult,
   assertQaHasTestCases,
+  assertTaskNotLockedForDev,
   completedAtForQaResult,
   isQaResult,
+  isTaskLockedForDev,
   normalizeTestCaseWorkLinks,
   workLinksFromBacklogOption,
   qaHandoffStatus,
@@ -324,6 +327,72 @@ describe("test-case work links (PMS-QA-003)", () => {
     assert.deepEqual(
       workLinksFromBacklogOption({ id: "bli_bug", issueId: "iss_1" }),
       { backlogItemId: "bli_bug", issueId: "iss_1" },
+    );
+  });
+});
+
+describe("Ready to SIT claim gate and EVALUATING lock", () => {
+  it("blocks claiming a QA task before Ready to SIT (IN_QA)", () => {
+    assert.doesNotThrow(() =>
+      assertCanClaimQaTask({ taskStatus: "IN_QA", sourceTaskStatus: "IN_QA" }),
+    );
+    assert.doesNotThrow(() =>
+      assertCanClaimQaTask({ taskStatus: "IN_QA", sourceTaskStatus: null }),
+    );
+    assert.throws(
+      () => assertCanClaimQaTask({ taskStatus: "DEPLOY_UAT_PENDING" }),
+      QaLoopError,
+    );
+    assert.throws(
+      () =>
+        assertCanClaimQaTask({
+          taskStatus: "IN_QA",
+          sourceTaskStatus: "DEPLOY_UAT_PENDING",
+        }),
+      QaLoopError,
+    );
+    assert.throws(
+      () =>
+        assertCanClaimQaTask({
+          taskStatus: "IN_QA",
+          sourceTaskStatus: "IN_PROGRESS",
+        }),
+      QaLoopError,
+    );
+  });
+
+  it("locks developer edits while in EVALUATING unless admin override is allowed", () => {
+    assert.equal(isTaskLockedForDev({ status: "EVALUATING" }), true);
+    assert.equal(isTaskLockedForDev({ status: "IN_QA" }), false);
+    assert.throws(
+      () => assertTaskNotLockedForDev({ status: "EVALUATING" }),
+      QaLoopError,
+    );
+    assert.doesNotThrow(() =>
+      assertTaskNotLockedForDev({ status: "EVALUATING", allowOverride: true }),
+    );
+  });
+
+  it("allows QA pass/fail directly from EVALUATING", () => {
+    assert.equal(
+      assertCanRecordQaResult({
+        role: "QA",
+        from: "EVALUATING",
+        result: "pass",
+        projectStatus: "ACTIVE",
+        sprintState: "ACTIVE",
+      }),
+      "DONE",
+    );
+    assert.equal(
+      assertCanRecordQaResult({
+        role: "QA",
+        from: "EVALUATING",
+        result: "fail",
+        projectStatus: "ACTIVE",
+        sprintState: "ACTIVE",
+      }),
+      "FAILED_QA",
     );
   });
 });

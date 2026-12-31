@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   backlogPlanningState,
   countPlannedTasks,
+  effectiveBacklogTaskStatuses,
   isParentWorkDone,
   isSprintPlanningCandidate,
   sprintScopedTaskStatuses,
@@ -22,6 +23,38 @@ describe("parent work done from child tasks", () => {
     assert.equal(isParentWorkDone(["IN_QA"]), false);
     assert.equal(isParentWorkDone(["FAILED_QA"]), false);
     assert.equal(isParentWorkDone(["TODO"]), false);
+  });
+
+  it("ignores FAILED_QA tasks superseded by a follow-up fix task", () => {
+    const statuses = effectiveBacklogTaskStatuses([
+      { id: "dev_1", status: "FAILED_QA" },
+      { id: "qa_1", status: "FAILED_QA", sourceTaskId: "dev_1" },
+      { id: "dev_2", status: "DONE", sourceTaskId: "qa_1" },
+      { id: "qa_2", status: "DONE", sourceTaskId: "dev_2" },
+    ]);
+    assert.deepEqual(statuses, ["DONE", "DONE"]);
+    assert.equal(isParentWorkDone(statuses), true);
+  });
+
+  it("ignores paired failed QA task when fix task links to the failed DEV task", () => {
+    const statuses = effectiveBacklogTaskStatuses([
+      { id: "dev_1", status: "FAILED_QA" },
+      { id: "qa_1", status: "FAILED_QA", sourceTaskId: "dev_1" },
+      { id: "dev_2", status: "DONE", sourceTaskId: "dev_1" },
+      { id: "qa_2", status: "DONE", sourceTaskId: "dev_2" },
+    ]);
+    assert.deepEqual(statuses, ["DONE", "DONE"]);
+    assert.equal(isParentWorkDone(statuses), true);
+  });
+
+  it("does not supersede a failed DEV task just because its paired QA task also failed", () => {
+    const statuses = effectiveBacklogTaskStatuses([
+      { id: "dev_1", status: "FAILED_QA" },
+      { id: "qa_1", status: "FAILED_QA", sourceTaskId: "dev_1" },
+      { id: "old_done", status: "DONE" },
+    ]);
+    assert.deepEqual(statuses, ["FAILED_QA", "FAILED_QA", "DONE"]);
+    assert.equal(isParentWorkDone(statuses), false);
   });
 });
 

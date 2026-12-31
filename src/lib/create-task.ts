@@ -95,8 +95,12 @@ export function assertCanCreateTask(input: {
   itemSprintId: string | null;
   sprintState: string | null;
   actorTask: ActorTaskRef | null;
+  isFixTask?: boolean;
 }): CreateTaskAction {
   assertCanCreateTaskBase(input);
+  if (input.isFixTask) {
+    return { action: "create" };
+  }
   return resolveCreateTaskAction(input.actorTask);
 }
 
