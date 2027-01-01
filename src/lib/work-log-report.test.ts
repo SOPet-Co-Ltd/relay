@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   aggregateWorkLogsByPerson,
   formatMinutesAsHours,
+  parseWorkLogCalendarDateRange,
   parseWorkLogDateRange,
 } from "./work-log-report";
 
@@ -14,6 +15,19 @@ describe("work log report helpers", () => {
     });
     assert.equal(range.gte?.toISOString(), "2026-11-30T17:00:00.000Z");
     assert.equal(range.lte?.toISOString(), "2026-12-25T16:59:59.999Z");
+  });
+
+  it("parses inclusive UTC calendar date bounds for @db.Date columns", () => {
+    const range = parseWorkLogCalendarDateRange({
+      from: "2026-12-01",
+      to: "2026-12-25",
+    });
+    assert.equal(range.gte?.toISOString(), "2026-12-01T00:00:00.000Z");
+    assert.equal(range.lte?.toISOString(), "2026-12-25T00:00:00.000Z");
+
+    const invalid = parseWorkLogCalendarDateRange({ from: "bad", to: "2026-02-31" });
+    assert.equal(invalid.gte, undefined);
+    assert.equal(invalid.lte, undefined);
   });
 
   it("ignores malformed date strings", () => {
@@ -58,11 +72,13 @@ describe("work log report helpers", () => {
     assert.equal(totals.devMinutes, 120);
     assert.equal(totals.qaMinutes, 30);
     assert.equal(totals.pmMinutes, 15);
+    assert.equal(totals.personalMinutes, 0);
     assert.equal(totals.rounds, 4);
     assert.deepEqual(
       byPerson.map((p) => p.actorId),
       ["dev1", "qa1", "pm1"],
     );
+    assert.equal(byPerson[0]?.personalMinutes, 0);
     assert.equal(formatMinutesAsHours(120), "2h");
     assert.equal(formatMinutesAsHours(90), "1.5h");
   });

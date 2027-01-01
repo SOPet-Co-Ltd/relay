@@ -1,6 +1,12 @@
 /** Pure helpers for aggregating TaskWorkLog entries across people, roles, and dates. */
 
-import { calendarDateUtc } from "@/lib/bangkok-calendar";
+import {
+  calendarDateUtc,
+  parseCalendarDateString,
+} from "@/lib/bangkok-calendar";
+
+/** Sentinel filter/form value for personal effort entries not linked to a project. */
+export const PERSONAL_EFFORT_NO_PROJECT = "__none__";
 
 export type WorkLogAggRow = {
   actorId: string;
@@ -18,6 +24,7 @@ export type WorkLogPersonTotal = {
   devMinutes: number;
   qaMinutes: number;
   pmMinutes: number;
+  personalMinutes: number;
   totalMinutes: number;
 };
 
@@ -26,6 +33,7 @@ export type WorkLogReportTotals = {
   devMinutes: number;
   qaMinutes: number;
   pmMinutes: number;
+  personalMinutes: number;
   totalMinutes: number;
 };
 
@@ -54,6 +62,23 @@ export function parseWorkLogDateRange(input: {
   return result;
 }
 
+/** Inclusive UTC midnight calendar date range for Postgres `@db.Date` columns (`workedOn`). */
+export function parseWorkLogCalendarDateRange(input: {
+  from?: string | null;
+  to?: string | null;
+}): { gte?: Date; lte?: Date } {
+  const result: { gte?: Date; lte?: Date } = {};
+  if (input.from) {
+    const parsed = parseCalendarDateString(input.from);
+    if (parsed) result.gte = parsed;
+  }
+  if (input.to) {
+    const parsed = parseCalendarDateString(input.to);
+    if (parsed) result.lte = parsed;
+  }
+  return result;
+}
+
 export function formatMinutesAsHours(minutes: number): string {
   const hours = minutes / 60;
   return `${Math.round(hours * 10) / 10}h`;
@@ -67,6 +92,7 @@ export function aggregateWorkLogsByPerson(
     devMinutes: 0,
     qaMinutes: 0,
     pmMinutes: 0,
+    personalMinutes: 0,
     totalMinutes: 0,
   };
   const map = new Map<string, WorkLogPersonTotal>();
@@ -81,6 +107,7 @@ export function aggregateWorkLogsByPerson(
       devMinutes: 0,
       qaMinutes: 0,
       pmMinutes: 0,
+      personalMinutes: 0,
       totalMinutes: 0,
     };
 

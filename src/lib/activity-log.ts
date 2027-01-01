@@ -78,6 +78,9 @@ export const ACTIVITY_ACTIONS = [
   "phase.create",
   "phase.update",
   "phase.delete",
+  "personal_effort.create",
+  "personal_effort.update",
+  "personal_effort.delete",
 ] as const;
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];

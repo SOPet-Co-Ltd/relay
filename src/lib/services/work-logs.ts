@@ -1,9 +1,19 @@
 import { unstable_cache } from "next/cache";
+import { formatCalendarDateString } from "@/lib/bangkok-calendar";
 import { prisma } from "@/lib/db";
 import type { SessionUser } from "@/lib/permissions";
+import {
+  PERSONAL_EFFORT_NO_PROJECT,
+  type PersonalEffortRow,
+} from "@/lib/services/personal-efforts";
 import { listProjectIdsWithPermission } from "@/lib/services/projects";
+import {
+  PERSONAL_EFFORT_CATEGORIES,
+  type PersonalEffortCategory,
+} from "@/lib/validators";
 import { fetchCurrentWorkspace } from "@/lib/workspace";
 import {
+  parseWorkLogCalendarDateRange,
   parseWorkLogDateRange,
   type WorkLogPersonTotal,
   type WorkLogReportTotals,
@@ -11,6 +21,7 @@ import {
 import type { AppRole } from "@/lib/types";
 
 const WORK_LOG_PAGE_SIZE = 50;
+const VALID_CATEGORIES = new Set<string>(PERSONAL_EFFORT_CATEGORIES);
 
 export type WorkLogDetailRow = {
   id: string;
@@ -42,8 +53,14 @@ export type WorkLogReportResult = {
   pageSize: number;
   totalLogs: number;
   totalPages: number;
+  personalLogs: PersonalEffortRow[];
+  personalPage: number;
+  totalPersonalLogs: number;
+  personalTotalPages: number;
+  canViewTeam: boolean;
   users: Array<{ id: string; name: string; role: AppRole }>;
   projects: Array<{ id: string; key: string; name: string }>;
+  myProjects: Array<{ id: string; key: string; name: string }>;
 };
 
 const VALID_ROLES = new Set<string>([
@@ -109,13 +126,17 @@ export async function getWorkLogReport(
     projectId?: string;
     actorId?: string;
     role?: string;
+    category?: string;
     page?: number;
+    personalPage?: number;
   },
   userRole?: AppRole,
 ): Promise<WorkLogReportResult> {
   const filterOptions = await getWorkLogFilterOptions();
   const page = Math.max(1, filters.page ?? 1);
   const skip = (page - 1) * WORK_LOG_PAGE_SIZE;
+  const personalPage = Math.max(1, filters.personalPage ?? 1);
+  const personalSkip = (personalPage - 1) * WORK_LOG_PAGE_SIZE;
 
   const allowedProjectIds = userRole
     ? await listProjectIdsWithPermission(
@@ -123,43 +144,49 @@ export async function getWorkLogReport(
         "work_log.view",
       )
     : null;
+  const canViewTeam =
+    userRole === "ADMIN" ||
+    allowedProjectIds === null ||
+    allowedProjectIds.length > 0;
   const visibleProjects =
     allowedProjectIds === null
       ? filterOptions.projects
       : filterOptions.projects.filter((p) => allowedProjectIds.includes(p.id));
 
-  if (
-    allowedProjectIds !== null &&
-    (allowedProjectIds.length === 0 ||
-      (filters.projectId && !allowedProjectIds.includes(filters.projectId)))
-  ) {
-    return {
-      totals: {
-        rounds: 0,
-        devMinutes: 0,
-        qaMinutes: 0,
-        pmMinutes: 0,
-        totalMinutes: 0,
-      },
-      byPerson: [],
-      myTotalMinutes: 0,
-      logs: [],
-      page: 1,
-      pageSize: WORK_LOG_PAGE_SIZE,
-      totalLogs: 0,
-      totalPages: 1,
-      users: filterOptions.users,
-      projects: visibleProjects,
-    };
-  }
+  const myProjects = await prisma.project.findMany({
+    where: {
+      workspaceId: filterOptions.workspaceId,
+      status: "ACTIVE",
+      ...(userRole === "ADMIN"
+        ? {}
+        : { members: { some: { userId: currentUserId } } }),
+    },
+    select: { id: true, key: true, name: true },
+    orderBy: { name: "asc" },
+  });
+
+  const isNoProjectFilter = filters.projectId === PERSONAL_EFFORT_NO_PROJECT;
+  const taskProjectAllowed =
+    !isNoProjectFilter &&
+    (allowedProjectIds === null ||
+      (allowedProjectIds.length > 0 &&
+        (!filters.projectId || allowedProjectIds.includes(filters.projectId))));
 
   const dateBounds = parseWorkLogDateRange({
+    from: filters.from,
+    to: filters.to,
+  });
+  const calendarDateBounds = parseWorkLogCalendarDateRange({
     from: filters.from,
     to: filters.to,
   });
   const roleFilter =
     filters.role && VALID_ROLES.has(filters.role)
       ? (filters.role as AppRole)
+      : undefined;
+  const categoryFilter =
+    filters.category && VALID_CATEGORIES.has(filters.category)
+      ? (filters.category as PersonalEffortCategory)
       : undefined;
 
   const dateFilter =
@@ -173,7 +200,7 @@ export async function getWorkLogReport(
       : {};
   const projectScope = {
     project: { workspaceId: filterOptions.workspaceId },
-    ...(filters.projectId
+    ...(filters.projectId && !isNoProjectFilter
       ? { projectId: filters.projectId }
       : allowedProjectIds !== null
         ? { projectId: { in: allowedProjectIds } }
@@ -193,52 +220,139 @@ export async function getWorkLogReport(
     ...dateFilter,
   };
 
-  const [rows, totalLogs, grouped, myAgg] = await Promise.all([
-    prisma.taskWorkLog.findMany({
-      where,
+  const workedOnFilter =
+    calendarDateBounds.gte || calendarDateBounds.lte
+      ? {
+          workedOn: {
+            ...(calendarDateBounds.gte ? { gte: calendarDateBounds.gte } : {}),
+            ...(calendarDateBounds.lte ? { lte: calendarDateBounds.lte } : {}),
+          },
+        }
+      : {};
+  const personalProjectFilter = isNoProjectFilter
+    ? { projectId: null }
+    : filters.projectId
+      ? { projectId: filters.projectId }
+      : {};
+
+  const personalWhere = {
+    workspaceId: filterOptions.workspaceId,
+    ...(!canViewTeam
+      ? { userId: currentUserId }
+      : filters.actorId
+        ? { userId: filters.actorId }
+        : {}),
+    ...personalProjectFilter,
+    ...(categoryFilter ? { category: categoryFilter } : {}),
+    ...(roleFilter ? { user: { role: roleFilter } } : {}),
+    ...workedOnFilter,
+  };
+
+  const myPersonalWhere = {
+    workspaceId: filterOptions.workspaceId,
+    userId: currentUserId,
+    ...personalProjectFilter,
+    ...(categoryFilter ? { category: categoryFilter } : {}),
+    ...workedOnFilter,
+  };
+
+  const [
+    rows,
+    totalLogs,
+    grouped,
+    myAgg,
+    personalRows,
+    totalPersonalLogs,
+    personalGrouped,
+    myPersonalAgg,
+  ] = await Promise.all([
+    taskProjectAllowed && !categoryFilter
+      ? prisma.taskWorkLog.findMany({
+          where,
+          select: {
+            id: true,
+            role: true,
+            action: true,
+            effortMinutes: true,
+            note: true,
+            round: true,
+            createdAt: true,
+            actor: { select: { id: true, name: true } },
+            task: { select: { id: true, code: true } },
+            backlogItem: { select: { id: true, code: true, title: true } },
+            project: { select: { id: true, key: true, name: true, status: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: WORK_LOG_PAGE_SIZE,
+          skip,
+        })
+      : Promise.resolve([]),
+    taskProjectAllowed && !categoryFilter
+      ? prisma.taskWorkLog.count({ where })
+      : Promise.resolve(0),
+    taskProjectAllowed && !categoryFilter
+      ? prisma.taskWorkLog.groupBy({
+          by: ["actorId", "role", "action"],
+          where,
+          _sum: { effortMinutes: true },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    taskProjectAllowed && !categoryFilter
+      ? prisma.taskWorkLog.aggregate({
+          where: myWhere,
+          _sum: { effortMinutes: true },
+        })
+      : Promise.resolve({ _sum: { effortMinutes: 0 } }),
+    prisma.personalEffortLog.findMany({
+      where: personalWhere,
       select: {
         id: true,
-        role: true,
-        action: true,
+        userId: true,
+        projectId: true,
+        title: true,
+        category: true,
         effortMinutes: true,
+        workedOn: true,
         note: true,
-        round: true,
         createdAt: true,
-        actor: { select: { id: true, name: true } },
-        task: { select: { id: true, code: true } },
-        backlogItem: { select: { id: true, code: true, title: true } },
-        project: { select: { id: true, key: true, name: true, status: true } },
+        updatedAt: true,
+        user: { select: { id: true, name: true, role: true } },
+        project: { select: { id: true, key: true, name: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ workedOn: "desc" }, { createdAt: "desc" }],
       take: WORK_LOG_PAGE_SIZE,
-      skip,
+      skip: personalSkip,
     }),
-    prisma.taskWorkLog.count({ where }),
-    prisma.taskWorkLog.groupBy({
-      by: ["actorId", "role", "action"],
-      where,
+    prisma.personalEffortLog.count({ where: personalWhere }),
+    prisma.personalEffortLog.groupBy({
+      by: ["userId"],
+      where: personalWhere,
       _sum: { effortMinutes: true },
       _count: { _all: true },
     }),
-    prisma.taskWorkLog.aggregate({
-      where: myWhere,
+    prisma.personalEffortLog.aggregate({
+      where: myPersonalWhere,
       _sum: { effortMinutes: true },
     }),
   ]);
 
-  const userById = new Map(filterOptions.users.map((u) => [u.id, u.name]));
+  const userById = new Map(
+    filterOptions.users.map((u) => [u.id, { name: u.name, role: u.role }]),
+  );
   const missingActorIds = [
-    ...new Set(
-      grouped.map((g) => g.actorId).filter((id) => !userById.has(id)),
-    ),
-  ];
+    ...new Set([
+      ...grouped.map((g) => g.actorId),
+      ...personalGrouped.map((g) => g.userId),
+    ]).values(),
+  ].filter((id) => !userById.has(id));
   if (missingActorIds.length > 0) {
     const inactiveUsers = await prisma.user.findMany({
       where: { id: { in: missingActorIds } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, role: true },
     });
     for (const u of inactiveUsers) {
-      userById.set(u.id, u.name);
+      userById.set(u.id, { name: u.name, role: u.role as AppRole });
     }
   }
   const totals: WorkLogReportTotals = {
@@ -246,6 +360,7 @@ export async function getWorkLogReport(
     devMinutes: 0,
     qaMinutes: 0,
     pmMinutes: 0,
+    personalMinutes: 0,
     totalMinutes: 0,
   };
   const personMap = new Map<string, WorkLogPersonTotal>();
@@ -264,12 +379,13 @@ export async function getWorkLogReport(
     if (!entry) {
       entry = {
         actorId: g.actorId,
-        actorName: userById.get(g.actorId) ?? "Unknown",
+        actorName: userById.get(g.actorId)?.name ?? "Unknown",
         actorRole: g.role,
         rounds: 0,
         devMinutes: 0,
         qaMinutes: 0,
         pmMinutes: 0,
+        personalMinutes: 0,
         totalMinutes: 0,
       };
       personMap.set(g.actorId, entry);
@@ -281,11 +397,44 @@ export async function getWorkLogReport(
     else entry.pmMinutes += minutes;
   }
 
+  for (const pg of personalGrouped) {
+    const minutes = pg._sum.effortMinutes ?? 0;
+    const count = pg._count._all;
+    totals.rounds += count;
+    totals.personalMinutes += minutes;
+    totals.totalMinutes += minutes;
+
+    let entry = personMap.get(pg.userId);
+    if (!entry) {
+      const userInfo = userById.get(pg.userId);
+      entry = {
+        actorId: pg.userId,
+        actorName: userInfo?.name ?? "Unknown",
+        actorRole: userInfo?.role ?? "MEMBER",
+        rounds: 0,
+        devMinutes: 0,
+        qaMinutes: 0,
+        pmMinutes: 0,
+        personalMinutes: 0,
+        totalMinutes: 0,
+      };
+      personMap.set(pg.userId, entry);
+    }
+    entry.rounds += count;
+    entry.personalMinutes += minutes;
+    entry.totalMinutes += minutes;
+  }
+
   const byPerson = [...personMap.values()].sort(
     (a, b) => b.totalMinutes - a.totalMinutes,
   );
-  const myTotalMinutes = myAgg._sum.effortMinutes ?? 0;
+  const myTotalMinutes =
+    (myAgg._sum.effortMinutes ?? 0) + (myPersonalAgg._sum.effortMinutes ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalLogs / WORK_LOG_PAGE_SIZE));
+  const personalTotalPages = Math.max(
+    1,
+    Math.ceil(totalPersonalLogs / WORK_LOG_PAGE_SIZE),
+  );
 
   return {
     totals,
@@ -315,7 +464,28 @@ export async function getWorkLogReport(
     pageSize: WORK_LOG_PAGE_SIZE,
     totalLogs,
     totalPages,
+    personalLogs: personalRows.map((p) => ({
+      id: p.id,
+      userId: p.userId,
+      userName: p.user.name,
+      userRole: p.user.role as AppRole,
+      projectId: p.project?.id ?? null,
+      projectKey: p.project?.key ?? null,
+      projectName: p.project?.name ?? null,
+      title: p.title,
+      category: p.category as PersonalEffortCategory,
+      effortMinutes: p.effortMinutes,
+      workedOn: formatCalendarDateString(p.workedOn) ?? "",
+      note: p.note,
+      createdAt: p.createdAt.toISOString(),
+      updatedAt: p.updatedAt.toISOString(),
+    })),
+    personalPage,
+    totalPersonalLogs,
+    personalTotalPages,
+    canViewTeam,
     users: filterOptions.users,
     projects: visibleProjects,
+    myProjects,
   };
 }

@@ -1,12 +1,9 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PageLoading } from "@/components/page-loading";
 import { WorkLogClient } from "@/features/work-log/work-log-client";
-import {
-  listProjectIdsWithPermission,
-  userHasPermissionInAnyProject,
-} from "@/lib/services/projects";
+import { bangkokTodayDate, calendarDateKey } from "@/lib/bangkok-calendar";
+import { listProjectIdsWithPermission } from "@/lib/services/projects";
 import { getWorkLogReport } from "@/lib/services/work-logs";
 import type { AppRole } from "@/lib/types";
 
@@ -16,7 +13,10 @@ type SearchParams = Promise<{
   project?: string;
   actor?: string;
   role?: string;
+  category?: string;
+  tab?: string;
   page?: string;
+  pPage?: string;
 }>;
 
 export default function WorkLogPage({
@@ -44,17 +44,15 @@ async function WorkLogContent({
   const projectId = sp.project?.trim() || "";
   const actorId = sp.actor?.trim() || "";
   const roleFilter = sp.role?.trim() || "";
+  const category = sp.category?.trim() || "";
+  const tabParam = sp.tab?.trim() || "";
+  const tab =
+    tabParam === "personal" || tabParam === "tasks" ? tabParam : "all";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const personalPage = Math.max(1, Number.parseInt(sp.pPage ?? "1", 10) || 1);
 
   const userRole = user.role as AppRole;
-  if (
-    !(await userHasPermissionInAnyProject(
-      { id: user.id, role: userRole },
-      "work_log.view",
-    ))
-  ) {
-    redirect("/projects");
-  }
+  const todayBangkok = calendarDateKey(bangkokTodayDate());
 
   const [report, editOwnProjectIds, editAnyProjectIds] = await Promise.all([
     getWorkLogReport(
@@ -65,7 +63,9 @@ async function WorkLogContent({
         projectId: projectId || undefined,
         actorId: actorId || undefined,
         role: roleFilter || undefined,
+        category: category || undefined,
         page,
+        personalPage,
       },
       userRole,
     ),
@@ -84,9 +84,19 @@ async function WorkLogContent({
       key={`${from}|${to}`}
       report={report}
       currentUserId={user.id}
+      currentUserRole={userRole}
+      todayBangkok={todayBangkok}
       editOwnProjectIds={editOwnProjectIds}
       editAnyProjectIds={editAnyProjectIds}
-      filters={{ from, to, projectId, actorId, role: roleFilter }}
+      filters={{
+        from,
+        to,
+        projectId,
+        actorId,
+        role: roleFilter,
+        category,
+        tab,
+      }}
     />
   );
 }

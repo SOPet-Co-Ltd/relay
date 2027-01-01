@@ -683,6 +683,47 @@ export const taskWorkLogEffortUpdateSchema = z.object({
   effortMinutes: z.number().int().positive().max(10_080),
 });
 
+export const PERSONAL_EFFORT_CATEGORIES = [
+  "RESEARCH",
+  "DEPLOYMENT",
+  "MEETING",
+  "REVIEW",
+  "SUPPORT",
+  "ADMIN",
+  "OTHER",
+] as const;
+
+export type PersonalEffortCategory = (typeof PERSONAL_EFFORT_CATEGORIES)[number];
+
+export const personalEffortCategorySchema = z.enum(PERSONAL_EFFORT_CATEGORIES);
+
+const workedOnDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
+
+export const personalEffortCreateSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  category: personalEffortCategorySchema.default("OTHER"),
+  effortMinutes: z.number().int().positive().max(10_080),
+  workedOn: workedOnDateSchema.optional(),
+  projectId: z.string().trim().min(1).nullable().optional(),
+  note: z.string().trim().max(4000).optional().default(""),
+});
+
+export const personalEffortUpdateSchema = z
+  .object({
+    title: z.string().trim().min(1).max(160).optional(),
+    category: personalEffortCategorySchema.optional(),
+    effortMinutes: z.number().int().positive().max(10_080).optional(),
+    workedOn: workedOnDateSchema.optional(),
+    projectId: z.string().trim().min(1).nullable().optional(),
+    note: z.string().trim().max(4000).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, {
+    message: "At least one field is required",
+  });
+
 export const taskCompleteSchema = z.object({
   effortMinutes: z.number().int().positive().max(10_080),
 });
