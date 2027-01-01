@@ -696,6 +696,7 @@ export const taskSendToQaSchema = z.object({
 export const taskResendToDevSchema = z.object({
   qaEffortMinutes: z.number().int().positive().max(10_080),
   note: z.string().trim().min(1).max(4000),
+  targetDevTaskId: z.string().trim().min(1).optional(),
 });
 
 export const taskStatusSchema = z.object({
@@ -726,6 +727,7 @@ export const taskQaResultSchema = z
     qaEffortHours: z.number().positive().max(168).optional(),
     qaEffortMinutes: z.number().int().positive().max(10_080).optional(),
     note: z.string().trim().max(4000).optional(),
+    targetDevTaskId: z.string().trim().min(1).optional(),
   })
   .refine(
     (value) => value.qaEffortHours != null || value.qaEffortMinutes != null,

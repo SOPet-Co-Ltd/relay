@@ -113,8 +113,13 @@ export function DashboardClient({
     }
     const taskId = data.task?.id as string | undefined;
     if (taskId) {
-      toast.success(t("toasts.taskPulled"));
-      router.push(`/tasks/${taskId}`);
+      toast.success(t("toasts.taskPulled"), {
+        description: t("toasts.openTaskPrompt"),
+        action: {
+          label: t("toasts.openTask"),
+          onClick: () => router.push(`/tasks/${taskId}`),
+        },
+      });
       router.refresh();
     } else {
       router.refresh();

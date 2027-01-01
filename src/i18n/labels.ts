@@ -272,6 +272,14 @@ export function mapApiError(message: string, t: TranslateFn): string {
       "errors.taskNotReadyToSit",
     "Related task must be in Ready to SIT before QA can claim it":
       "errors.relatedTaskNotReadyToSit",
+    "Selected task is not part of this QA task":
+      "errors.qaTargetNotInTask",
+    "This task has already been reviewed":
+      "errors.qaTargetAlreadyReviewed",
+    "Select a specific task to record QA result":
+      "errors.qaTargetRequired",
+    "All tasks in this QA batch have already been reviewed":
+      "errors.qaBatchAllReviewed",
     "Only QA, developers, and admins can create tasks":
       "errors.onlyActorsCreateTask",
     "Only QA, developers, PM, and admins can create tasks":

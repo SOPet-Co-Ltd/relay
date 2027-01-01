@@ -202,17 +202,24 @@ export function TasksBoardView({
   }
 
   async function pullItem(itemId: string, reopen: boolean) {
-    const data = await mutate(
-      `/api/backlog-items/${itemId}/tasks`,
-      "POST",
-      undefined,
-      reopen ? "toasts.taskReopened" : "toasts.taskPulled",
-    );
+    const data = await mutate(`/api/backlog-items/${itemId}/tasks`, "POST");
+    if (!data) return;
     const taskId =
-      data && typeof data.task === "object" && data.task !== null
+      typeof data.task === "object" && data.task !== null
         ? (data.task as { id?: string }).id
         : undefined;
-    if (taskId) router.push(`/tasks/${taskId}`);
+    toast.success(
+      t(reopen ? "toasts.taskReopened" : "toasts.taskPulled"),
+      taskId
+        ? {
+            description: t("toasts.openTaskPrompt"),
+            action: {
+              label: t("toasts.openTask"),
+              onClick: () => router.push(`/tasks/${taskId}`),
+            },
+          }
+        : undefined,
+    );
   }
 
   async function moveTask(taskId: string, status: TaskStatus) {

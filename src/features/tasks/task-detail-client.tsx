@@ -106,6 +106,9 @@ export function TaskDetailClient({
   );
   const [qaNote, setQaNote] = useState("");
   const [qaFailConfirmOpen, setQaFailConfirmOpen] = useState(false);
+  const [qaTargetDevTaskId, setQaTargetDevTaskId] = useState<string | null>(
+    null,
+  );
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
@@ -134,10 +137,28 @@ export function TaskDetailClient({
   const canDelete =
     !isLockedByQa &&
     canDeleteTaskWithIam(effectivePermissions, task.ownerId, userId);
+  const checkItems = task.qaCheckItems ?? [];
+  const unresolvedCheckItems = checkItems.filter(
+    (item) => item.status === "PENDING" || item.status === "EVALUATING",
+  );
+  const isMultiCheckQa = task.kind === "QA" && unresolvedCheckItems.length > 1;
+  const linkedQaTasksMap = new Map<string, { id: string; code: string }>();
+  for (const ft of task.followUpTasks ?? []) {
+    linkedQaTasksMap.set(ft.id, { id: ft.id, code: ft.code });
+  }
+  for (const target of task.qaCheckTargets ?? []) {
+    linkedQaTasksMap.set(target.qaTask.id, {
+      id: target.qaTask.id,
+      code: target.qaTask.code,
+    });
+  }
+  const linkedQaTasks = [...linkedQaTasksMap.values()];
   const qaReadyToClaim =
     task.kind !== "QA" ||
     (task.status === "IN_QA" &&
-      (task.sourceTask == null || task.sourceTask.status === "IN_QA"));
+      (checkItems.length > 0
+        ? checkItems.every((item) => item.devTask.status === "IN_QA")
+        : task.sourceTask == null || task.sourceTask.status === "IN_QA"));
   const canClaim =
     qaReadyToClaim && canClaimTaskWithIam(effectivePermissions, task.ownerId);
   const canRelease =
@@ -374,7 +395,10 @@ export function TaskDetailClient({
     router.refresh();
   }
 
-  async function onQaResult(result: "pass" | "fail") {
+  async function onQaResult(
+    result: "pass" | "fail",
+    explicitTargetDevTaskId?: string | null,
+  ) {
     const minutes = Number(qaEffortMinutes);
     if (!Number.isInteger(minutes) || minutes <= 0) {
       setError(t("errors.qaEffortRequired"));
@@ -388,29 +412,44 @@ export function TaskDetailClient({
       setError(t("tasks.qaFailNoteRequired"));
       return;
     }
+    const targetDevTaskId =
+      explicitTargetDevTaskId ??
+      qaTargetDevTaskId ??
+      (unresolvedCheckItems.length === 1
+        ? unresolvedCheckItems[0].devTaskId
+        : undefined);
     setQaFailConfirmOpen(false);
+    setQaTargetDevTaskId(null);
     if (result === "fail" && task.kind === "QA") {
-      await postJson(
+      const ok = await postJson(
         `/api/tasks/${task.id}/resend-to-dev`,
         {
           qaEffortMinutes: minutes,
           note: qaNote.trim(),
+          ...(targetDevTaskId ? { targetDevTaskId } : {}),
         },
         "toasts.taskResentToDev",
         t("errors.failedToRecordQa"),
       );
+      if (ok) {
+        setQaNote("");
+      }
       return;
     }
-    await postJson(
+    const ok = await postJson(
       `/api/tasks/${task.id}/qa-result`,
       {
         result,
         qaEffortMinutes: minutes,
         note: qaNote.trim() || undefined,
+        ...(targetDevTaskId ? { targetDevTaskId } : {}),
       },
       result === "pass" ? "toasts.taskQaPassed" : "toasts.taskQaFailed",
       t("errors.failedToRecordQa"),
     );
+    if (ok) {
+      setQaNote("");
+    }
   }
 
   async function saveWorkLogEffort(
@@ -744,13 +783,17 @@ export function TaskDetailClient({
       <Breadcrumbs
         items={[
           {
-            href: `/projects/${task.project.id}/backlog`,
-            label: t("nav.backlog"),
+            href: `/projects/${task.project.id}/board`,
+            label: t("nav.board"),
           },
-          {
-            href: `/backlog/${task.backlogItem.id}`,
-            label: task.backlogItem.code,
-          },
+          ...(task.sprint
+            ? [
+                {
+                  href: `/sprints/${task.sprint.id}`,
+                  label: task.sprint.name,
+                },
+              ]
+            : []),
           { label: task.code || t("tasks.entityLabel") },
         ]}
       />
@@ -762,6 +805,17 @@ export function TaskDetailClient({
           task.backlogItem.title,
           t("tasks.entityLabel"),
         )}
+        description={
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px]">
+            <span className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ink)]">
+              {task.kind} · {t("tasks.entityLabel")}
+            </span>
+            <StatusBadge status={task.status} kind="task" />
+            <span className="text-[var(--muted)]">
+              {task.owner?.name ?? t("common.unassigned")}
+            </span>
+          </div>
+        }
         actions={
           canEdit || canDelete ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -807,19 +861,32 @@ export function TaskDetailClient({
         onConfirm={() => void onDeleteTask()}
       />
 
-      <p className="text-[13px] text-[var(--muted)]">
-        {t("tasks.parentBanner")}{" "}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[13px]">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-[12px] text-[var(--muted)]">
+            {t("tasks.parentBanner")}
+          </span>
+          <span className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)]">
+            {task.backlogItem.kind}
+          </span>
+          <span className="font-mono text-[12px] font-medium text-[var(--ink)]">
+            {task.backlogItem.code}
+          </span>
+          <span className="min-w-0 truncate font-medium text-[var(--ink)]">
+            {task.backlogItem.title}
+          </span>
+        </div>
         <HoverPrefetchLink
           href={`/backlog/${task.backlogItem.id}`}
-          className="font-medium text-[var(--ink)] hover:underline"
+          className="shrink-0 text-[12px] font-medium text-[var(--primary)] hover:underline"
         >
-          {task.backlogItem.code} {task.backlogItem.title}
+          {t("tasks.openBacklogSpec")}
         </HoverPrefetchLink>
-      </p>
+      </div>
 
       <DetailLayout
         sidebar={
-          <DetailCard title={t("common.details")}>
+          <DetailCard title={t("tasks.detailsTitle")}>
             <DetailRow label={t("tasks.colStatus")}>
               <StatusBadge status={task.status} kind="task" />
             </DetailRow>
@@ -1039,7 +1106,21 @@ export function TaskDetailClient({
             <DetailRow label={t("tasks.colKind")}>
               <span className="font-mono text-[12px]">{task.kind}</span>
             </DetailRow>
-            {task.sourceTask ? (
+            {checkItems.length > 0 ? (
+              <DetailRow label={t("tasks.sourceTaskLabel")}>
+                <span className="flex flex-wrap gap-1.5">
+                  {checkItems.map((item) => (
+                    <HoverPrefetchLink
+                      key={item.id}
+                      href={`/tasks/${item.devTask.id}`}
+                      className="font-mono text-[12px] text-[var(--primary)] hover:underline"
+                    >
+                      {item.devTask.code}
+                    </HoverPrefetchLink>
+                  ))}
+                </span>
+              </DetailRow>
+            ) : task.sourceTask ? (
               <DetailRow label={t("tasks.sourceTaskLabel")}>
                 <HoverPrefetchLink
                   href={`/tasks/${task.sourceTask.id}`}
@@ -1049,10 +1130,10 @@ export function TaskDetailClient({
                 </HoverPrefetchLink>
               </DetailRow>
             ) : null}
-            {(task.followUpTasks ?? []).length > 0 ? (
+            {linkedQaTasks.length > 0 ? (
               <DetailRow label={t("tasks.followUpTasksLabel")}>
                 <span className="flex flex-wrap gap-1.5">
-                  {(task.followUpTasks ?? []).map((ft) => (
+                  {linkedQaTasks.map((ft) => (
                     <HoverPrefetchLink
                       key={ft.id}
                       href={`/tasks/${ft.id}`}
@@ -1157,21 +1238,6 @@ export function TaskDetailClient({
         </section>
       ) : null}
 
-      <TaskGivenInfo task={task} />
-
-      <TaskGitPanel
-        taskId={task.id}
-        taskCode={task.code}
-        taskTitle={task.title}
-        backlogCode={task.backlogItem.code}
-        backlogTitle={task.backlogItem.title}
-        backlogKind={task.backlogItem.kind}
-        initialLinks={task.gitLinks ?? []}
-        repositories={repositories}
-        canManageGit={canManageGit}
-        canSyncGit={canSyncGit}
-      />
-
       {showUatPending ? (
         <section className="flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--mark-deploy)]/40 bg-[var(--mark-deploy)]/10 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -1186,20 +1252,48 @@ export function TaskDetailClient({
             <Button
               type="button"
               disabled={pending}
-              onClick={() => {
+              onClick={async () => {
                 const parsed = Number.parseInt(devEffortMinutes, 10);
                 const effort =
                   Number.isFinite(parsed) && parsed > 0
                     ? parsed
                     : (task.effortMinutes ?? 30);
-                void postJson(
-                  `/api/tasks/${task.id}/send-to-qa`,
-                  { effortMinutes: effort },
-                  isBugBackToOwner
-                    ? "toasts.taskSentToBugOwner"
-                    : "toasts.qaTaskCreatedUnassigned",
-                  "Failed to send task to QA",
-                );
+                setPending(true);
+                setError(null);
+                const res = await fetch(`/api/tasks/${task.id}/send-to-qa`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ effortMinutes: effort }),
+                });
+                const data = await res.json().catch(() => ({}));
+                setPending(false);
+                if (!res.ok) {
+                  setError(
+                    mapApiError(
+                      typeof data.error === "string"
+                        ? data.error
+                        : "Failed to send task to QA",
+                      t,
+                    ),
+                  );
+                  return;
+                }
+                if (data.reusedQaTask && data.qaTask?.code) {
+                  toast.success(
+                    t("toasts.qaTaskAddedToExisting", {
+                      code: data.qaTask.code,
+                    }),
+                  );
+                } else {
+                  toast.success(
+                    t(
+                      isBugBackToOwner
+                        ? "toasts.taskSentToBugOwner"
+                        : "toasts.qaTaskCreatedUnassigned",
+                    ),
+                  );
+                }
+                router.refresh();
               }}
               className="shrink-0"
             >
@@ -1269,6 +1363,108 @@ export function TaskDetailClient({
         </form>
       ) : null}
 
+      {task.kind === "QA" && checkItems.length > 0 ? (
+        <section className="max-w-3xl rounded-[var(--radius-panel)] border border-[var(--border)]">
+          <div className="border-b border-[var(--border)] px-4 py-3">
+            <h2 className="text-sm font-semibold">
+              {t("tasks.qaCheckListTitle")} ({checkItems.length})
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--muted)]">
+              {t("tasks.qaCheckListHint")}
+            </p>
+          </div>
+          <ul className="divide-y divide-[var(--border)]">
+            {checkItems.map((item) => {
+              const statusLabel =
+                item.status === "PASSED"
+                  ? t("tasks.qaCheckStatusPassed")
+                  : item.status === "FAILED"
+                    ? t("tasks.qaCheckStatusFailed")
+                    : item.status === "EVALUATING"
+                      ? t("tasks.qaCheckStatusEvaluating")
+                      : t("tasks.qaCheckStatusPending");
+              const statusClass =
+                item.status === "PASSED"
+                  ? "text-[var(--mark-resolved)]"
+                  : item.status === "FAILED"
+                    ? "text-[var(--danger)]"
+                    : item.status === "EVALUATING"
+                      ? "text-[var(--mark-ready)]"
+                      : "text-[var(--muted)]";
+              const isItemUnresolved =
+                item.status === "PENDING" || item.status === "EVALUATING";
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <HoverPrefetchLink
+                        href={`/tasks/${item.devTask.id}`}
+                        className="font-mono text-xs font-medium text-[var(--primary)] hover:underline"
+                      >
+                        {item.devTask.code}
+                      </HoverPrefetchLink>
+                      <span className="truncate text-[13px] font-medium text-[var(--ink)]">
+                        {item.devTask.title}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-medium",
+                          statusClass,
+                        )}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+                    {item.devTask.owner ? (
+                      <p className="text-xs text-[var(--muted)]">
+                        {item.devTask.owner.name}
+                      </p>
+                    ) : null}
+                    {item.note ? (
+                      <p className="whitespace-pre-wrap text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
+                        {item.note}
+                      </p>
+                    ) : null}
+                  </div>
+                  {showResult && isMultiCheckQa && isItemUnresolved ? (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={pending || missingQaTestCases}
+                        onClick={() => {
+                          if (!qaNote.trim()) {
+                            setError(t("tasks.qaFailNoteRequired"));
+                            return;
+                          }
+                          setError(null);
+                          setQaTargetDevTaskId(item.devTaskId);
+                          setQaFailConfirmOpen(true);
+                        }}
+                      >
+                        {t("tasks.resendToDev")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={pending || missingQaTestCases}
+                        onClick={() => void onQaResult("pass", item.devTaskId)}
+                      >
+                        {t("tasks.qaPass")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {showResult ? (
         <section className={formCardClassName("max-w-3xl")}>
           <FormCardHeader
@@ -1318,30 +1514,41 @@ export function TaskDetailClient({
                 {t("tasks.createBugFromTest")}
               </HoverPrefetchLink>
             ) : null}
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={pending || missingQaTestCases}
-              onClick={() => {
-                if (!qaNote.trim()) {
-                  setError(t("tasks.qaFailNoteRequired"));
-                  return;
-                }
-                setError(null);
-                setQaFailConfirmOpen(true);
-              }}
-            >
-              {task.kind === "QA"
-                ? t("tasks.resendToDev")
-                : t("tasks.qaFail")}
-            </Button>
-            <Button
-              type="button"
-              disabled={pending || missingQaTestCases}
-              onClick={() => void onQaResult("pass")}
-            >
-              {t("tasks.qaPass")}
-            </Button>
+            {!isMultiCheckQa ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={pending || missingQaTestCases}
+                  onClick={() => {
+                    if (!qaNote.trim()) {
+                      setError(t("tasks.qaFailNoteRequired"));
+                      return;
+                    }
+                    setError(null);
+                    setQaTargetDevTaskId(
+                      unresolvedCheckItems[0]?.devTaskId ?? null,
+                    );
+                    setQaFailConfirmOpen(true);
+                  }}
+                >
+                  {task.kind === "QA"
+                    ? t("tasks.resendToDev")
+                    : t("tasks.qaFail")}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={pending || missingQaTestCases}
+                  onClick={() => void onQaResult("pass")}
+                >
+                  {t("tasks.qaPass")}
+                </Button>
+              </>
+            ) : (
+              <span className="text-xs text-[var(--muted)]">
+                {t("tasks.selectTaskToReview")}
+              </span>
+            )}
           </FormCardFooter>
           <ConfirmDialog
             open={qaFailConfirmOpen}
@@ -1351,7 +1558,10 @@ export function TaskDetailClient({
             cancelLabel={t("common.cancel")}
             danger
             pending={pending}
-            onOpenChange={setQaFailConfirmOpen}
+            onOpenChange={(open) => {
+              setQaFailConfirmOpen(open);
+              if (!open) setQaTargetDevTaskId(null);
+            }}
             onConfirm={() => void onQaResult("fail")}
           />
         </section>
@@ -1374,6 +1584,21 @@ export function TaskDetailClient({
           </FormCardFooter>
         </section>
       ) : null}
+
+      <TaskGitPanel
+        taskId={task.id}
+        taskCode={task.code}
+        taskTitle={task.title}
+        backlogCode={task.backlogItem.code}
+        backlogTitle={task.backlogItem.title}
+        backlogKind={task.backlogItem.kind}
+        initialLinks={task.gitLinks ?? []}
+        repositories={repositories}
+        canManageGit={canManageGit}
+        canSyncGit={canSyncGit}
+      />
+
+      <TaskGivenInfo task={task} />
 
       <section className="rounded-[var(--radius-panel)] border border-[var(--border)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
@@ -1665,7 +1890,7 @@ export function TaskDetailClient({
         </section>
       ) : null}
 
-      {chatSlot}
+      {chatSlot ? <div>{chatSlot}</div> : null}
           </>
         }
       />

@@ -98,6 +98,13 @@ enum TaskKind {
   PM
 }
 
+enum QaCheckStatus {
+  PENDING
+  EVALUATING
+  PASSED
+  FAILED
+}
+
 enum TaskWorkLogAction {
   DEV_HANDOFF
   DEV_COMPLETE
@@ -234,6 +241,7 @@ model User {
   funcReqsRequested    FunctionalRequirement[] @relation("FuncReqRequestBy")
   funcReqsRecorded     FunctionalRequirement[] @relation("FuncReqRecordBy")
   tasksOwned           Task[]        @relation("TaskOwner")
+  qaChecksReviewed     QaCheckItem[] @relation("QaCheckReviewer")
   taskWorkLogs         TaskWorkLog[]
   projectMemberships   ProjectMember[]
   taskGitLinksCreated  TaskGitLink[]
@@ -783,6 +791,8 @@ model Task {
   owner         User?          @relation("TaskOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   sourceTask    Task?          @relation("TaskFollowUp", fields: [sourceTaskId], references: [id], onDelete: SetNull)
   followUpTasks Task[]         @relation("TaskFollowUp")
+  qaCheckItems  QaCheckItem[]  @relation("QaCheckList")
+  qaCheckTargets QaCheckItem[] @relation("QaCheckTarget")
   release       Release?       @relation(fields: [releaseId], references: [id], onDelete: SetNull)
   testCases     TestCase[]
   notifications Notification[]
@@ -800,6 +810,26 @@ model Task {
   @@index([sourceTaskId])
   @@index([status])
   @@index([releaseId])
+}
+
+model QaCheckItem {
+  id           String        @id @default(cuid())
+  qaTaskId     String
+  devTaskId    String
+  status       QaCheckStatus @default(PENDING)
+  note         String        @default("")
+  reviewedAt   DateTime?
+  reviewedById String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  qaTask     Task  @relation("QaCheckList", fields: [qaTaskId], references: [id], onDelete: Cascade)
+  devTask    Task  @relation("QaCheckTarget", fields: [devTaskId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("QaCheckReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([qaTaskId, devTaskId])
+  @@index([qaTaskId, status])
+  @@index([devTaskId])
 }
 
 model TaskWorkLog {

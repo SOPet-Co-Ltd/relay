@@ -389,4 +389,142 @@ describe("TaskDetailClient deploy pending -> ready to SIT flow", () => {
     });
     expect(refreshMock).toHaveBeenCalled();
   });
+
+  it("renders batched QA tasks to check and passes targetDevTaskId individually", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const permissions: IamPermission[] = ["tasks.view", "tasks.qa_review"];
+    renderWithLocale(
+      <TaskDetailClient
+        task={makeTask({
+          id: "qa_1",
+          code: "S40-T03",
+          kind: "QA",
+          status: "EVALUATING",
+          ownerId: "qa_1",
+          effortMinutes: 30,
+          testCases: [
+            {
+              id: "tc_1",
+              code: "TC-1",
+              title: "Smoke test",
+              suite: "smoke",
+              status: "PASS",
+              taskId: "qa_1",
+              backlogItemId: "bi_1",
+              issueId: null,
+            },
+          ],
+          qaCheckItems: [
+            {
+              id: "chk_1",
+              devTaskId: "dev_task_1",
+              status: "EVALUATING",
+              note: "",
+              reviewedAt: null,
+              reviewedById: null,
+              devTask: {
+                id: "dev_task_1",
+                code: "S40-T01",
+                kind: "DEV",
+                status: "EVALUATING",
+                title: "Build API",
+                ownerId: "dev_1",
+                owner: {
+                  id: "dev_1",
+                  name: "Dev One",
+                  username: "dev1",
+                  role: "DEVELOPER",
+                },
+              },
+            },
+            {
+              id: "chk_2",
+              devTaskId: "dev_task_2",
+              status: "EVALUATING",
+              note: "",
+              reviewedAt: null,
+              reviewedById: null,
+              devTask: {
+                id: "dev_task_2",
+                code: "S40-T02",
+                kind: "DEV",
+                status: "EVALUATING",
+                title: "Build UI",
+                ownerId: "dev_2",
+                owner: {
+                  id: "dev_2",
+                  name: "Dev Two",
+                  username: "dev2",
+                  role: "DEVELOPER",
+                },
+              },
+            },
+          ],
+        })}
+        userId="qa_1"
+        userRole="QA"
+        permissions={permissions}
+      />,
+    );
+
+    expect(screen.getByText(/Tasks to check \(2\)/)).toBeTruthy();
+    expect(screen.getByText("Build API")).toBeTruthy();
+    expect(screen.getByText("Build UI")).toBeTruthy();
+
+    const passButtons = screen.getAllByRole("button", { name: "Pass" });
+    expect(passButtons.length).toBe(2);
+    fireEvent.click(passButtons[1]);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/tasks/qa_1/qa-result",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            result: "pass",
+            qaEffortMinutes: 30,
+            targetDevTaskId: "dev_task_2",
+          }),
+        }),
+      );
+    });
+  });
+
+  it("clearly separates Task details from collapsible parent backlog spec", () => {
+    renderWithLocale(
+      <TaskDetailClient
+        task={makeTask({
+          backlogItem: {
+            id: "bi_42",
+            kind: "PBI",
+            code: "PBI-42",
+            title: "Parent checkout spec",
+            severity: null,
+            storyPoints: 5,
+            description: "Detailed parent requirement body",
+          },
+        })}
+        userId="dev_1"
+        userRole="DEVELOPER"
+        permissions={["tasks.view"]}
+      />,
+    );
+
+    expect(screen.getByText("Task details")).toBeTruthy();
+    const specLinks = screen.getAllByRole("link", { name: "Open backlog spec" });
+    expect(specLinks[0].getAttribute("href")).toBe("/backlog/bi_42");
+
+    const toggle = screen.getByRole("button", { name: /Given information/i });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Detailed parent requirement body")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Detailed parent requirement body")).toBeTruthy();
+  });
 });

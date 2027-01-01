@@ -637,6 +637,7 @@ const th: Messages = {
     pbiCreatedToast: "สร้าง PBI ใต้ FR แล้ว",
   },
   backlog: {
+    detailsTitle: "รายละเอียดแบ็กล็อก",
     specNotes: "รายละเอียดสเปก",
     filterFr: "FR",
     filterPhase: "Phase",
@@ -962,6 +963,14 @@ const th: Messages = {
     forTask: "สำหรับ {code}",
     sourceTaskLabel: "จากงาน",
     followUpTasksLabel: "งาน QA",
+    qaCheckListTitle: "งานที่ต้องตรวจ",
+    qaCheckListHint:
+      "ตรวจแต่ละงานแยกกันได้ เมื่อรับงานนี้แล้ว งาน Ready to SIT ใหม่จะสร้างงาน QA แยกต่างหาก",
+    qaCheckStatusPending: "รอตรวจ",
+    qaCheckStatusEvaluating: "กำลังตรวจ",
+    qaCheckStatusPassed: "ผ่าน",
+    qaCheckStatusFailed: "ไม่ผ่าน",
+    selectTaskToReview: "เลือกงานที่ต้องการบันทึกผล",
     createQaTaskTitle: "ส่งต่อให้ QA",
     createQaTaskHint:
       "สร้างงาน QA แบบยังไม่มอบหมายสำหรับ PBI นี้โดยผูกกับงานของคุณ ไม่ต้องมี Test Case เพื่อส่งต่อ",
@@ -1013,6 +1022,10 @@ const th: Messages = {
     givenInfoTitle: "ข้อมูลที่ได้รับ",
     givenInfoHint:
       "ความต้องการและข้อมูลรับเรื่องก่อนสร้างงานนี้ (อ่านอย่างเดียว)",
+    detailsTitle: "รายละเอียดงาน",
+    openBacklogSpec: "เปิดสเปกแบ็กล็อก",
+    showBacklogSpec: "แสดงสเปก",
+    hideBacklogSpec: "ซ่อนสเปก",
     qaFailedNoteTitle: "หมายเหตุจาก QA",
     handoffOnTaskPage:
       "ส่งให้ QA ที่หน้างานเพื่อบันทึกเวลาทำงานของนักพัฒนาในที่เดียว",
@@ -2101,6 +2114,10 @@ const th: Messages = {
       "งานต้องอยู่ในสถานะพร้อมทดสอบ (SIT) ก่อนที่ QA จะรับงานได้",
     relatedTaskNotReadyToSit:
       "งานที่เกี่ยวข้องต้องอยู่ในสถานะพร้อมทดสอบ (SIT) ก่อนที่ QA จะรับงานได้",
+    qaTargetNotInTask: "งานที่เลือกไม่ได้อยู่ในรายการของงาน QA นี้",
+    qaTargetAlreadyReviewed: "งานนี้ได้รับการตรวจไปแล้ว",
+    qaTargetRequired: "กรุณาเลือกงานที่ต้องการบันทึกผล QA",
+    qaBatchAllReviewed: "งานทั้งหมดในชุด QA นี้ได้รับการตรวจครบแล้ว",
     onlyActorsCreateTask: "เฉพาะ QA นักพัฒนา PM และผู้ดูแลที่สร้างงานได้",
     failedToCreateTask: "สร้างงานนี้ไม่ได้",
     failedToCompleteTask: "ทำเครื่องหมายว่างานเสร็จไม่ได้",
@@ -2226,6 +2243,8 @@ const th: Messages = {
     sprintItemsAssigned: "เพิ่มเข้าสปรินต์แล้ว",
     sprintItemsRemoved: "นำออกจากสปรินต์แล้ว",
     taskPulled: "สร้างงานแล้ว",
+    openTaskPrompt: "ต้องการไปที่หน้างานนี้ไหม?",
+    openTask: "เปิดงาน",
     tasksCreated: "สร้าง {count} งานแล้ว",
     taskCompleted: "ส่งงานให้ QA แล้ว",
     taskMarkedDeployPending: "ย้ายไปสถานะรอดีพลอยแล้ว",
@@ -2237,6 +2256,7 @@ const th: Messages = {
     taskReleased: "คืนงานแล้ว",
     taskAssigned: "มอบหมายงานแล้ว",
     qaTaskCreatedUnassigned: "สร้างงาน QA แบบยังไม่มอบหมายแล้ว",
+    qaTaskAddedToExisting: "เพิ่มเข้าในงาน QA ที่มีอยู่แล้ว {code}",
     taskSentToBugOwner: "ส่งกลับให้เจ้าของบั๊กแล้ว",
     taskResentToDev: "ส่งกลับให้นักพัฒนาแล้ว",
     taskQaFailed: "QA ไม่ผ่าน ส่งกลับให้นักพัฒนาแล้ว",

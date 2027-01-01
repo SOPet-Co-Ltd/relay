@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { ScopeBadge } from "@/components/scope-badge";
 import { SeverityBadge } from "@/components/severity-badge";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
@@ -29,19 +30,53 @@ function FieldBlock({
 
 export function TaskGivenInfo({ task }: { task: TaskDetail }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   const item = task.backlogItem;
   const ticket = task.sourceTicket;
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
-      <div>
-        <h2 className="text-sm font-semibold text-[var(--ink)]">
-          {t("tasks.givenInfoTitle")}
-        </h2>
-        <p className="mt-0.5 text-xs text-[var(--muted)]">
-          {t("tasks.givenInfoHint")}
-        </p>
-      </div>
+    <section className="max-w-3xl rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)]">
+      <h2 className="m-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-panel)] px-4 py-3 text-left transition-colors hover:bg-[var(--hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+        >
+          <span className="flex min-w-0 items-start gap-2">
+            {open ? (
+              <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" aria-hidden="true" />
+            )}
+            <span className="block min-w-0">
+              <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+                <span>{t("tasks.givenInfoTitle")}</span>
+                <span className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--panel)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)]">
+                  {item.code}
+                </span>
+              </span>
+              <span className="mt-0.5 block text-xs font-normal text-[var(--muted)] [overflow-wrap:anywhere]">
+                {t("tasks.givenInfoHint")}
+              </span>
+            </span>
+          </span>
+          <span className="shrink-0 text-[12px] font-medium text-[var(--primary)]">
+            {open ? t("tasks.hideBacklogSpec") : t("tasks.showBacklogSpec")}
+          </span>
+        </button>
+      </h2>
+
+      {open ? (
+        <div className="space-y-4 border-t border-[var(--border)] px-4 py-4">
+          <div className="flex justify-end">
+            <HoverPrefetchLink
+              href={`/backlog/${item.id}`}
+              className="text-[12px] font-medium text-[var(--primary)] hover:underline"
+            >
+              {t("tasks.openBacklogSpec")}
+            </HoverPrefetchLink>
+          </div>
 
       {item.description?.trim() ? (
         <FieldBlock label={t("backlog.fieldDescription")}>
@@ -143,6 +178,8 @@ export function TaskGivenInfo({ task }: { task: TaskDetail }) {
             </FieldBlock>
           ) : null}
           <TicketIntakeReadonly ticket={ticket as TicketDetail} />
+        </div>
+      ) : null}
         </div>
       ) : null}
     </section>

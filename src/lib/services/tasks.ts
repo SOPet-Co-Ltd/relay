@@ -63,11 +63,13 @@ import {
   assertCanClaimQaTask,
   assertQaHasTestCases,
   assertTaskNotLockedForDev,
+  deriveQaTaskStatusFromChecks,
   QaLoopError,
   assertCanHandoffToQa,
   assertCanRecordQaResult,
   completedAtForQaResult,
   resolveDevTaskTargetId,
+  resolveQaCheckTarget,
   type QaResult,
 } from "@/lib/qa-loop";
 import {
@@ -161,6 +163,24 @@ const taskInclude = {
   followUpTasks: {
     select: relatedTaskSelect,
     orderBy: { createdAt: "desc" as const },
+  },
+  qaCheckItems: {
+    orderBy: { createdAt: "asc" as const },
+    select: {
+      id: true,
+      devTaskId: true,
+      status: true,
+      note: true,
+      reviewedAt: true,
+      reviewedById: true,
+      reviewedBy: { select: userSelect },
+      devTask: { select: relatedTaskSelect },
+    },
+  },
+  qaCheckTargets: {
+    select: {
+      qaTask: { select: relatedTaskSelect },
+    },
   },
   backlogItem: { select: backlogSelect },
   sprint: {
@@ -287,6 +307,17 @@ function serializeTask<
     qaEffortHours:
       task.qaEffort != null ? effortMinutesToHours(task.qaEffort) : null,
   };
+  if ("qaCheckItems" in withDates && Array.isArray(withDates.qaCheckItems)) {
+    Object.assign(withDates, {
+      qaCheckItems: withDates.qaCheckItems.map((item) => ({
+        ...item,
+        reviewedAt:
+          item.reviewedAt instanceof Date
+            ? item.reviewedAt.toISOString()
+            : (item.reviewedAt ?? null),
+      })),
+    });
+  }
   if ("gitLinks" in withDates && Array.isArray(withDates.gitLinks)) {
     Object.assign(withDates, {
       gitLinks: withDates.gitLinks.map((link) => ({
@@ -1417,6 +1448,21 @@ export async function updateTask(
     }
   }
 
+  const isReleasingEvaluatingQa =
+    wantsOwnerChange &&
+    nextOwnerId === null &&
+    existing.kind === "QA" &&
+    existing.status === "EVALUATING";
+  const releasedDevTaskIds = isReleasingEvaluatingQa
+    ? existing.qaCheckItems.length > 0
+      ? existing.qaCheckItems
+          .filter((item) => item.status === "EVALUATING")
+          .map((item) => item.devTaskId)
+      : existing.sourceTaskId
+        ? [existing.sourceTaskId]
+        : []
+    : [];
+
   const baseData = {
     ...(input.title !== undefined ? { title: input.title } : {}),
     ...(input.description !== undefined
@@ -1427,6 +1473,7 @@ export async function updateTask(
       : {}),
     ...(wantsDates ? { startDate, endDate } : {}),
     ...(wantsOwnerChange ? { ownerId: nextOwnerId } : {}),
+    ...(isReleasingEvaluatingQa ? { status: "IN_QA" as TaskStatus } : {}),
   };
 
   const task =
@@ -1456,6 +1503,22 @@ export async function updateTask(
               "You do not have permission to edit this effort",
               403,
             );
+          }
+
+          if (isReleasingEvaluatingQa) {
+            await tx.qaCheckItem.updateMany({
+              where: { qaTaskId: existing.id, status: "EVALUATING" },
+              data: { status: "PENDING" },
+            });
+            if (releasedDevTaskIds.length > 0) {
+              await tx.task.updateMany({
+                where: {
+                  id: { in: releasedDevTaskIds },
+                  status: "EVALUATING",
+                },
+                data: { status: "IN_QA" },
+              });
+            }
           }
 
           if (targetLog) {
@@ -1504,11 +1567,36 @@ export async function updateTask(
             include: taskInclude,
           });
         })
-      : await prisma.task.update({
-          where: { id },
-          data: baseData,
-          include: taskInclude,
-        });
+      : isReleasingEvaluatingQa
+        ? await prisma.$transaction(async (tx) => {
+            await tx.qaCheckItem.updateMany({
+              where: { qaTaskId: existing.id, status: "EVALUATING" },
+              data: { status: "PENDING" },
+            });
+            if (releasedDevTaskIds.length > 0) {
+              await tx.task.updateMany({
+                where: {
+                  id: { in: releasedDevTaskIds },
+                  status: "EVALUATING",
+                },
+                data: { status: "IN_QA" },
+              });
+            }
+            return tx.task.update({
+              where: { id },
+              data: baseData,
+              include: taskInclude,
+            });
+          })
+        : await prisma.task.update({
+            where: { id },
+            data: baseData,
+            include: taskInclude,
+          });
+
+  for (const devId of releasedDevTaskIds) {
+    revalidatePath(`/tasks/${devId}`);
+  }
 
   let summary = `Updated task for ${task.backlogItem.code}`;
   if (wantsOwnerChange && !hasOtherFieldUpdates && !wantsEffortChange) {
@@ -1857,6 +1945,7 @@ export async function recordTaskQaResult(
     qaEffortHours?: number;
     qaEffortMinutes?: number;
     note?: string;
+    targetDevTaskId?: string;
   },
 ) {
   const existing = await getTaskRow(id);
@@ -1891,28 +1980,113 @@ export async function recordTaskQaResult(
       wrapPull(error);
     }
   }
+  const hasCheckItems =
+    existing.kind === "QA" && existing.qaCheckItems.length > 0;
+  let targetDevTaskId: string | null = existing.sourceTaskId;
+  let targetDevCode: string | null = existing.sourceTask?.code ?? null;
+  let targetDevOwnerId: string | null = existing.sourceTask?.ownerId ?? null;
+  if (existing.kind === "QA") {
+    try {
+      targetDevTaskId = resolveQaCheckTarget({
+        targetDevTaskId: input.targetDevTaskId,
+        checkItems: existing.qaCheckItems.map((item) => ({
+          devTaskId: item.devTaskId,
+          status: item.status,
+        })),
+        fallbackSourceTaskId: existing.sourceTaskId,
+      });
+    } catch (error) {
+      wrapPull(error);
+    }
+    if (hasCheckItems && targetDevTaskId) {
+      const matched = existing.qaCheckItems.find(
+        (item) => item.devTaskId === targetDevTaskId,
+      );
+      targetDevCode = matched?.devTask.code ?? targetDevCode;
+      targetDevOwnerId = matched?.devTask.ownerId ?? targetDevOwnerId;
+    }
+  }
+
   const now = new Date();
   const today = bangkokTodayDate(now);
+  const lockedDevTaskIds: string[] = [];
   const task = await prisma.$transaction(async (tx) => {
+    let qaNextStatus: TaskStatus = nextStatus;
+    let nextQaEffort = qaEffort;
+    if (hasCheckItems && targetDevTaskId) {
+      await tx.qaCheckItem.update({
+        where: {
+          qaTaskId_devTaskId: {
+            qaTaskId: existing.id,
+            devTaskId: targetDevTaskId,
+          },
+        },
+        data: {
+          status: input.result === "pass" ? "PASSED" : "FAILED",
+          note: input.note?.trim() ?? "",
+          reviewedAt: now,
+          reviewedById: user.id,
+        },
+      });
+      const updatedStatuses = existing.qaCheckItems.map((item) =>
+        item.devTaskId === targetDevTaskId
+          ? input.result === "pass"
+            ? "PASSED"
+            : "FAILED"
+          : item.status,
+      );
+      const derived = deriveQaTaskStatusFromChecks(updatedStatuses);
+      qaNextStatus = derived ?? "EVALUATING";
+      nextQaEffort = (existing.qaEffort ?? 0) + qaEffort;
+      if (qaNextStatus === "EVALUATING") {
+        const remainingPendingIds = existing.qaCheckItems
+          .filter(
+            (item) =>
+              item.devTaskId !== targetDevTaskId && item.status === "PENDING",
+          )
+          .map((item) => item.devTaskId);
+        if (remainingPendingIds.length > 0) {
+          await tx.qaCheckItem.updateMany({
+            where: {
+              qaTaskId: existing.id,
+              devTaskId: { in: remainingPendingIds },
+              status: "PENDING",
+            },
+            data: { status: "EVALUATING" },
+          });
+          await tx.task.updateMany({
+            where: {
+              id: { in: remainingPendingIds },
+              status: "IN_QA",
+            },
+            data: { status: "EVALUATING" },
+          });
+          lockedDevTaskIds.push(...remainingPendingIds);
+        }
+      }
+    }
     const updated = await tx.task.update({
       where: { id },
       data: {
-        status: nextStatus,
-        qaEffort,
-        effort: qaEffort,
+        status: qaNextStatus,
+        qaEffort: nextQaEffort,
+        effort: nextQaEffort,
         ...(existing.ownerId == null ? { ownerId: user.id } : {}),
-        endDate: input.result === "pass" ? today : existing.endDate,
-        completedAt: completedAtForQaResult(input.result, now),
+        endDate: qaNextStatus === "DONE" ? today : existing.endDate,
+        completedAt:
+          qaNextStatus === "DONE" || qaNextStatus === "FAILED_QA"
+            ? completedAtForStatus(qaNextStatus, now)
+            : null,
       },
       include: taskInclude,
     });
     if (existing.kind === "QA") {
-      if (existing.sourceTaskId) {
+      if (targetDevTaskId) {
         await tx.task.update({
-          where: { id: existing.sourceTaskId },
+          where: { id: targetDevTaskId },
           data: {
             status: nextStatus,
-            endDate: input.result === "pass" ? today : existing.endDate,
+            ...(input.result === "pass" ? { endDate: today } : {}),
             completedAt: completedAtForQaResult(input.result, now),
           },
         });
@@ -1925,19 +2099,26 @@ export async function recordTaskQaResult(
     }
     return updated;
   });
-  if (existing.kind === "QA" && existing.sourceTaskId) {
-    revalidatePath(`/tasks/${existing.sourceTaskId}`);
+  if (existing.kind === "QA" && targetDevTaskId) {
+    revalidatePath(`/tasks/${targetDevTaskId}`);
+  }
+  for (const devId of lockedDevTaskIds) {
+    revalidatePath(`/tasks/${devId}`);
   }
 
   const noteSuffix = input.note?.trim() ? `: ${input.note.trim()}` : "";
+  const targetPrefix =
+    hasCheckItems && existing.qaCheckItems.length > 1 && targetDevCode
+      ? `[${targetDevCode}] `
+      : "";
   const notifyIds = new Set<string>();
   if (existing.ownerId && existing.ownerId !== user.id) {
     notifyIds.add(existing.ownerId);
   }
   if (input.result === "fail") {
-    if (existing.sourceTask?.ownerId && existing.sourceTask.ownerId !== user.id) {
-      notifyIds.add(existing.sourceTask.ownerId);
-    } else {
+    if (targetDevOwnerId && targetDevOwnerId !== user.id) {
+      notifyIds.add(targetDevOwnerId);
+    } else if (!hasCheckItems) {
       const developerTasks = await prisma.task.findMany({
         where: {
           backlogItemId: existing.backlogItemId,
@@ -1958,8 +2139,8 @@ export async function recordTaskQaResult(
       title: input.result === "pass" ? "QA passed" : "QA failed",
       body:
         input.result === "pass"
-          ? `QA passed “${task.backlogItem.code}”${noteSuffix}`
-          : `QA failed “${task.backlogItem.code}” — return to development${noteSuffix}`,
+          ? `QA passed “${task.backlogItem.code}” ${targetPrefix}${noteSuffix}`.trim()
+          : `QA failed “${task.backlogItem.code}” ${targetPrefix}— return to development${noteSuffix}`,
     });
   }
 
@@ -1972,7 +2153,7 @@ export async function recordTaskQaResult(
     role: access.effectiveRole,
     action: input.result === "pass" ? "QA_PASS" : "QA_FAIL",
     effortMinutes: qaEffort,
-    note: input.note,
+    note: `${targetPrefix}${input.note?.trim() ?? ""}`.trim() || undefined,
   });
 
   await recordActivity({
@@ -1982,8 +2163,8 @@ export async function recordTaskQaResult(
     targetId: task.id,
     summary:
       input.result === "pass"
-        ? `Passed QA on ${task.backlogItem.code} (${qaEffort} min)`
-        : `Failed QA on ${task.backlogItem.code} (${qaEffort} min)${noteSuffix}`,
+        ? `Passed QA on ${task.backlogItem.code} ${targetPrefix}(${qaEffort} min)`
+        : `Failed QA on ${task.backlogItem.code} ${targetPrefix}(${qaEffort} min)${noteSuffix}`,
   });
   revalidateTaskCaches(existing.projectId, existing.sprintId, task.id);
   revalidatePath(`/backlog/${existing.backlogItemId}`);
@@ -2142,6 +2323,56 @@ export async function sendTaskToQa(
       },
       include: taskInclude,
     });
+    if (!isBugFromQa) {
+      const waitingQa = await tx.task.findFirst({
+        where: {
+          backlogItemId: existing.backlogItemId,
+          sprintId: existing.sprintId,
+          kind: "QA",
+          status: "IN_QA",
+          ownerId: null,
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, code: true },
+      });
+      if (waitingQa) {
+        const stillOpen = await tx.task.updateMany({
+          where: {
+            id: waitingQa.id,
+            status: "IN_QA",
+            ownerId: null,
+          },
+          data: { updatedAt: new Date() },
+        });
+        if (stillOpen.count === 1) {
+          await tx.qaCheckItem.upsert({
+            where: {
+              qaTaskId_devTaskId: {
+                qaTaskId: waitingQa.id,
+                devTaskId: existing.id,
+              },
+            },
+            create: {
+              qaTaskId: waitingQa.id,
+              devTaskId: existing.id,
+              status: "PENDING",
+              note: input.note?.trim() ?? "",
+            },
+            update: {
+              status: "PENDING",
+              note: input.note?.trim() ?? "",
+              reviewedAt: null,
+              reviewedById: null,
+            },
+          });
+          const qaTask = await tx.task.findUniqueOrThrow({
+            where: { id: waitingQa.id },
+            include: taskInclude,
+          });
+          return { updatedDev, qaTask, reusedQaTask: true };
+        }
+      }
+    }
     const qaCode = await allocateTaskCode(
       tx,
       existing.sprintId,
@@ -2152,7 +2383,7 @@ export async function sendTaskToQa(
       : `QA ${backlogMeta.code} (${existing.code})`;
     const inheritedReleaseId =
       backlogMeta.release?.status === "PLANNED" ? backlogMeta.release.id : null;
-    const qaTask = await tx.task.create({
+    const createdQa = await tx.task.create({
       data: {
         code: qaCode,
         backlogItemId: existing.backlogItemId,
@@ -2170,9 +2401,21 @@ export async function sendTaskToQa(
         endDate: null,
         completedAt: null,
       },
+      select: { id: true },
+    });
+    await tx.qaCheckItem.create({
+      data: {
+        qaTaskId: createdQa.id,
+        devTaskId: existing.id,
+        status: "PENDING",
+        note: input.note?.trim() ?? "",
+      },
+    });
+    const qaTask = await tx.task.findUniqueOrThrow({
+      where: { id: createdQa.id },
       include: taskInclude,
     });
-    return { updatedDev, qaTask };
+    return { updatedDev, qaTask, reusedQaTask: false };
   });
 
   if (qaOwnerId && qaOwnerId !== user.id) {
@@ -2194,7 +2437,9 @@ export async function sendTaskToQa(
         taskId: result.qaTask.id,
         type: "ISSUE_STATUS_CHANGED",
         title: "Task ready for QA",
-        body: `${user.name} sent ${existing.code} (“${backlogMeta.code}”) to QA`,
+        body: result.reusedQaTask
+          ? `${user.name} added ${existing.code} to waiting QA task ${result.qaTask.code} (“${backlogMeta.code}”)`
+          : `${user.name} sent ${existing.code} (“${backlogMeta.code}”) to QA`,
       });
     }
   }
@@ -2220,7 +2465,9 @@ export async function sendTaskToQa(
     targetId: existing.id,
     summary: isBugFromQa
       ? `Sent ${existing.code} back to bug owner ${backlogMeta.createdBy?.name ?? ""} as ${result.qaTask.code}`
-      : `Created unassigned QA task ${result.qaTask.code} from ${existing.code}`,
+      : result.reusedQaTask
+        ? `Added ${existing.code} to waiting QA task ${result.qaTask.code}`
+        : `Created unassigned QA task ${result.qaTask.code} from ${existing.code}`,
   });
 
   revalidateTaskCaches(existing.projectId, existing.sprintId, existing.id);
@@ -2230,6 +2477,7 @@ export async function sendTaskToQa(
   return {
     task: serializeTask(result.updatedDev),
     qaTask: serializeTask(result.qaTask),
+    reusedQaTask: result.reusedQaTask,
   };
 }
 
@@ -2249,12 +2497,25 @@ export async function claimTask(user: SessionUser, id: string) {
       assertCanClaimQaTask({
         taskStatus: existing.status,
         sourceTaskStatus: existing.sourceTask?.status ?? null,
+        checkItemDevStatuses:
+          existing.qaCheckItems.length > 0
+            ? existing.qaCheckItems.map((item) => item.devTask.status)
+            : undefined,
       });
     } catch (error) {
       wrapPull(error);
     }
   }
   const shouldMoveToEvaluating = existing.kind === "QA";
+  const hasCheckItems =
+    shouldMoveToEvaluating && existing.qaCheckItems.length > 0;
+  const linkedDevTasks = hasCheckItems
+    ? existing.qaCheckItems.map((item) => item.devTask)
+    : existing.sourceTask
+      ? [existing.sourceTask]
+      : [];
+  const linkedDevTaskIds = linkedDevTasks.map((t) => t.id);
+
   const task = await prisma.$transaction(async (tx) => {
     const claimed = await tx.task.updateMany({
       where: {
@@ -2275,19 +2536,33 @@ export async function claimTask(user: SessionUser, id: string) {
         409,
       );
     }
-    if (shouldMoveToEvaluating && existing.sourceTaskId) {
-      const locked = await tx.task.updateMany({
-        where: {
-          id: existing.sourceTaskId,
-          status: "IN_QA",
-        },
-        data: { status: "EVALUATING" },
-      });
-      if (locked.count === 0) {
-        throw new ServiceError(
-          "Related task must be in Ready to SIT before QA can claim it",
-          409,
-        );
+    if (shouldMoveToEvaluating && linkedDevTaskIds.length > 0) {
+      if (hasCheckItems) {
+        await tx.qaCheckItem.updateMany({
+          where: { qaTaskId: existing.id, status: "PENDING" },
+          data: { status: "EVALUATING" },
+        });
+        await tx.task.updateMany({
+          where: {
+            id: { in: linkedDevTaskIds },
+            status: "IN_QA",
+          },
+          data: { status: "EVALUATING" },
+        });
+      } else {
+        const locked = await tx.task.updateMany({
+          where: {
+            id: linkedDevTaskIds[0],
+            status: "IN_QA",
+          },
+          data: { status: "EVALUATING" },
+        });
+        if (locked.count === 0) {
+          throw new ServiceError(
+            "Related task must be in Ready to SIT before QA can claim it",
+            409,
+          );
+        }
       }
     }
     return tx.task.findUniqueOrThrow({
@@ -2295,18 +2570,20 @@ export async function claimTask(user: SessionUser, id: string) {
       include: taskInclude,
     });
   });
-  if (
-    shouldMoveToEvaluating &&
-    existing.sourceTask?.ownerId &&
-    existing.sourceTask.ownerId !== user.id
-  ) {
-    await createNotification({
-      userId: existing.sourceTask.ownerId,
-      taskId: existing.sourceTask.id,
-      type: "ISSUE_STATUS_CHANGED",
-      title: "QA started evaluating",
-      body: `${user.name} claimed ${task.code} — ${existing.sourceTask.code} is now evaluating and locked`,
-    });
+  if (shouldMoveToEvaluating && linkedDevTasks.length > 0) {
+    const notifiedOwners = new Set<string>();
+    for (const dev of linkedDevTasks) {
+      if (dev.ownerId && dev.ownerId !== user.id && !notifiedOwners.has(dev.ownerId)) {
+        notifiedOwners.add(dev.ownerId);
+        await createNotification({
+          userId: dev.ownerId,
+          taskId: dev.id,
+          type: "ISSUE_STATUS_CHANGED",
+          title: "QA started evaluating",
+          body: `${user.name} claimed ${task.code} — ${dev.code} is now evaluating and locked`,
+        });
+      }
+    }
   }
   await recordActivity({
     actorId: user.id,
@@ -2318,8 +2595,8 @@ export async function claimTask(user: SessionUser, id: string) {
       : `Claimed ${task.code}`,
   });
   revalidateTaskCaches(existing.projectId, existing.sprintId, task.id);
-  if (shouldMoveToEvaluating && existing.sourceTaskId) {
-    revalidatePath(`/tasks/${existing.sourceTaskId}`);
+  for (const devId of linkedDevTaskIds) {
+    revalidatePath(`/tasks/${devId}`);
   }
   revalidatePath(`/backlog/${existing.backlogItemId}`);
   return serializeTask(task);
@@ -2332,7 +2609,7 @@ export async function claimTask(user: SessionUser, id: string) {
 export async function resendTaskToDeveloper(
   user: SessionUser,
   id: string,
-  input: { qaEffortMinutes: number; note: string },
+  input: { qaEffortMinutes: number; note: string; targetDevTaskId?: string },
 ) {
   const existing = await getTaskRow(id);
   const access = await getProjectAccess(user, existing.projectId);
@@ -2365,7 +2642,22 @@ export async function resendTaskToDeveloper(
     throw new ServiceError("Add a note explaining what failed", 400);
   }
 
-  const fallbackDev = existing.sourceTaskId
+  const hasCheckItems = existing.qaCheckItems.length > 0;
+  let resolvedTargetId: string | null = existing.sourceTaskId;
+  try {
+    resolvedTargetId = resolveQaCheckTarget({
+      targetDevTaskId: input.targetDevTaskId,
+      checkItems: existing.qaCheckItems.map((item) => ({
+        devTaskId: item.devTaskId,
+        status: item.status,
+      })),
+      fallbackSourceTaskId: existing.sourceTaskId,
+    });
+  } catch (error) {
+    wrapPull(error);
+  }
+
+  const fallbackDev = resolvedTargetId
     ? null
     : await prisma.task.findFirst({
         where: {
@@ -2376,20 +2668,74 @@ export async function resendTaskToDeveloper(
         select: { id: true, ownerId: true, code: true },
       });
   const targetDevTaskId = resolveDevTaskTargetId(
-    existing.sourceTaskId,
+    resolvedTargetId,
     fallbackDev?.id,
   );
 
   const now = new Date();
+  const lockedDevTaskIds: string[] = [];
   const { qaTask, devTask } = await prisma.$transaction(async (tx) => {
+    let qaFinalStatus: TaskStatus = nextQaStatus;
+    let nextQaEffort = qaEffort;
+    if (hasCheckItems && targetDevTaskId) {
+      await tx.qaCheckItem.update({
+        where: {
+          qaTaskId_devTaskId: {
+            qaTaskId: existing.id,
+            devTaskId: targetDevTaskId,
+          },
+        },
+        data: {
+          status: "FAILED",
+          note,
+          reviewedAt: now,
+          reviewedById: user.id,
+        },
+      });
+      const updatedStatuses = existing.qaCheckItems.map((item) =>
+        item.devTaskId === targetDevTaskId ? "FAILED" : item.status,
+      );
+      const derived = deriveQaTaskStatusFromChecks(updatedStatuses);
+      qaFinalStatus = derived ?? "EVALUATING";
+      nextQaEffort = (existing.qaEffort ?? 0) + qaEffort;
+      if (qaFinalStatus === "EVALUATING") {
+        const remainingPendingIds = existing.qaCheckItems
+          .filter(
+            (item) =>
+              item.devTaskId !== targetDevTaskId && item.status === "PENDING",
+          )
+          .map((item) => item.devTaskId);
+        if (remainingPendingIds.length > 0) {
+          await tx.qaCheckItem.updateMany({
+            where: {
+              qaTaskId: existing.id,
+              devTaskId: { in: remainingPendingIds },
+              status: "PENDING",
+            },
+            data: { status: "EVALUATING" },
+          });
+          await tx.task.updateMany({
+            where: {
+              id: { in: remainingPendingIds },
+              status: "IN_QA",
+            },
+            data: { status: "EVALUATING" },
+          });
+          lockedDevTaskIds.push(...remainingPendingIds);
+        }
+      }
+    }
     const updatedQa = await tx.task.update({
       where: { id: existing.id },
       data: {
-        status: nextQaStatus,
-        qaEffort,
-        effort: qaEffort,
+        status: qaFinalStatus,
+        qaEffort: nextQaEffort,
+        effort: nextQaEffort,
         ...(existing.ownerId == null ? { ownerId: user.id } : {}),
-        completedAt: completedAtForQaResult("fail", now),
+        completedAt:
+          qaFinalStatus === "FAILED_QA" || qaFinalStatus === "DONE"
+            ? completedAtForStatus(qaFinalStatus, now)
+            : null,
       },
       include: taskInclude,
     });
@@ -2406,6 +2752,14 @@ export async function resendTaskToDeveloper(
     await syncBacklogItemStatusAfterQa(tx, existing.backlogItemId, "fail");
     return { qaTask: updatedQa, devTask: failedDev };
   });
+  for (const devId of lockedDevTaskIds) {
+    revalidatePath(`/tasks/${devId}`);
+  }
+
+  const targetPrefix =
+    hasCheckItems && existing.qaCheckItems.length > 1 && devTask?.code
+      ? `[${devTask.code}] `
+      : "";
 
   if (devTask?.ownerId && devTask.ownerId !== user.id) {
     await createNotification({
@@ -2426,7 +2780,7 @@ export async function resendTaskToDeveloper(
     role: access.effectiveRole,
     action: "QA_RESEND_TO_DEV",
     effortMinutes: qaEffort,
-    note,
+    note: `${targetPrefix}${note}`,
   });
 
   await recordActivity({
@@ -2434,7 +2788,7 @@ export async function resendTaskToDeveloper(
     action: "task.qa_result",
     targetType: "task",
     targetId: existing.id,
-    summary: `Failed QA on ${existing.backlogItem.code} (${qaEffort} min): ${note}`,
+    summary: `Failed QA on ${existing.backlogItem.code} ${targetPrefix}(${qaEffort} min): ${note}`,
   });
 
   revalidateTaskCaches(existing.projectId, existing.sprintId, existing.id);

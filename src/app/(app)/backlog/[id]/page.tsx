@@ -95,7 +95,7 @@ async function BacklogItemContent({
       userRole={access.effectiveRole}
       permissions={access.permissions}
       chatSlot={
-        <Suspense fallback={<ChatLoading />}>
+        <Suspense key="backlog-chat" fallback={<ChatLoading />}>
           <BacklogChatSection
             itemId={item.id}
             userId={user.id}

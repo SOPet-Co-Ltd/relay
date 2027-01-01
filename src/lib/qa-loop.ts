@@ -92,16 +92,29 @@ export function assertTaskNotLockedForDev(input: {
 
 /**
  * QA may only claim a QA task after it reaches Ready to SIT (IN_QA) —
- * never while the paired DEV task is still in TODO, IN_PROGRESS, or DEPLOY_UAT_PENDING.
+ * never while the paired DEV task (or any batched DEV task) is still in
+ * TODO, IN_PROGRESS, or DEPLOY_UAT_PENDING.
  */
 export function assertCanClaimQaTask(input: {
   taskStatus: TaskStatus;
   sourceTaskStatus?: TaskStatus | null;
+  checkItemDevStatuses?: readonly TaskStatus[];
 }): void {
   if (input.taskStatus !== "IN_QA") {
     throw new QaLoopError(
       "Task must be in Ready to SIT before QA can claim it",
     );
+  }
+  if (
+    input.checkItemDevStatuses != null &&
+    input.checkItemDevStatuses.length > 0
+  ) {
+    if (input.checkItemDevStatuses.some((status) => status !== "IN_QA")) {
+      throw new QaLoopError(
+        "Related task must be in Ready to SIT before QA can claim it",
+      );
+    }
+    return;
   }
   if (
     input.sourceTaskStatus != null &&
@@ -231,4 +244,84 @@ export function normalizeTestCaseWorkLinks(
     backlogItemId = taskBacklogItemId;
   }
   return { issueId, taskId, backlogItemId };
+}
+
+export type QaCheckStatus = "PENDING" | "EVALUATING" | "PASSED" | "FAILED";
+
+/**
+ * Only an unassigned QA task still waiting in Ready to SIT (IN_QA) accepts
+ * additional DEV/PM tasks into its batch. Once claimed (ownerId != null or
+ * status moves to EVALUATING/DONE/FAILED_QA), a new QA task is created instead.
+ */
+export function isQaTaskBatchable(input: {
+  kind: string;
+  status: string;
+  ownerId: string | null;
+}): boolean {
+  return (
+    input.kind === "QA" && input.status === "IN_QA" && input.ownerId === null
+  );
+}
+
+/**
+ * Derive the parent QA task's status from its individual checklist statuses.
+ * Returns null when any item is still unresolved so the QA task stays EVALUATING.
+ */
+export function deriveQaTaskStatusFromChecks(
+  statuses: readonly QaCheckStatus[],
+): TaskStatus | null {
+  if (statuses.length === 0) return null;
+  if (statuses.some((s) => s === "PENDING" || s === "EVALUATING")) {
+    return null;
+  }
+  if (statuses.some((s) => s === "FAILED")) {
+    return "FAILED_QA";
+  }
+  return "DONE";
+}
+
+/**
+ * Resolve which DEV task a QA pass/fail result applies to on a QA task.
+ * - If `targetDevTaskId` is given, validate it belongs to the check list (or legacy sourceTaskId)
+ *   and is not already decided.
+ * - If omitted and only 1 unresolved item exists (or legacy sourceTaskId), select it automatically.
+ * - If omitted and multiple unresolved items exist, require explicit selection.
+ */
+export function resolveQaCheckTarget(input: {
+  targetDevTaskId?: string | null;
+  checkItems: ReadonlyArray<{ devTaskId: string; status: QaCheckStatus }>;
+  fallbackSourceTaskId?: string | null;
+}): string | null {
+  const { targetDevTaskId, checkItems, fallbackSourceTaskId } = input;
+  if (checkItems.length === 0) {
+    if (targetDevTaskId) {
+      if (fallbackSourceTaskId && targetDevTaskId !== fallbackSourceTaskId) {
+        throw new QaLoopError("Selected task is not part of this QA task");
+      }
+      return targetDevTaskId;
+    }
+    return fallbackSourceTaskId ?? null;
+  }
+
+  if (targetDevTaskId) {
+    const match = checkItems.find((item) => item.devTaskId === targetDevTaskId);
+    if (!match) {
+      throw new QaLoopError("Selected task is not part of this QA task");
+    }
+    if (match.status === "PASSED" || match.status === "FAILED") {
+      throw new QaLoopError("This task has already been reviewed");
+    }
+    return match.devTaskId;
+  }
+
+  const unresolved = checkItems.filter(
+    (item) => item.status === "PENDING" || item.status === "EVALUATING",
+  );
+  if (unresolved.length === 1) {
+    return unresolved[0].devTaskId;
+  }
+  if (unresolved.length > 1) {
+    throw new QaLoopError("Select a specific task to record QA result");
+  }
+  throw new QaLoopError("All tasks in this QA batch have already been reviewed");
 }

@@ -525,7 +525,7 @@ export function BacklogDetailClient({
 
       <DetailLayout
         sidebar={
-          <DetailCard title={t("common.details")}>
+          <DetailCard title={t("backlog.detailsTitle")}>
             <DetailRow label={t("backlog.colKind")}>
               {item.kind === "PBI"
                 ? t("backlog.filterPbi")
@@ -1882,7 +1882,7 @@ export function BacklogDetailClient({
         </section>
       ) : null}
 
-      {chatSlot}
+      {chatSlot ? <div>{chatSlot}</div> : null}
 
       <section className="space-y-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] p-5">
         <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">

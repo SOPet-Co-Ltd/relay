@@ -82,6 +82,17 @@ export type TaskGitLinkView = {
   };
 };
 
+export type QaCheckItemView = {
+  id: string;
+  devTaskId: string;
+  status: "PENDING" | "EVALUATING" | "PASSED" | "FAILED";
+  note: string;
+  reviewedAt: string | null;
+  reviewedById: string | null;
+  reviewedBy?: { id: string; name: string; username: string; role: string } | null;
+  devTask: TaskRelatedRef;
+};
+
 export type BoardTask = {
   id: string;
   code: string;
@@ -94,6 +105,8 @@ export type BoardTask = {
   sourceTaskId?: string | null;
   sourceTask?: TaskRelatedRef | null;
   followUpTasks?: TaskRelatedRef[];
+  qaCheckItems?: QaCheckItemView[];
+  qaCheckTargets?: Array<{ qaTask: TaskRelatedRef }>;
   description: string;
   relatedLinks: string[];
   status: TaskStatus;

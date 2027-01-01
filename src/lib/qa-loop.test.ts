@@ -12,7 +12,9 @@ import {
   assertQaHasTestCases,
   assertTaskNotLockedForDev,
   completedAtForQaResult,
+  deriveQaTaskStatusFromChecks,
   isQaResult,
+  isQaTaskBatchable,
   isTaskLockedForDev,
   normalizeTestCaseWorkLinks,
   workLinksFromBacklogOption,
@@ -20,6 +22,7 @@ import {
   qaResultStatus,
   reopenAfterQaFail,
   resolveDevTaskTargetId,
+  resolveQaCheckTarget,
 } from "./qa-loop";
 import {
   PullTaskError,
@@ -393,6 +396,115 @@ describe("Ready to SIT claim gate and EVALUATING lock", () => {
         sprintState: "ACTIVE",
       }),
       "FAILED_QA",
+    );
+  });
+});
+
+describe("batched QA check helpers", () => {
+  it("allows batching only into unclaimed QA tasks in IN_QA", () => {
+    assert.equal(
+      isQaTaskBatchable({ kind: "QA", status: "IN_QA", ownerId: null }),
+      true,
+    );
+    assert.equal(
+      isQaTaskBatchable({ kind: "QA", status: "IN_QA", ownerId: "qa-1" }),
+      false,
+    );
+    assert.equal(
+      isQaTaskBatchable({ kind: "QA", status: "EVALUATING", ownerId: "qa-1" }),
+      false,
+    );
+    assert.equal(
+      isQaTaskBatchable({ kind: "QA", status: "EVALUATING", ownerId: null }),
+      false,
+    );
+    assert.equal(
+      isQaTaskBatchable({ kind: "DEV", status: "IN_QA", ownerId: null }),
+      false,
+    );
+  });
+
+  it("derives parent QA task status only after all check items are decided", () => {
+    assert.equal(deriveQaTaskStatusFromChecks([]), null);
+    assert.equal(deriveQaTaskStatusFromChecks(["PENDING"]), null);
+    assert.equal(deriveQaTaskStatusFromChecks(["PASSED", "EVALUATING"]), null);
+    assert.equal(deriveQaTaskStatusFromChecks(["FAILED", "PENDING"]), null);
+    assert.equal(deriveQaTaskStatusFromChecks(["PASSED", "PASSED"]), "DONE");
+    assert.equal(
+      deriveQaTaskStatusFromChecks(["PASSED", "FAILED"]),
+      "FAILED_QA",
+    );
+  });
+
+  it("resolves target DEV task safely for single, multi, and legacy check lists", () => {
+    assert.equal(
+      resolveQaCheckTarget({
+        checkItems: [],
+        fallbackSourceTaskId: "dev-legacy",
+      }),
+      "dev-legacy",
+    );
+    assert.equal(
+      resolveQaCheckTarget({
+        checkItems: [{ devTaskId: "dev-1", status: "EVALUATING" }],
+      }),
+      "dev-1",
+    );
+    assert.equal(
+      resolveQaCheckTarget({
+        targetDevTaskId: "dev-2",
+        checkItems: [
+          { devTaskId: "dev-1", status: "EVALUATING" },
+          { devTaskId: "dev-2", status: "EVALUATING" },
+        ],
+      }),
+      "dev-2",
+    );
+    assert.throws(
+      () =>
+        resolveQaCheckTarget({
+          checkItems: [
+            { devTaskId: "dev-1", status: "EVALUATING" },
+            { devTaskId: "dev-2", status: "EVALUATING" },
+          ],
+        }),
+      /Select a specific task/,
+    );
+    assert.throws(
+      () =>
+        resolveQaCheckTarget({
+          targetDevTaskId: "dev-1",
+          checkItems: [
+            { devTaskId: "dev-1", status: "PASSED" },
+            { devTaskId: "dev-2", status: "EVALUATING" },
+          ],
+        }),
+      /already been reviewed/,
+    );
+    assert.throws(
+      () =>
+        resolveQaCheckTarget({
+          targetDevTaskId: "dev-unknown",
+          checkItems: [{ devTaskId: "dev-1", status: "EVALUATING" }],
+        }),
+      /not part of this QA task/,
+    );
+  });
+
+  it("blocks claiming a QA batch unless every check item dev task is in IN_QA", () => {
+    assert.doesNotThrow(() =>
+      assertCanClaimQaTask({
+        taskStatus: "IN_QA",
+        checkItemDevStatuses: ["IN_QA", "IN_QA"],
+      }),
+    );
+    assert.throws(
+      () =>
+        assertCanClaimQaTask({
+          taskStatus: "IN_QA",
+          checkItemDevStatuses: ["IN_QA", "IN_PROGRESS"],
+        }),
+      /Related task must be in Ready to SIT/,
     );
   });
 });

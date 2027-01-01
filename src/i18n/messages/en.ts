@@ -636,6 +636,7 @@ const en = {
     pbiCreatedToast: "PBI created under FR",
   },
   backlog: {
+    detailsTitle: "Backlog details",
     specNotes: "Spec details",
     filterFr: "FR",
     filterPhase: "Phase",
@@ -965,6 +966,14 @@ const en = {
     forTask: "for {code}",
     sourceTaskLabel: "From task",
     followUpTasksLabel: "QA tasks",
+    qaCheckListTitle: "Tasks to check",
+    qaCheckListHint:
+      "Review each task individually. Once claimed, new Ready to SIT tasks create a separate QA task.",
+    qaCheckStatusPending: "Pending",
+    qaCheckStatusEvaluating: "Checking",
+    qaCheckStatusPassed: "Passed",
+    qaCheckStatusFailed: "Failed",
+    selectTaskToReview: "Select a task to review",
     createQaTaskTitle: "Hand off to QA",
     createQaTaskHint:
       "Creates an unassigned QA task for this PBI linked to your task. No test case is required to hand off.",
@@ -1017,6 +1026,10 @@ const en = {
     givenInfoTitle: "Given information",
     givenInfoHint:
       "Requirements and intake collected before this task (read-only).",
+    detailsTitle: "Task details",
+    openBacklogSpec: "Open backlog spec",
+    showBacklogSpec: "Show spec",
+    hideBacklogSpec: "Hide spec",
     qaFailedNoteTitle: "Note from QA",
     handoffOnTaskPage:
       "Hand off on the task page so developer effort is recorded in one place.",
@@ -2125,6 +2138,11 @@ const en = {
       "Task must be in Ready to SIT before QA can claim it",
     relatedTaskNotReadyToSit:
       "Related task must be in Ready to SIT before QA can claim it",
+    qaTargetNotInTask: "Selected task is not part of this QA task",
+    qaTargetAlreadyReviewed: "This task has already been reviewed",
+    qaTargetRequired: "Select a specific task to record QA result",
+    qaBatchAllReviewed:
+      "All tasks in this QA batch have already been reviewed",
     onlyActorsCreateTask:
       "Only QA, developers, PM, and admins can create tasks",
     failedToCreateTask: "Could not create this task",
@@ -2257,6 +2275,8 @@ const en = {
     sprintItemsAssigned: "Added to sprint",
     sprintItemsRemoved: "Removed from sprint",
     taskPulled: "Task created",
+    openTaskPrompt: "Go to the task page?",
+    openTask: "Open task",
     tasksCreated: "Created {count} tasks",
     taskReopened: "Task reopened",
     taskCompleted: "Task sent to QA",
@@ -2268,6 +2288,7 @@ const en = {
     taskReleased: "Task released",
     taskAssigned: "Task assigned",
     qaTaskCreatedUnassigned: "Unassigned QA task created",
+    qaTaskAddedToExisting: "Added to existing QA task {code}",
     taskSentToBugOwner: "Sent back to bug owner",
     taskResentToDev: "Resent to developer",
     taskQaFailed: "QA failed. Returned to the developer",

@@ -383,6 +383,7 @@ export function registerExecutionTools(server: McpServer) {
           qaEffortHours: z.number().positive().max(168).optional(),
           qaEffortMinutes: z.number().int().positive().max(10_080).optional(),
           note: z.string().max(4000).optional(),
+          targetDevTaskId: z.string().trim().min(1).optional(),
         })
         .refine(
           (value) =>

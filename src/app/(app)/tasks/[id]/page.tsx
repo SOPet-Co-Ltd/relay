@@ -77,7 +77,7 @@ async function TaskContent({ params }: { params: Promise<{ id: string }> }) {
       repositories={repositories}
       releases={releases}
       chatSlot={
-        <Suspense fallback={<ChatLoading />}>
+        <Suspense key="task-chat" fallback={<ChatLoading />}>
           <TaskChatSection
             taskId={task.id}
             userId={user.id}
