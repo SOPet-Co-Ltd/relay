@@ -114,6 +114,16 @@ enum TaskWorkLogAction {
   LOG_EFFORT
 }
 
+enum PersonalEffortCategory {
+  RESEARCH
+  DEPLOYMENT
+  MEETING
+  REVIEW
+  SUPPORT
+  ADMIN
+  OTHER
+}
+
 enum ReleaseStatus {
   PLANNED
   SHIPPED
@@ -243,6 +253,7 @@ model User {
   tasksOwned           Task[]        @relation("TaskOwner")
   qaChecksReviewed     QaCheckItem[] @relation("QaCheckReviewer")
   taskWorkLogs         TaskWorkLog[]
+  personalEffortLogs   PersonalEffortLog[]
   projectMemberships   ProjectMember[]
   taskGitLinksCreated  TaskGitLink[]
   pushSubscriptions    PushSubscription[]
@@ -467,6 +478,7 @@ model Workspace {
   projects          Project[]
   githubConnections GitHubConnection[]
   iamRoles          IamRole[]
+  personalEffortLogs PersonalEffortLog[]
 }
 
 model IamRole {
@@ -516,6 +528,7 @@ model Project {
   sprints      Sprint[]
   tasks        Task[]
   taskWorkLogs TaskWorkLog[]
+  personalEffortLogs PersonalEffortLog[]
   releases     Release[]
   members      ProjectMember[]
   repositories ProjectRepository[]
@@ -857,6 +870,29 @@ model TaskWorkLog {
   @@index([projectId, createdAt])
   @@index([actorId, createdAt])
   @@index([createdAt])
+}
+
+model PersonalEffortLog {
+  id            String                 @id @default(cuid())
+  workspaceId   String
+  userId        String
+  projectId     String?
+  title         String
+  category      PersonalEffortCategory @default(OTHER)
+  effortMinutes Int
+  workedOn      DateTime               @db.Date
+  note          String                 @default("")
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, workedOn])
+  @@index([userId, workedOn])
+  @@index([projectId, workedOn])
+  @@index([workspaceId, userId, workedOn])
 }
 
 model Release {

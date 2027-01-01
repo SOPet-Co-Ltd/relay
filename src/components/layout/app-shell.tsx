@@ -671,7 +671,7 @@ export function AppShell({
       if (link.href === "/dashboard") return hasInAny("reports.dashboard_view");
       if (link.href === "/report") return hasInAny("reports.qa_view");
       if (link.href === "/progress") return hasInAny("progress.view");
-      if (link.href === "/work-log") return hasInAny("work_log.view");
+      if (link.href === "/work-log") return true;
       return false;
     });
     const settingsLink = links.filter((link) => link.href === "/settings");
