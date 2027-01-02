@@ -241,4 +241,31 @@ describe("PersonalEffortDialog", () => {
       note: "",
     });
   });
+
+  it("keeps linked completed task visible and project locked when editing", () => {
+    const linkedCompletedEntry: PersonalEffortRow = {
+      ...sampleEntry,
+      taskId: "task_done_99",
+      taskCode: "SOP-99",
+      taskTitle: "Archived release task",
+      taskStatus: "DONE",
+    };
+
+    renderWithLocale(
+      <PersonalEffortDialog
+        open
+        onOpenChange={vi.fn()}
+        entry={linkedCompletedEntry}
+        defaultDate="2027-01-01"
+        projects={projects}
+        tasks={sampleTasks}
+        onSaved={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText(/Related task/).textContent).toContain(
+      "SOP-99 · Archived release task",
+    );
+    expect(screen.getByLabelText(/Project/).hasAttribute("disabled")).toBe(true);
+  });
 });

@@ -1632,15 +1632,15 @@ export function PlanningWorkspaceClient({
                 {/* Legend */}
                 <div className="flex flex-wrap items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[11px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-4 rounded-[2px] bg-[var(--primary)]" />
+                    <span className="h-2.5 w-4 rounded-[var(--radius-chip)] bg-[var(--primary)]" />
                     {t("phases.legendPlanned")}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-4 rounded-[2px] bg-[var(--muted)] opacity-55" />
+                    <span className="h-2.5 w-4 rounded-[var(--radius-chip)] bg-[var(--muted)] opacity-55" />
                     {t("phases.legendSprint")}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-4 rounded-[2px] bg-[var(--danger)]" />
+                    <span className="h-2.5 w-4 rounded-[var(--radius-chip)] bg-[var(--danger)]" />
                     {t("phases.legendOverrun")}
                   </span>
                   {todayLeftPct !== null ? (

@@ -436,7 +436,7 @@ export function IssuesListClient({
             "text-xs",
             issue.dueDate
               ? overdue
-                ? "font-medium text-rose-600"
+                ? "font-medium text-[var(--danger)]"
                 : "text-[var(--ink)]"
               : "text-[var(--muted)]",
           )}

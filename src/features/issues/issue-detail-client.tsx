@@ -615,7 +615,7 @@ export function IssueDetailClient({
                             className={cn(
                               "text-xs font-medium",
                               dueOverdue
-                                ? "text-rose-600"
+                                ? "text-[var(--danger)]"
                                 : "text-[var(--muted)]",
                             )}
                           >

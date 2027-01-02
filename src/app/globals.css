@@ -21,7 +21,7 @@
   --accent-hover: #e5e7eb;
   --danger: #c4354a;
   --danger-soft: #fdecee;
-  --success: #1f8a4c;
+  --success: #1b7d45;
   --success-soft: #e8f6ee;
   --focus: #1d4ed8;
   --sidebar: #f6f7f9;
@@ -61,7 +61,7 @@
   --mark-deploy: #b86e09;
   --mark-ready: #1d4ed8;
   --mark-sent: #8a6a10;
-  --mark-resolved: #1f8a4c;
+  --mark-resolved: #1b7d45;
   --mark-closed: #64748b;
   --mark-reopened: #c4354a;
   --mark-blocker: #c4354a;

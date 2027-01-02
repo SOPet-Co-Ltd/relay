@@ -244,13 +244,27 @@ export async function getWorkLogReport(
       ? { projectId: filters.projectId }
       : {};
 
-  const personalWhere = {
-    workspaceId: filterOptions.workspaceId,
-    ...(!canViewTeam
-      ? { userId: currentUserId }
+  const personalVisibilityFilter = !canViewTeam
+    ? { userId: currentUserId }
+    : allowedProjectIds !== null
+      ? {
+          AND: [
+            ...(filters.actorId ? [{ userId: filters.actorId }] : []),
+            {
+              OR: [
+                { userId: currentUserId },
+                { projectId: { in: allowedProjectIds } },
+              ],
+            },
+          ],
+        }
       : filters.actorId
         ? { userId: filters.actorId }
-        : {}),
+        : {};
+
+  const personalWhere = {
+    workspaceId: filterOptions.workspaceId,
+    ...personalVisibilityFilter,
     ...personalProjectFilter,
     ...(categoryFilter ? { category: categoryFilter } : {}),
     ...(roleFilter ? { user: { role: roleFilter } } : {}),

@@ -235,23 +235,23 @@ export function buildAssigneeLanes<
 }
 
 export const STATUS_BAR_COLORS: Record<string, string> = {
-  OPEN: "#87909e",
-  IN_PROGRESS: "#4f46c8",
-  DEPLOY_PENDING: "#fdab3d",
-  READY_TO_SHIP: "#579bfc",
-  SENT_BACK_TO_QA: "#f5c542",
-  RESOLVED: "#2ecd6f",
+  OPEN: "#667085",
+  IN_PROGRESS: "#1d4ed8",
+  DEPLOY_PENDING: "#9a5b07",
+  READY_TO_SHIP: "#1d4ed8",
+  SENT_BACK_TO_QA: "#8a6a10",
+  RESOLVED: "#1b7d45",
   CLOSED: "#64748b",
-  REOPENED: "#e8384f",
-  TODO: "#87909e",
-  DEPLOY_UAT_PENDING: "#fdab3d",
-  IN_QA: "#fdab3d",
-  EVALUATING: "#579bfc",
-  FAILED_QA: "#e8384f",
-  DONE: "#2ecd6f",
+  REOPENED: "#c4354a",
+  TODO: "#667085",
+  DEPLOY_UAT_PENDING: "#9a5b07",
+  IN_QA: "#9a5b07",
+  EVALUATING: "#1d4ed8",
+  FAILED_QA: "#c4354a",
+  DONE: "#1b7d45",
   CANCELLED: "#64748b",
 };
 
 export function statusBarColor(status: string): string {
-  return STATUS_BAR_COLORS[status] ?? "#87909e";
+  return STATUS_BAR_COLORS[status] ?? "#667085";
 }

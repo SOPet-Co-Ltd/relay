@@ -7,7 +7,7 @@ import {
 import { prisma } from "@/lib/db";
 import type { SessionUser } from "@/lib/permissions";
 import { ServiceError } from "@/lib/services/errors";
-import { userHasPermissionInAnyProject } from "@/lib/services/projects";
+import { listProjectIdsWithPermission } from "@/lib/services/projects";
 import {
   PERSONAL_EFFORT_CATEGORIES,
   type PersonalEffortCategory,
@@ -263,6 +263,23 @@ export async function updatePersonalEffort(
       nextProjectId,
     );
     nextProjectId = resolved.projectId;
+  } else if (
+    nextTaskId === undefined &&
+    existing.taskId &&
+    nextProjectId !== undefined
+  ) {
+    if (nextProjectId === null) {
+      throw new ServiceError(
+        "Cannot clear project while the effort is linked to a task",
+        400,
+      );
+    }
+    await resolveLinkedTaskProject(
+      user,
+      workspace.id,
+      existing.taskId,
+      nextProjectId,
+    );
   } else if (nextProjectId !== undefined && nextProjectId !== null) {
     await assertProjectAccess(user, workspace.id, nextProjectId);
   }
@@ -343,9 +360,14 @@ export async function listPersonalEfforts(
   canViewTeam: boolean;
 }> {
   const workspace = await fetchCurrentWorkspace();
+  const allowedProjectIds = await listProjectIdsWithPermission(
+    user,
+    "work_log.view",
+  );
   const canViewTeam =
     user.role === "ADMIN" ||
-    (await userHasPermissionInAnyProject(user, "work_log.view"));
+    allowedProjectIds === null ||
+    allowedProjectIds.length > 0;
 
   const page = Math.max(1, filters.page ?? 1);
   const skip = (page - 1) * PERSONAL_EFFORT_PAGE_SIZE;
@@ -362,13 +384,27 @@ export async function listPersonalEfforts(
       ? (filters.category as PersonalEffortCategory)
       : undefined;
 
-  const where = {
-    workspaceId: workspace.id,
-    ...(!canViewTeam
-      ? { userId: user.id }
+  const visibilityFilter = !canViewTeam
+    ? { userId: user.id }
+    : allowedProjectIds !== null
+      ? {
+          AND: [
+            ...(filters.actorId ? [{ userId: filters.actorId }] : []),
+            {
+              OR: [
+                { userId: user.id },
+                { projectId: { in: allowedProjectIds } },
+              ],
+            },
+          ],
+        }
       : filters.actorId
         ? { userId: filters.actorId }
-        : {}),
+        : {};
+
+  const where = {
+    workspaceId: workspace.id,
+    ...visibilityFilter,
     ...(filters.projectId === PERSONAL_EFFORT_NO_PROJECT
       ? { projectId: null }
       : filters.projectId

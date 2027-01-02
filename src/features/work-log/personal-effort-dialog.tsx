@@ -100,6 +100,20 @@ export function PersonalEffortDialog({
     taskId !== PERSONAL_EFFORT_NO_TASK
       ? tasks.find((task) => task.id === taskId)
       : undefined;
+  const fallbackEntryTask =
+    entry?.taskId &&
+    entry.taskCode &&
+    !tasks.some((task) => task.id === entry.taskId)
+      ? {
+          id: entry.taskId,
+          code: entry.taskCode,
+          title: entry.taskTitle ?? "",
+          projectId: entry.projectId,
+        }
+      : null;
+  const isLinkedTaskLocked = Boolean(
+    selectedTask || (fallbackEntryTask && taskId === fallbackEntryTask.id),
+  );
   const myTasks = tasks.filter((task) => task.isMine);
   const otherTasks = tasks.filter((task) => !task.isMine);
 
@@ -109,6 +123,12 @@ export function PersonalEffortDialog({
       const picked = tasks.find((task) => task.id === nextTaskId);
       if (picked) {
         setProjectId(picked.projectId);
+      } else if (
+        fallbackEntryTask &&
+        nextTaskId === fallbackEntryTask.id &&
+        fallbackEntryTask.projectId
+      ) {
+        setProjectId(fallbackEntryTask.projectId);
       }
     }
   }
@@ -270,7 +290,7 @@ export function PersonalEffortDialog({
             </div>
           </div>
 
-          {tasks.length > 0 ? (
+          {tasks.length > 0 || fallbackEntryTask ? (
             <div className="space-y-1.5">
               <Label htmlFor="pe-task">
                 {t("workLog.relatedTask")}{" "}
@@ -290,6 +310,14 @@ export function PersonalEffortDialog({
                   <SelectItem value={PERSONAL_EFFORT_NO_TASK}>
                     {t("workLog.noTask")}
                   </SelectItem>
+                  {fallbackEntryTask ? (
+                    <SelectItem value={fallbackEntryTask.id}>
+                      {fallbackEntryTask.code}
+                      {fallbackEntryTask.title
+                        ? ` · ${fallbackEntryTask.title}`
+                        : ""}
+                    </SelectItem>
+                  ) : null}
                   {myTasks.length > 0 ? (
                     <SelectGroup>
                       <SelectLabel>
@@ -329,7 +357,7 @@ export function PersonalEffortDialog({
             <Select
               value={projectId}
               onValueChange={setProjectId}
-              disabled={submitting || Boolean(selectedTask)}
+              disabled={submitting || isLinkedTaskLocked}
             >
               <SelectTrigger id="pe-project">
                 <SelectValue />
