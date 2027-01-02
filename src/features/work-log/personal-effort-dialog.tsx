@@ -16,7 +16,9 @@ import { NumberInput } from "@/components/ui/number-input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -24,11 +26,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError } from "@/i18n/labels";
 import type { PersonalEffortRow } from "@/lib/services/personal-efforts";
+import type { LinkableTaskOption } from "@/lib/services/work-logs";
 import {
   PERSONAL_EFFORT_CATEGORIES,
   type PersonalEffortCategory,
 } from "@/lib/validators";
-import { PERSONAL_EFFORT_NO_PROJECT } from "@/lib/work-log-report";
+import {
+  PERSONAL_EFFORT_NO_PROJECT,
+  PERSONAL_EFFORT_NO_TASK,
+} from "@/lib/work-log-report";
 
 const QUICK_DURATIONS = [
   { label: "15m", minutes: 15 },
@@ -43,6 +49,10 @@ type PersonalEffortDialogProps = {
   entry?: PersonalEffortRow | null;
   defaultDate: string;
   projects: Array<{ id: string; key: string; name: string }>;
+  tasks?: LinkableTaskOption[];
+  defaultTaskId?: string | null;
+  defaultProjectId?: string | null;
+  defaultTitle?: string;
   onSaved: () => void;
 };
 
@@ -52,12 +62,21 @@ export function PersonalEffortDialog({
   entry,
   defaultDate,
   projects,
+  tasks = [],
+  defaultTaskId = null,
+  defaultProjectId = null,
+  defaultTitle = "",
   onSaved,
 }: PersonalEffortDialogProps) {
   const t = useT();
   const isEdit = Boolean(entry);
 
-  const [title, setTitle] = useState(entry?.title ?? "");
+  const initialTaskId = entry?.taskId ?? defaultTaskId ?? null;
+  const matchedInitialTask = initialTaskId
+    ? tasks.find((task) => task.id === initialTaskId)
+    : undefined;
+
+  const [title, setTitle] = useState(entry?.title ?? defaultTitle);
   const [category, setCategory] = useState<PersonalEffortCategory>(
     entry?.category ?? "OTHER",
   );
@@ -65,11 +84,34 @@ export function PersonalEffortDialog({
     entry ? String(entry.effortMinutes) : "30",
   );
   const [workedOn, setWorkedOn] = useState(entry?.workedOn ?? defaultDate);
+  const [taskId, setTaskId] = useState<string>(
+    initialTaskId ?? PERSONAL_EFFORT_NO_TASK,
+  );
   const [projectId, setProjectId] = useState(
-    entry?.projectId ?? PERSONAL_EFFORT_NO_PROJECT,
+    entry?.projectId ??
+      matchedInitialTask?.projectId ??
+      defaultProjectId ??
+      PERSONAL_EFFORT_NO_PROJECT,
   );
   const [note, setNote] = useState(entry?.note ?? "");
   const [submitting, setSubmitting] = useState(false);
+
+  const selectedTask =
+    taskId !== PERSONAL_EFFORT_NO_TASK
+      ? tasks.find((task) => task.id === taskId)
+      : undefined;
+  const myTasks = tasks.filter((task) => task.isMine);
+  const otherTasks = tasks.filter((task) => !task.isMine);
+
+  function handleTaskChange(nextTaskId: string) {
+    setTaskId(nextTaskId);
+    if (nextTaskId !== PERSONAL_EFFORT_NO_TASK) {
+      const picked = tasks.find((task) => task.id === nextTaskId);
+      if (picked) {
+        setProjectId(picked.projectId);
+      }
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,6 +131,7 @@ export function PersonalEffortDialog({
       category,
       effortMinutes: minutes,
       workedOn: workedOn || defaultDate,
+      taskId: taskId === PERSONAL_EFFORT_NO_TASK ? null : taskId,
       projectId: projectId === PERSONAL_EFFORT_NO_PROJECT ? null : projectId,
       note: note.trim(),
     };
@@ -227,6 +270,55 @@ export function PersonalEffortDialog({
             </div>
           </div>
 
+          {tasks.length > 0 ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="pe-task">
+                {t("workLog.relatedTask")}{" "}
+                <span className="font-normal text-[var(--muted)]">
+                  ({t("common.optional")})
+                </span>
+              </Label>
+              <Select
+                value={taskId}
+                onValueChange={handleTaskChange}
+                disabled={submitting}
+              >
+                <SelectTrigger id="pe-task">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={PERSONAL_EFFORT_NO_TASK}>
+                    {t("workLog.noTask")}
+                  </SelectItem>
+                  {myTasks.length > 0 ? (
+                    <SelectGroup>
+                      <SelectLabel>
+                        {t("workLog.assignedToMeGroup")}
+                      </SelectLabel>
+                      {myTasks.map((task) => (
+                        <SelectItem key={task.id} value={task.id}>
+                          {task.code} · {task.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ) : null}
+                  {otherTasks.length > 0 ? (
+                    <SelectGroup>
+                      <SelectLabel>
+                        {t("workLog.otherIncompleteGroup")}
+                      </SelectLabel>
+                      {otherTasks.map((task) => (
+                        <SelectItem key={task.id} value={task.id}>
+                          {task.code} · {task.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+
           <div className="space-y-1.5">
             <Label htmlFor="pe-project">
               {t("tickets.project")}{" "}
@@ -237,7 +329,7 @@ export function PersonalEffortDialog({
             <Select
               value={projectId}
               onValueChange={setProjectId}
-              disabled={submitting}
+              disabled={submitting || Boolean(selectedTask)}
             >
               <SelectTrigger id="pe-project">
                 <SelectValue />

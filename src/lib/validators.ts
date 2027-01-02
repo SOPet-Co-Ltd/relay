@@ -708,6 +708,7 @@ export const personalEffortCreateSchema = z.object({
   effortMinutes: z.number().int().positive().max(10_080),
   workedOn: workedOnDateSchema.optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
+  taskId: z.string().trim().min(1).nullable().optional(),
   note: z.string().trim().max(4000).optional().default(""),
 });
 
@@ -718,6 +719,7 @@ export const personalEffortUpdateSchema = z
     effortMinutes: z.number().int().positive().max(10_080).optional(),
     workedOn: workedOnDateSchema.optional(),
     projectId: z.string().trim().min(1).nullable().optional(),
+    taskId: z.string().trim().min(1).nullable().optional(),
     note: z.string().trim().max(4000).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, {

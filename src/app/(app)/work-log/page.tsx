@@ -4,7 +4,10 @@ import { PageLoading } from "@/components/page-loading";
 import { WorkLogClient } from "@/features/work-log/work-log-client";
 import { bangkokTodayDate, calendarDateKey } from "@/lib/bangkok-calendar";
 import { listProjectIdsWithPermission } from "@/lib/services/projects";
-import { getWorkLogReport } from "@/lib/services/work-logs";
+import {
+  getMyWorkQueueTasks,
+  getWorkLogReport,
+} from "@/lib/services/work-logs";
 import type { AppRole } from "@/lib/types";
 
 type SearchParams = Promise<{
@@ -54,35 +57,38 @@ async function WorkLogContent({
   const userRole = user.role as AppRole;
   const todayBangkok = calendarDateKey(bangkokTodayDate());
 
-  const [report, editOwnProjectIds, editAnyProjectIds] = await Promise.all([
-    getWorkLogReport(
-      user.id,
-      {
-        from: from || undefined,
-        to: to || undefined,
-        projectId: projectId || undefined,
-        actorId: actorId || undefined,
-        role: roleFilter || undefined,
-        category: category || undefined,
-        page,
-        personalPage,
-      },
-      userRole,
-    ),
-    listProjectIdsWithPermission(
-      { id: user.id, role: userRole },
-      "tasks.edit_own_effort",
-    ),
-    listProjectIdsWithPermission(
-      { id: user.id, role: userRole },
-      "tasks.edit_any",
-    ),
-  ]);
+  const [report, workQueue, editOwnProjectIds, editAnyProjectIds] =
+    await Promise.all([
+      getWorkLogReport(
+        user.id,
+        {
+          from: from || undefined,
+          to: to || undefined,
+          projectId: projectId || undefined,
+          actorId: actorId || undefined,
+          role: roleFilter || undefined,
+          category: category || undefined,
+          page,
+          personalPage,
+        },
+        userRole,
+      ),
+      getMyWorkQueueTasks(user.id, userRole, projectId || undefined),
+      listProjectIdsWithPermission(
+        { id: user.id, role: userRole },
+        "tasks.edit_own_effort",
+      ),
+      listProjectIdsWithPermission(
+        { id: user.id, role: userRole },
+        "tasks.edit_any",
+      ),
+    ]);
 
   return (
     <WorkLogClient
       key={`${from}|${to}`}
       report={report}
+      workQueue={workQueue}
       currentUserId={user.id}
       currentUserRole={userRole}
       todayBangkok={todayBangkok}

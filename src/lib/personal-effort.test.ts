@@ -75,9 +75,28 @@ describe("personal effort validators", () => {
     );
   });
 
-  it("requires at least one field for update and allows clearing projectId", () => {
+  it("requires at least one field for update and allows clearing projectId or taskId", () => {
     assert.equal(personalEffortUpdateSchema.safeParse({}).success, false);
-    const parsed = personalEffortUpdateSchema.parse({ projectId: null });
+    const parsed = personalEffortUpdateSchema.parse({
+      projectId: null,
+      taskId: null,
+    });
     assert.equal(parsed.projectId, null);
+    assert.equal(parsed.taskId, null);
+  });
+
+  it("accepts optional taskId on create", () => {
+    const parsed = personalEffortCreateSchema.parse({
+      title: "Debug task issue",
+      effortMinutes: 30,
+      taskId: "task_1",
+    });
+    assert.equal(parsed.taskId, "task_1");
+    const unlinked = personalEffortCreateSchema.parse({
+      title: "Team sync",
+      effortMinutes: 15,
+      taskId: null,
+    });
+    assert.equal(unlinked.taskId, null);
   });
 });

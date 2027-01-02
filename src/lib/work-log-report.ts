@@ -8,6 +8,9 @@ import {
 /** Sentinel filter/form value for personal effort entries not linked to a project. */
 export const PERSONAL_EFFORT_NO_PROJECT = "__none__";
 
+/** Sentinel form value for personal effort entries not linked to a task. */
+export const PERSONAL_EFFORT_NO_TASK = "__none__";
+
 export type WorkLogAggRow = {
   actorId: string;
   actorName: string;

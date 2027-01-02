@@ -6,7 +6,16 @@ import {
   PERSONAL_EFFORT_NO_PROJECT,
   type PersonalEffortRow,
 } from "@/lib/services/personal-efforts";
-import { listProjectIdsWithPermission } from "@/lib/services/projects";
+import {
+  getProjectAccess,
+  listProjectIdsWithPermission,
+} from "@/lib/services/projects";
+import { canClaimTaskWithIam } from "@/lib/permissions";
+import {
+  ACTIVE_TASK_STATUSES,
+  taskStatusOptionsWithIam,
+  type TaskStatus,
+} from "@/lib/pull-task";
 import {
   PERSONAL_EFFORT_CATEGORIES,
   type PersonalEffortCategory,
@@ -310,6 +319,7 @@ export async function getWorkLogReport(
         id: true,
         userId: true,
         projectId: true,
+        taskId: true,
         title: true,
         category: true,
         effortMinutes: true,
@@ -319,6 +329,7 @@ export async function getWorkLogReport(
         updatedAt: true,
         user: { select: { id: true, name: true, role: true } },
         project: { select: { id: true, key: true, name: true } },
+        task: { select: { id: true, code: true, title: true, status: true } },
       },
       orderBy: [{ workedOn: "desc" }, { createdAt: "desc" }],
       take: WORK_LOG_PAGE_SIZE,
@@ -472,6 +483,10 @@ export async function getWorkLogReport(
       projectId: p.project?.id ?? null,
       projectKey: p.project?.key ?? null,
       projectName: p.project?.name ?? null,
+      taskId: p.task?.id ?? null,
+      taskCode: p.task?.code ?? null,
+      taskTitle: p.task?.title ?? null,
+      taskStatus: (p.task?.status as TaskStatus) ?? null,
       title: p.title,
       category: p.category as PersonalEffortCategory,
       effortMinutes: p.effortMinutes,
@@ -487,5 +502,295 @@ export async function getWorkLogReport(
     users: filterOptions.users,
     projects: visibleProjects,
     myProjects,
+  };
+}
+
+export type WorkQueueTaskRow = {
+  id: string;
+  code: string;
+  title: string;
+  kind: "DEV" | "QA" | "PM";
+  status: TaskStatus;
+  ownerId: string | null;
+  projectId: string;
+  projectKey: string;
+  projectName: string;
+  projectStatus: string;
+  sprintId: string | null;
+  sprintName: string | null;
+  sprintState: string | null;
+  backlogItemId: string;
+  backlogCode: string;
+  backlogTitle: string;
+  developerEffort: number | null;
+  qaEffort: number | null;
+  personalMinutes: number;
+  personalEntriesCount: number;
+  allowedNextStatuses: TaskStatus[];
+  canAccept: boolean;
+};
+
+export type LinkableTaskOption = {
+  id: string;
+  code: string;
+  title: string;
+  status: TaskStatus;
+  projectId: string;
+  projectKey: string;
+  isMine: boolean;
+};
+
+export type MyWorkQueueResult = {
+  myIncompleteTasks: WorkQueueTaskRow[];
+  unassignedTasks: WorkQueueTaskRow[];
+  linkableTasks: LinkableTaskOption[];
+};
+
+const LINKABLE_TASKS_LIMIT = 100;
+
+export async function getMyWorkQueueTasks(
+  userId: string,
+  userRole: AppRole,
+  projectIdFilter?: string,
+): Promise<MyWorkQueueResult> {
+  const workspace = await fetchCurrentWorkspace();
+  const isNoProject = projectIdFilter === PERSONAL_EFFORT_NO_PROJECT;
+  if (isNoProject) {
+    return {
+      myIncompleteTasks: [],
+      unassignedTasks: [],
+      linkableTasks: [],
+    };
+  }
+
+  const userRef = { id: userId, role: userRole } as Pick<
+    SessionUser,
+    "id" | "role"
+  >;
+  const claimProjectIds = await listProjectIdsWithPermission(
+    userRef,
+    "tasks.claim",
+  );
+
+  const projectMembershipFilter =
+    userRole === "ADMIN"
+      ? {}
+      : { members: { some: { userId } } };
+
+  const taskSelect = {
+    id: true,
+    code: true,
+    title: true,
+    kind: true,
+    status: true,
+    ownerId: true,
+    projectId: true,
+    sprintId: true,
+    developerEffort: true,
+    qaEffort: true,
+    backlogItemId: true,
+    project: { select: { id: true, key: true, name: true, status: true } },
+    sprint: { select: { id: true, name: true, state: true } },
+    backlogItem: { select: { id: true, code: true, title: true } },
+  } as const;
+
+  const activeStatuses = [...ACTIVE_TASK_STATUSES];
+
+  const [myRows, unassignedRows, otherLinkableRows] = await Promise.all([
+    prisma.task.findMany({
+      where: {
+        project: {
+          workspaceId: workspace.id,
+          status: "ACTIVE",
+        },
+        ownerId: userId,
+        status: { in: activeStatuses },
+        ...(projectIdFilter ? { projectId: projectIdFilter } : {}),
+      },
+      select: taskSelect,
+      orderBy: [{ updatedAt: "desc" }],
+      take: 50,
+    }),
+    claimProjectIds === null || claimProjectIds.length > 0
+      ? prisma.task.findMany({
+          where: {
+            project: {
+              workspaceId: workspace.id,
+              status: "ACTIVE",
+            },
+            sprint: { state: "ACTIVE" },
+            ownerId: null,
+            status: { in: activeStatuses },
+            ...(projectIdFilter
+              ? {
+                  projectId:
+                    claimProjectIds === null ||
+                    claimProjectIds.includes(projectIdFilter)
+                      ? projectIdFilter
+                      : "__none__",
+                }
+              : claimProjectIds !== null
+                ? { projectId: { in: claimProjectIds } }
+                : {}),
+          },
+          select: taskSelect,
+          orderBy: [{ updatedAt: "desc" }],
+          take: 40,
+        })
+      : Promise.resolve([]),
+    prisma.task.findMany({
+      where: {
+        project: {
+          workspaceId: workspace.id,
+          status: "ACTIVE",
+          ...projectMembershipFilter,
+        },
+        status: { in: activeStatuses },
+        OR: [{ ownerId: null }, { ownerId: { not: userId } }],
+      },
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        status: true,
+        projectId: true,
+        project: { select: { key: true } },
+        backlogItem: { select: { title: true } },
+      },
+      orderBy: [{ updatedAt: "desc" }],
+      take: LINKABLE_TASKS_LIMIT,
+    }),
+  ]);
+
+  const allQueueTaskIds = [
+    ...new Set([
+      ...myRows.map((t) => t.id),
+      ...unassignedRows.map((t) => t.id),
+    ]),
+  ];
+  const uniqueProjectIds = [
+    ...new Set([
+      ...myRows.map((t) => t.projectId),
+      ...unassignedRows.map((t) => t.projectId),
+    ]),
+  ];
+
+  const [personalAggs, accessEntries] = await Promise.all([
+    allQueueTaskIds.length > 0
+      ? prisma.personalEffortLog.groupBy({
+          by: ["taskId"],
+          where: {
+            workspaceId: workspace.id,
+            taskId: { in: allQueueTaskIds },
+          },
+          _sum: { effortMinutes: true },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    Promise.all(
+      uniqueProjectIds.map(async (pid) => [
+        pid,
+        await getProjectAccess(userRef, pid),
+      ] as const),
+    ),
+  ]);
+
+  const personalByTaskId = new Map<string, { minutes: number; count: number }>();
+  for (const agg of personalAggs) {
+    if (!agg.taskId) continue;
+    personalByTaskId.set(agg.taskId, {
+      minutes: agg._sum.effortMinutes ?? 0,
+      count: agg._count._all,
+    });
+  }
+  const accessByProject = new Map(accessEntries);
+
+  function toQueueRow(
+    row: (typeof myRows)[number],
+    isUnassignedList: boolean,
+  ): WorkQueueTaskRow {
+    const access = accessByProject.get(row.projectId);
+    const status = row.status as TaskStatus;
+    const isActiveSprint = row.sprint?.state === "ACTIVE";
+    const allowedNextStatuses =
+      !isUnassignedList && access && isActiveSprint
+        ? taskStatusOptionsWithIam(
+            access.permissions,
+            status,
+            row.ownerId,
+            userId,
+          )
+        : [];
+    const canAccept =
+      isUnassignedList &&
+      access != null &&
+      isActiveSprint &&
+      canClaimTaskWithIam(access, row.ownerId);
+    const pe = personalByTaskId.get(row.id) ?? { minutes: 0, count: 0 };
+
+    return {
+      id: row.id,
+      code: row.code,
+      title: row.title || row.backlogItem.title,
+      kind: row.kind as "DEV" | "QA" | "PM",
+      status,
+      ownerId: row.ownerId,
+      projectId: row.project.id,
+      projectKey: row.project.key,
+      projectName: row.project.name,
+      projectStatus: row.project.status,
+      sprintId: row.sprint?.id ?? null,
+      sprintName: row.sprint?.name ?? null,
+      sprintState: row.sprint?.state ?? null,
+      backlogItemId: row.backlogItem.id,
+      backlogCode: row.backlogItem.code,
+      backlogTitle: row.backlogItem.title,
+      developerEffort: row.developerEffort,
+      qaEffort: row.qaEffort,
+      personalMinutes: pe.minutes,
+      personalEntriesCount: pe.count,
+      allowedNextStatuses,
+      canAccept,
+    };
+  }
+
+  const myIncompleteTasks = myRows.map((r) => toQueueRow(r, false));
+  const unassignedTasks = unassignedRows
+    .map((r) => toQueueRow(r, true))
+    .filter((r) => r.canAccept);
+
+  const seenLinkable = new Set<string>();
+  const linkableTasks: LinkableTaskOption[] = [];
+  for (const r of myRows) {
+    if (seenLinkable.has(r.id)) continue;
+    seenLinkable.add(r.id);
+    linkableTasks.push({
+      id: r.id,
+      code: r.code,
+      title: r.title || r.backlogItem.title,
+      status: r.status as TaskStatus,
+      projectId: r.projectId,
+      projectKey: r.project.key,
+      isMine: true,
+    });
+  }
+  for (const r of otherLinkableRows) {
+    if (seenLinkable.has(r.id)) continue;
+    seenLinkable.add(r.id);
+    linkableTasks.push({
+      id: r.id,
+      code: r.code,
+      title: r.title || r.backlogItem.title,
+      status: r.status as TaskStatus,
+      projectId: r.projectId,
+      projectKey: r.project.key,
+      isMine: false,
+    });
+  }
+
+  return {
+    myIncompleteTasks,
+    unassignedTasks,
+    linkableTasks,
   };
 }

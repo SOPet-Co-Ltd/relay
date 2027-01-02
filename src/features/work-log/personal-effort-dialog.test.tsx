@@ -40,6 +40,10 @@ const sampleEntry: PersonalEffortRow = {
   projectId: "proj_1",
   projectKey: "SOP",
   projectName: "SOPET",
+  taskId: null,
+  taskCode: null,
+  taskTitle: null,
+  taskStatus: null,
   title: "Deploy hotfix",
   category: "DEPLOYMENT",
   effortMinutes: 45,
@@ -48,6 +52,18 @@ const sampleEntry: PersonalEffortRow = {
   createdAt: "2027-01-01T04:00:00.000Z",
   updatedAt: "2027-01-01T04:00:00.000Z",
 };
+
+const sampleTasks = [
+  {
+    id: "task_1",
+    code: "SOP-12",
+    title: "Fix checkout button",
+    status: "IN_PROGRESS" as const,
+    projectId: "proj_1",
+    projectKey: "SOP",
+    isMine: true,
+  },
+];
 
 describe("PersonalEffortDialog", () => {
   beforeEach(() => {
@@ -107,6 +123,7 @@ describe("PersonalEffortDialog", () => {
       category: "OTHER",
       effortMinutes: 60,
       workedOn: "2027-01-01",
+      taskId: null,
       projectId: null,
       note: "Checked Redis vs in-memory",
     });
@@ -174,10 +191,54 @@ describe("PersonalEffortDialog", () => {
       category: "DEPLOYMENT",
       effortMinutes: 120,
       workedOn: "2027-01-01",
+      taskId: null,
       projectId: "proj_1",
       note: "Rolled out to staging",
     });
     expect(toastSuccess).toHaveBeenCalledWith("Personal effort updated");
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefills defaultTaskId and derives projectId when opened from a task", async () => {
+    const onOpenChange = vi.fn();
+    const onSaved = vi.fn();
+
+    renderWithLocale(
+      <PersonalEffortDialog
+        open
+        onOpenChange={onOpenChange}
+        defaultDate="2027-01-01"
+        projects={projects}
+        tasks={sampleTasks}
+        defaultTaskId="task_1"
+        defaultTitle="Fix checkout button"
+        onSaved={onSaved}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Log personal effort" }),
+    );
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/personal-efforts",
+        expect.objectContaining({
+          method: "POST",
+        }),
+      );
+    });
+
+    const call = vi.mocked(fetch).mock.calls[0];
+    const body = JSON.parse(String(call[1]?.body));
+    expect(body).toEqual({
+      title: "Fix checkout button",
+      category: "OTHER",
+      effortMinutes: 30,
+      workedOn: "2027-01-01",
+      taskId: "task_1",
+      projectId: "proj_1",
+      note: "",
+    });
   });
 });

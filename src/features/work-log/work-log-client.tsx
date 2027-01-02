@@ -2,13 +2,25 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  Check,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
@@ -26,11 +38,14 @@ import {
 } from "@/components/ui/select";
 import { PersonalEffortDialog } from "@/features/work-log/personal-effort-dialog";
 import { useT } from "@/i18n/locale-provider";
-import { mapApiError, roleLabel } from "@/i18n/labels";
+import { mapApiError, roleLabel, taskStatusLabel } from "@/i18n/labels";
+import type { TaskStatus } from "@/lib/pull-task";
 import type { PersonalEffortRow } from "@/lib/services/personal-efforts";
 import type {
+  MyWorkQueueResult,
   WorkLogDetailRow,
   WorkLogReportResult,
+  WorkQueueTaskRow,
 } from "@/lib/services/work-logs";
 import { PERSONAL_EFFORT_CATEGORIES } from "@/lib/validators";
 import {
@@ -72,8 +87,25 @@ function buildHref(
   return s ? `/work-log?${s}` : "/work-log";
 }
 
+function needsEffortPromptForMove(
+  task: WorkQueueTaskRow,
+  nextStatus: TaskStatus,
+): "dev" | "qa" | null {
+  if (nextStatus === "IN_QA" && task.kind === "DEV" && task.developerEffort == null) {
+    return "dev";
+  }
+  if (
+    (nextStatus === "DONE" || nextStatus === "FAILED_QA") &&
+    task.qaEffort == null
+  ) {
+    return "qa";
+  }
+  return null;
+}
+
 export function WorkLogClient({
   report,
+  workQueue,
   currentUserId,
   currentUserRole,
   todayBangkok,
@@ -82,6 +114,7 @@ export function WorkLogClient({
   filters,
 }: {
   report: WorkLogReportResult;
+  workQueue: MyWorkQueueResult;
   currentUserId: string;
   currentUserRole: AppRole;
   todayBangkok: string;
@@ -98,22 +131,158 @@ export function WorkLogClient({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPersonal, setEditingPersonal] =
     useState<PersonalEffortRow | null>(null);
+  const [dialogDefaults, setDialogDefaults] = useState<{
+    taskId: string | null;
+    projectId: string | null;
+    title: string;
+  }>({ taskId: null, projectId: null, title: "" });
   const [dialogKey, setDialogKey] = useState(0);
 
   const [deletingPersonal, setDeletingPersonal] =
     useState<PersonalEffortRow | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  function openCreateDialog() {
+  const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
+  const [movingTaskId, setMovingTaskId] = useState<string | null>(null);
+  const [taskView, setTaskView] = useState<"assigned" | "available">(
+    workQueue.myIncompleteTasks.length === 0 &&
+      workQueue.unassignedTasks.length > 0
+      ? "available"
+      : "assigned",
+  );
+  const [pendingStatusMove, setPendingStatusMove] = useState<{
+    task: WorkQueueTaskRow;
+    nextStatus: TaskStatus;
+    effortType: "dev" | "qa";
+  } | null>(null);
+  const [statusMoveMinutes, setStatusMoveMinutes] = useState("30");
+
+  function openCreateDialog(defaults?: {
+    taskId?: string | null;
+    projectId?: string | null;
+    title?: string;
+  }) {
     setEditingPersonal(null);
+    setDialogDefaults({
+      taskId: defaults?.taskId ?? null,
+      projectId: defaults?.projectId ?? null,
+      title: defaults?.title ?? "",
+    });
     setDialogKey((k) => k + 1);
     setDialogOpen(true);
   }
 
   function openEditDialog(entry: PersonalEffortRow) {
     setEditingPersonal(entry);
+    setDialogDefaults({
+      taskId: entry.taskId,
+      projectId: entry.projectId,
+      title: entry.title,
+    });
     setDialogKey((k) => k + 1);
     setDialogOpen(true);
+  }
+
+  async function acceptTask(task: WorkQueueTaskRow) {
+    setClaimingTaskId(task.id);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/claim`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("errors.updateFailed"),
+            t,
+          ),
+        );
+        return;
+      }
+      toast.success(t("workLog.taskAccepted", { code: task.code }));
+      router.refresh();
+    } catch {
+      toast.error(t("errors.updateFailed"));
+    } finally {
+      setClaimingTaskId(null);
+    }
+  }
+
+  async function submitTaskStatus(
+    task: WorkQueueTaskRow,
+    nextStatus: TaskStatus,
+    extra?: { effortMinutes?: number; qaEffortMinutes?: number },
+  ) {
+    setMovingTaskId(task.id);
+    try {
+      const res = await fetch(`/api/tasks/${task.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: nextStatus,
+          ...(extra?.effortMinutes != null
+            ? { effortMinutes: extra.effortMinutes }
+            : {}),
+          ...(extra?.qaEffortMinutes != null
+            ? { qaEffortMinutes: extra.qaEffortMinutes }
+            : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(
+          mapApiError(
+            typeof data.error === "string"
+              ? data.error
+              : t("errors.updateFailed"),
+            t,
+          ),
+        );
+        return;
+      }
+      setPendingStatusMove(null);
+      toast.success(
+        t("workLog.taskStatusUpdated", {
+          code: task.code,
+          status: taskStatusLabel(nextStatus, t),
+        }),
+      );
+      router.refresh();
+    } catch {
+      toast.error(t("errors.updateFailed"));
+    } finally {
+      setMovingTaskId(null);
+    }
+  }
+
+  function handleStatusSelect(task: WorkQueueTaskRow, nextStatus: TaskStatus) {
+    if (nextStatus === task.status) return;
+    const effortType = needsEffortPromptForMove(task, nextStatus);
+    if (effortType) {
+      setStatusMoveMinutes("30");
+      setPendingStatusMove({ task, nextStatus, effortType });
+      return;
+    }
+    void submitTaskStatus(task, nextStatus);
+  }
+
+  async function confirmStatusMoveWithEffort(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingStatusMove) return;
+    const minutes = Number(statusMoveMinutes);
+    if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 10_080) {
+      toast.error(t("errors.effortMustBePositive"));
+      return;
+    }
+    await submitTaskStatus(
+      pendingStatusMove.task,
+      pendingStatusMove.nextStatus,
+      pendingStatusMove.effortType === "qa"
+        ? { qaEffortMinutes: minutes }
+        : { effortMinutes: minutes },
+    );
   }
 
   function canEditTaskRow(log: WorkLogDetailRow): boolean {
@@ -220,12 +389,13 @@ export function WorkLogClient({
 
   return (
     <div className="space-y-5">
+      {/* Header */}
       <PageHeader
         title={t("workLog.title")}
         description={t("workLog.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" onClick={openCreateDialog}>
+            <Button type="button" size="sm" onClick={() => openCreateDialog()}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {t("workLog.logPersonalEffort")}
             </Button>
@@ -259,12 +429,55 @@ export function WorkLogClient({
         }
       />
 
-      {/* Filter toolbar */}
-      <div className="grid grid-cols-1 gap-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
-        <div className="w-full space-y-1 lg:w-[240px]">
-          <Label htmlFor="wl-date-range" className="text-[11px]">
-            {t("workLog.fromDate")} – {t("workLog.toDate")}
-          </Label>
+      {/* Single-row summary strip */}
+      <dl className="grid grid-cols-3 gap-y-3 rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-4 py-3 sm:grid-cols-6 sm:divide-x sm:divide-[var(--border)]">
+        <div className="sm:pr-3">
+          <dt className="text-[11px] text-[var(--muted)]">
+            {t("workLog.totalTime")}
+          </dt>
+          <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-[var(--ink)]">
+            {formatMinutesAsHours(report.totals.totalMinutes)}
+          </dd>
+        </div>
+        <div className="sm:px-3">
+          <dt className="text-[11px] text-[var(--muted)]">
+            {t("workLog.myTime")}
+          </dt>
+          <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-[var(--primary)]">
+            {formatMinutesAsHours(report.myTotalMinutes)}
+          </dd>
+        </div>
+        <div className="sm:px-3">
+          <dt className="text-[11px] text-[var(--muted)]">DEV</dt>
+          <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-[var(--ink)]">
+            {formatMinutesAsHours(report.totals.devMinutes)}
+          </dd>
+        </div>
+        <div className="sm:px-3">
+          <dt className="text-[11px] text-[var(--muted)]">QA</dt>
+          <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-[var(--ink)]">
+            {formatMinutesAsHours(report.totals.qaMinutes)}
+          </dd>
+        </div>
+        <div className="sm:px-3">
+          <dt className="text-[11px] text-[var(--muted)]">PM</dt>
+          <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-[var(--ink)]">
+            {formatMinutesAsHours(report.totals.pmMinutes)}
+          </dd>
+        </div>
+        <div className="sm:pl-3">
+          <dt className="text-[11px] text-[var(--muted)]">
+            {t("workLog.personal")}
+          </dt>
+          <dd className="mt-0.5 text-[16px] font-semibold tabular-nums text-[var(--ink)]">
+            {formatMinutesAsHours(report.totals.personalMinutes)}
+          </dd>
+        </div>
+      </dl>
+
+      {/* Borderless filter row */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-[230px]">
           <DateRangePicker
             id="wl-date-range"
             start={filters.from}
@@ -272,113 +485,97 @@ export function WorkLogClient({
             onChange={({ start, end }) => apply({ from: start, to: end })}
           />
         </div>
-        <div className="w-full space-y-1 lg:w-auto">
-          <Label htmlFor="wl-project" className="text-[11px]">
-            {t("tickets.project")}
-          </Label>
-          <Select
-            value={filters.projectId || ALL}
-            onValueChange={(v) => apply({ projectId: v === ALL ? "" : v })}
+        <Select
+          value={filters.projectId || ALL}
+          onValueChange={(v) => apply({ projectId: v === ALL ? "" : v })}
+        >
+          <SelectTrigger
+            id="wl-project"
+            aria-label={t("tickets.project")}
+            className="h-8 w-full bg-[var(--panel)] text-[13px] sm:w-[165px]"
           >
-            <SelectTrigger
-              id="wl-project"
-              className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[175px]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t("workLog.allProjects")}</SelectItem>
-              <SelectItem value={PERSONAL_EFFORT_NO_PROJECT}>
-                {t("workLog.noProject")}
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>{t("workLog.allProjects")}</SelectItem>
+            <SelectItem value={PERSONAL_EFFORT_NO_PROJECT}>
+              {t("workLog.noProject")}
+            </SelectItem>
+            {projectOptions.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.key} · {p.name}
               </SelectItem>
-              {projectOptions.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.key} · {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="w-full space-y-1 lg:w-auto">
-          <Label htmlFor="wl-category" className="text-[11px]">
-            {t("workLog.category")}
-          </Label>
-          <Select
-            value={filters.category || ALL}
-            onValueChange={(v) => apply({ category: v === ALL ? "" : v })}
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filters.category || ALL}
+          onValueChange={(v) => apply({ category: v === ALL ? "" : v })}
+        >
+          <SelectTrigger
+            id="wl-category"
+            aria-label={t("workLog.category")}
+            className="h-8 w-full bg-[var(--panel)] text-[13px] sm:w-[150px]"
           >
-            <SelectTrigger
-              id="wl-category"
-              className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[155px]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t("workLog.allCategories")}</SelectItem>
-              {PERSONAL_EFFORT_CATEGORIES.map((cat) => (
-                <SelectItem key={cat} value={cat}>
-                  {t(`workLog.categories.${cat}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>{t("workLog.allCategories")}</SelectItem>
+            {PERSONAL_EFFORT_CATEGORIES.map((cat) => (
+              <SelectItem key={cat} value={cat}>
+                {t(`workLog.categories.${cat}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {report.canViewTeam ? (
           <>
-            <div className="w-full space-y-1 lg:w-auto">
-              <Label htmlFor="wl-person" className="text-[11px]">
-                {t("workLog.person")}
-              </Label>
-              <Select
-                value={filters.actorId || ALL}
-                onValueChange={(v) => apply({ actorId: v === ALL ? "" : v })}
+            <Select
+              value={filters.actorId || ALL}
+              onValueChange={(v) => apply({ actorId: v === ALL ? "" : v })}
+            >
+              <SelectTrigger
+                id="wl-person"
+                aria-label={t("workLog.person")}
+                className="h-8 w-full bg-[var(--panel)] text-[13px] sm:w-[155px]"
               >
-                <SelectTrigger
-                  id="wl-person"
-                  className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[165px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>{t("workLog.everyone")}</SelectItem>
-                  {report.users.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="w-full space-y-1 lg:w-auto">
-              <Label htmlFor="wl-role" className="text-[11px]">
-                {t("workLog.role")}
-              </Label>
-              <Select
-                value={filters.role || ALL}
-                onValueChange={(v) => apply({ role: v === ALL ? "" : v })}
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>{t("workLog.everyone")}</SelectItem>
+                {report.users.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={filters.role || ALL}
+              onValueChange={(v) => apply({ role: v === ALL ? "" : v })}
+            >
+              <SelectTrigger
+                id="wl-role"
+                aria-label={t("workLog.role")}
+                className="h-8 w-full bg-[var(--panel)] text-[13px] sm:w-[130px]"
               >
-                <SelectTrigger
-                  id="wl-role"
-                  className="h-[var(--control-h)] w-full bg-[var(--panel)] text-[13px] lg:h-8 lg:w-[135px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>{t("workLog.allRoles")}</SelectItem>
-                  {ROLE_OPTIONS.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {roleLabel(r, t)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>{t("workLog.allRoles")}</SelectItem>
+                {ROLE_OPTIONS.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {roleLabel(r, t)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </>
         ) : null}
         {hasFilters ? (
           <HoverPrefetchLink
             href="/work-log"
-            className="inline-flex h-[var(--control-h)] w-fit items-center gap-1 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--panel)] px-2.5 text-[12px] text-[var(--ink)] hover:bg-[var(--hover)] lg:h-8"
+            className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] px-2 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             {t("workLog.clear")}
@@ -386,69 +583,194 @@ export function WorkLogClient({
         ) : null}
       </div>
 
-      {/* Summary strip */}
-      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium text-[var(--muted)]">
-            {t("workLog.totalTime")}
-          </dt>
-          <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
-            {formatMinutesAsHours(report.totals.totalMinutes)}
-          </dd>
-          <dd className="text-[11px] tabular-nums text-[var(--muted)]">
-            {report.totals.totalMinutes}m
-          </dd>
-        </div>
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium text-[var(--muted)]">
-            {t("workLog.myTime")}
-          </dt>
-          <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--primary)]">
-            {formatMinutesAsHours(report.myTotalMinutes)}
-          </dd>
-          <dd className="text-[11px] tabular-nums text-[var(--muted)]">
-            {report.myTotalMinutes}m
-          </dd>
-        </div>
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium text-[var(--muted)]">DEV</dt>
-          <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
-            {formatMinutesAsHours(report.totals.devMinutes)}
-          </dd>
-          <dd className="text-[11px] tabular-nums text-[var(--muted)]">
-            {report.totals.devMinutes}m
-          </dd>
-        </div>
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium text-[var(--muted)]">QA</dt>
-          <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
-            {formatMinutesAsHours(report.totals.qaMinutes)}
-          </dd>
-          <dd className="text-[11px] tabular-nums text-[var(--muted)]">
-            {report.totals.qaMinutes}m
-          </dd>
-        </div>
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium text-[var(--muted)]">PM</dt>
-          <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
-            {formatMinutesAsHours(report.totals.pmMinutes)}
-          </dd>
-          <dd className="text-[11px] tabular-nums text-[var(--muted)]">
-            {report.totals.pmMinutes}m
-          </dd>
-        </div>
-        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)] px-3.5 py-2.5">
-          <dt className="text-[11px] font-medium text-[var(--muted)]">
-            {t("workLog.personal")}
-          </dt>
-          <dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-[var(--ink)]">
-            {formatMinutesAsHours(report.totals.personalMinutes)}
-          </dd>
-          <dd className="text-[11px] tabular-nums text-[var(--muted)]">
-            {report.totals.personalMinutes}m
-          </dd>
-        </div>
-      </dl>
+      {/* Action-first My Tasks queue */}
+      {effectiveTab === "all" || effectiveTab === "personal" ? (
+        <section className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-4 border-b border-transparent">
+              <button
+                type="button"
+                onClick={() => setTaskView("assigned")}
+                className={cn(
+                  "text-[13px] font-semibold transition-colors",
+                  taskView === "assigned"
+                    ? "text-[var(--ink)]"
+                    : "font-medium text-[var(--muted)] hover:text-[var(--ink)]",
+                )}
+              >
+                {t("workLog.myTasksTitle")}
+                <span className="ml-1.5 text-[11px] font-normal tabular-nums text-[var(--muted)]">
+                  {workQueue.myIncompleteTasks.length}
+                </span>
+              </button>
+              {workQueue.unassignedTasks.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setTaskView("available")}
+                  className={cn(
+                    "text-[13px] font-semibold transition-colors",
+                    taskView === "available"
+                      ? "text-[var(--ink)]"
+                      : "font-medium text-[var(--muted)] hover:text-[var(--ink)]",
+                  )}
+                >
+                  {t("workLog.unassignedTitle")}
+                  <span className="ml-1.5 text-[11px] font-normal tabular-nums text-[var(--muted)]">
+                    {workQueue.unassignedTasks.length}
+                  </span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {taskView === "assigned" ? (
+            workQueue.myIncompleteTasks.length === 0 ? (
+              <EmptyState title={t("workLog.myTasksEmpty")} />
+            ) : (
+              <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
+                <table className="min-w-full text-left text-[13px]">
+                  <tbody>
+                    {workQueue.myIncompleteTasks.map((task) => {
+                      const isMoving = movingTaskId === task.id;
+                      return (
+                        <tr
+                          key={task.id}
+                          className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
+                        >
+                          <td className="px-3.5 py-2.5 sm:px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <HoverPrefetchLink
+                                href={`/tasks/${task.id}`}
+                                className="font-mono text-xs font-medium text-[var(--primary)] hover:underline"
+                              >
+                                {task.code}
+                              </HoverPrefetchLink>
+                              <span className="font-medium text-[var(--ink)]">
+                                {task.title}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[var(--muted)]">
+                              {task.projectKey}
+                              {task.sprintName ? ` · ${task.sprintName}` : ""}
+                              {task.personalMinutes > 0
+                                ? ` · ${formatMinutesAsHours(task.personalMinutes)} logged`
+                                : ""}
+                            </p>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                            <div className="inline-flex items-center justify-end gap-2">
+                              {task.allowedNextStatuses.length > 0 ? (
+                                <Select
+                                  value={task.status}
+                                  onValueChange={(v) =>
+                                    handleStatusSelect(task, v as TaskStatus)
+                                  }
+                                  disabled={isMoving}
+                                >
+                                  <SelectTrigger
+                                    aria-label={t("workLog.moveStatus")}
+                                    className="h-8 w-[148px] bg-[var(--panel)] text-[12px]"
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value={task.status}>
+                                      {taskStatusLabel(task.status, t)}
+                                    </SelectItem>
+                                    {task.allowedNextStatuses.map(
+                                      (nextStatus) => (
+                                        <SelectItem
+                                          key={nextStatus}
+                                          value={nextStatus}
+                                        >
+                                          {taskStatusLabel(nextStatus, t)}
+                                        </SelectItem>
+                                      ),
+                                    )}
+                                  </SelectContent>
+                                </Select>
+                              ) : (
+                                <Badge>{taskStatusLabel(task.status, t)}</Badge>
+                              )}
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 px-2.5 text-[12px] text-[var(--muted)] hover:text-[var(--ink)]"
+                                onClick={() =>
+                                  openCreateDialog({
+                                    taskId: task.id,
+                                    projectId: task.projectId,
+                                    title: task.title,
+                                  })
+                                }
+                              >
+                                <Plus
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                {t("workLog.logEffortForTask")}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : (
+            <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--panel)]">
+              <table className="min-w-full text-left text-[13px]">
+                <tbody>
+                  {workQueue.unassignedTasks.map((task) => {
+                    const isClaiming = claimingTaskId === task.id;
+                    return (
+                      <tr
+                        key={task.id}
+                        className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
+                      >
+                        <td className="px-3.5 py-2.5 sm:px-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <HoverPrefetchLink
+                              href={`/tasks/${task.id}`}
+                              className="font-mono text-xs font-medium text-[var(--primary)] hover:underline"
+                            >
+                              {task.code}
+                            </HoverPrefetchLink>
+                            <span className="font-medium text-[var(--ink)]">
+                              {task.title}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[var(--muted)]">
+                            {task.projectKey} · {taskStatusLabel(task.status, t)}
+                            {task.sprintName ? ` · ${task.sprintName}` : ""}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-2.5 text-right sm:px-4">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-[12px]"
+                            disabled={isClaiming}
+                            onClick={() => void acceptTask(task)}
+                          >
+                            {isClaiming
+                              ? t("common.saving")
+                              : t("workLog.acceptTask")}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       {/* View tab switcher */}
       {report.canViewTeam ? (
@@ -623,7 +945,11 @@ export function WorkLogClient({
             <EmptyState
               title={t("workLog.personalEmpty")}
               action={
-                <Button type="button" size="sm" onClick={openCreateDialog}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => openCreateDialog()}
+                >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("workLog.logPersonalEffort")}
                 </Button>
@@ -682,6 +1008,15 @@ export function WorkLogClient({
                               <span className="inline-flex shrink-0 items-center rounded-[var(--radius-chip)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--muted)]">
                                 {entry.projectKey}
                               </span>
+                            ) : null}
+                            {entry.taskId && entry.taskCode ? (
+                              <HoverPrefetchLink
+                                href={`/tasks/${entry.taskId}`}
+                                className="inline-flex shrink-0 items-center rounded-[var(--radius-chip)] bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--primary)] hover:underline"
+                                title={entry.taskTitle ?? entry.taskCode}
+                              >
+                                {entry.taskCode}
+                              </HoverPrefetchLink>
                             ) : null}
                           </div>
                           {entry.note ? (
@@ -1019,8 +1354,64 @@ export function WorkLogClient({
         entry={editingPersonal}
         defaultDate={todayBangkok}
         projects={report.myProjects}
+        tasks={workQueue.linkableTasks}
+        defaultTaskId={dialogDefaults.taskId}
+        defaultProjectId={dialogDefaults.projectId}
+        defaultTitle={dialogDefaults.title}
         onSaved={() => router.refresh()}
       />
+
+      <Dialog
+        open={Boolean(pendingStatusMove)}
+        onOpenChange={(next) => {
+          if (!next) setPendingStatusMove(null);
+        }}
+      >
+        <DialogContent className="w-[min(26rem,calc(100vw-2rem))]">
+          <DialogTitle>{t("workLog.statusMoveEffortTitle")}</DialogTitle>
+          <DialogDescription>
+            {pendingStatusMove
+              ? t("workLog.statusMoveEffortDescription", {
+                  code: pendingStatusMove.task.code,
+                  status: taskStatusLabel(pendingStatusMove.nextStatus, t),
+                })
+              : ""}
+          </DialogDescription>
+          <form
+            onSubmit={(e) => void confirmStatusMoveWithEffort(e)}
+            className="mt-4 space-y-4"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="wl-move-effort">
+                {t("workLog.durationMinutes")}
+              </Label>
+              <NumberInput
+                id="wl-move-effort"
+                min={1}
+                max={10_080}
+                step={5}
+                value={statusMoveMinutes}
+                onChange={setStatusMoveMinutes}
+                disabled={Boolean(movingTaskId)}
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPendingStatusMove(null)}
+                disabled={Boolean(movingTaskId)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={Boolean(movingTaskId)}>
+                {movingTaskId ? t("common.updating") : t("common.save")}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(deletingPersonal)}

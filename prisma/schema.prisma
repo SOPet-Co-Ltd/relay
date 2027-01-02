@@ -810,8 +810,9 @@ model Task {
   testCases     TestCase[]
   notifications Notification[]
   messages      Message[]
-  workLogs      TaskWorkLog[]
-  gitLinks      TaskGitLink[]
+  workLogs           TaskWorkLog[]
+  personalEffortLogs PersonalEffortLog[]
+  gitLinks           TaskGitLink[]
 
   @@unique([projectId, code])
   @@index([backlogItemId])
@@ -877,6 +878,7 @@ model PersonalEffortLog {
   workspaceId   String
   userId        String
   projectId     String?
+  taskId        String?
   title         String
   category      PersonalEffortCategory @default(OTHER)
   effortMinutes Int
@@ -888,10 +890,12 @@ model PersonalEffortLog {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  task      Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, workedOn])
   @@index([userId, workedOn])
   @@index([projectId, workedOn])
+  @@index([taskId, workedOn])
   @@index([workspaceId, userId, workedOn])
 }
 
