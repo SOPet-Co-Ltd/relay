@@ -21,6 +21,7 @@ import {
 import { useT } from "@/i18n/locale-provider";
 import { mapApiError, roleLabel } from "@/i18n/labels";
 import type { WorkLogDetailRow, WorkLogReportResult } from "@/lib/services/work-logs";
+import { formatBangkokDateTime } from "@/lib/bangkok-calendar";
 import { formatMinutesAsHours } from "@/lib/work-log-report";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/lib/types";
@@ -489,13 +490,13 @@ export function WorkLogClient({
                     className="border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--hover)]"
                   >
                     <td className="hidden whitespace-nowrap px-4 py-2.5 text-xs tabular-nums text-[var(--muted)] md:table-cell">
-                      {log.createdAt.slice(0, 16).replace("T", " ")}
+                      {formatBangkokDateTime(log.createdAt)}
                     </td>
                     <td className="px-3 py-2.5 font-medium text-[var(--ink)] sm:whitespace-nowrap">
                       <div>{log.actorName}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-normal text-[var(--muted)] md:hidden">
                         <span className="tabular-nums">
-                          {log.createdAt.slice(0, 16).replace("T", " ")}
+                          {formatBangkokDateTime(log.createdAt)}
                         </span>
                         <span className="sm:hidden">
                           · #{log.round} {t(`tasks.workLogAction.${log.action}`)}

@@ -98,6 +98,13 @@ export function TaskGivenInfo({ task }: { task: TaskDetail }) {
               </p>
             </FieldBlock>
           ) : null}
+          {item.acceptanceCriteria?.trim() ? (
+            <FieldBlock label={t("backlog.acceptanceCriteria")}>
+              <p className="whitespace-pre-wrap">
+                {item.acceptanceCriteria}
+              </p>
+            </FieldBlock>
+          ) : null}
         </>
       ) : (
         <>
@@ -154,6 +161,14 @@ export function TaskGivenInfo({ task }: { task: TaskDetail }) {
           ) : null}
         </>
       )}
+
+      {item.effortEstimate != null ? (
+        <FieldBlock label={t("backlog.effortEstimate")}>
+          <p className="tabular-nums">
+            {t("tasks.effortMinutes", { minutes: item.effortEstimate })}
+          </p>
+        </FieldBlock>
+      ) : null}
 
       {ticket ? (
         <div className="space-y-3 border-t border-[var(--border)] pt-4">

@@ -4,10 +4,13 @@ import { bangkokTodayDate } from "@/lib/bangkok-calendar";
 import { prisma } from "@/lib/db";
 import {
   backlogWorkspaceWhere,
+  emptyIssueStatusCounts,
   fillStatusCounts,
   openUnassignedBacklogWhere,
   overdueBacklogWhere,
 } from "@/lib/dashboard-aggregates";
+import { listProjectIdsWithPermission } from "@/lib/services/projects";
+import type { AppRole } from "@/lib/types";
 import {
   listActiveSprintTasksForUser,
   listDeveloperMyWorkTasks,
@@ -49,9 +52,34 @@ async function fetchDashboardStats(
   role: string,
 ): Promise<DashboardStats> {
   const today = bangkokTodayDate();
-  const workspace = await fetchCurrentWorkspace();
-  const scoped = backlogWorkspaceWhere(workspace.id);
-  const overdueBase = overdueBacklogWhere(workspace.id, today);
+  const [workspace, allowedProjectIds] = await Promise.all([
+    fetchCurrentWorkspace(),
+    listProjectIdsWithPermission(
+      { id: userId, role: role as AppRole },
+      "reports.dashboard_view",
+    ),
+  ]);
+  if (allowedProjectIds !== null && allowedProjectIds.length === 0) {
+    return {
+      statusCounts: emptyIssueStatusCounts(),
+      total: 0,
+      openUnassigned: 0,
+      assignedToMe: 0,
+      createdByMe: 0,
+      overdueAssignedToMe: 0,
+      overdueWorkspace: 0,
+      recent: [],
+      activeSprintTasks: [],
+      unpulledSprintItems: [],
+      developerMyWorkTasks: [],
+    };
+  }
+  const scoped = backlogWorkspaceWhere(workspace.id, allowedProjectIds);
+  const overdueBase = overdueBacklogWhere(
+    workspace.id,
+    today,
+    allowedProjectIds,
+  );
 
   const [
     byStatus,
@@ -77,7 +105,7 @@ async function fetchDashboardStats(
       ? prisma.backlogItem.count({ where: { createdById: userId, ...scoped } })
       : Promise.resolve(0),
     prisma.backlogItem.count({
-      where: openUnassignedBacklogWhere(workspace.id),
+      where: openUnassignedBacklogWhere(workspace.id, allowedProjectIds),
     }),
     role === "DEVELOPER" || role === "ADMIN"
       ? prisma.backlogItem.count({
@@ -106,13 +134,13 @@ async function fetchDashboardStats(
       },
     }),
     role === "DEVELOPER" || role === "ADMIN"
-      ? listActiveSprintTasksForUser(userId)
+      ? listActiveSprintTasksForUser(userId, allowedProjectIds)
       : Promise.resolve([]),
     role === "DEVELOPER" || role === "ADMIN"
-      ? listUnpulledActiveSprintItems()
+      ? listUnpulledActiveSprintItems(30, allowedProjectIds)
       : Promise.resolve([]),
     role === "DEVELOPER" || role === "ADMIN"
-      ? listDeveloperMyWorkTasks(userId)
+      ? listDeveloperMyWorkTasks(userId, 20, allowedProjectIds)
       : Promise.resolve([]),
   ]);
 
@@ -153,7 +181,7 @@ async function fetchDashboardStats(
 export function getDashboardStats(userId: string, role: string) {
   return unstable_cache(
     () => fetchDashboardStats(userId, role),
-    ["dashboard-stats-v2", userId, role],
+    ["dashboard-stats-v3", userId, role],
     { revalidate: 30, tags: ["dashboard-stats"] },
   )();
 }

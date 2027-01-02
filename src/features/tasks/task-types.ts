@@ -154,6 +154,8 @@ export type TaskBacklogContext = BoardTask["backlogItem"] & {
   description?: string;
   userStory?: string;
   functionalRequirements?: string;
+  acceptanceCriteria?: string;
+  effortEstimate?: number | null;
   reproductionSteps?: string;
   expectedResult?: string;
   actualResult?: string;

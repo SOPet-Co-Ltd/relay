@@ -198,6 +198,9 @@ export function TaskDetailClient({
   });
   const missingQaTestCases =
     task.kind === "QA" && task.testCases.length === 0;
+  const hasNotRunTestCases =
+    task.kind === "QA" &&
+    task.testCases.some((tc) => tc.status === "NOT_RUN");
   const showComplete =
     canEdit &&
     task.kind !== "QA" &&
@@ -1479,6 +1482,13 @@ export function TaskDetailClient({
               >
                 {t("tasks.qaTestCaseRequired")}
               </p>
+            ) : hasNotRunTestCases ? (
+              <p
+                role="status"
+                className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)]"
+              >
+                {t("tasks.qaTestCasesNotRun")}
+              </p>
             ) : null}
             <div className="max-w-xs space-y-1.5">
               <Label htmlFor="qa-effort" required>
@@ -1538,7 +1548,7 @@ export function TaskDetailClient({
                 </Button>
                 <Button
                   type="button"
-                  disabled={pending || missingQaTestCases}
+                  disabled={pending || missingQaTestCases || hasNotRunTestCases}
                   onClick={() => void onQaResult("pass")}
                 >
                   {t("tasks.qaPass")}

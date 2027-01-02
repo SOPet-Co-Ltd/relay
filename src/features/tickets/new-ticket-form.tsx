@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -69,6 +69,13 @@ export function NewTicketForm({
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
 
   function patchIntake(patch: Partial<TicketIntakeFormState>) {
     setIntake((prev) => ({ ...prev, ...patch }));
@@ -135,6 +142,7 @@ export function NewTicketForm({
 
       {error ? (
         <div
+          ref={errorRef}
           role="alert"
           aria-live="polite"
           className="flex items-start gap-2 rounded-[var(--radius-panel)] border border-[var(--danger)] bg-[color-mix(in_srgb,var(--danger)_8%,var(--panel))] px-3.5 py-2.5 text-[13px] text-[var(--danger)]"
@@ -260,6 +268,15 @@ export function NewTicketForm({
               </div>
             </FormCardBody>
             <div className="space-y-2 border-t border-[var(--border)] bg-[var(--surface)] p-4">
+              {error ? (
+                <p
+                  role="alert"
+                  className="flex items-start gap-1.5 text-[12px] text-[var(--danger)]"
+                >
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </p>
+              ) : null}
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? t("common.creating") : t("tickets.submit")}
               </Button>

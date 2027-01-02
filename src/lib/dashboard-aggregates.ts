@@ -5,14 +5,25 @@ const OVERDUE_ITEM_STATUSES = ["RESOLVED", "CLOSED"] as const;
 const OVERDUE_TASK_STATUSES = ["DONE", "CANCELLED"] as const;
 const OPEN_UNASSIGNED_STATUSES = ["OPEN", "REOPENED"] as const;
 
-/** Backlog items in the current workspace (PMS-WS-003). */
-export function backlogWorkspaceWhere(workspaceId: string) {
-  return workspaceProjectWhere(workspaceId);
-}
-
-export function openUnassignedBacklogWhere(workspaceId: string) {
+/** Backlog items in the current workspace, optionally scoped to project IDs (PMS-WS-003). */
+export function backlogWorkspaceWhere(
+  workspaceId: string,
+  allowedProjectIds?: string[] | null,
+) {
   return {
     ...workspaceProjectWhere(workspaceId),
+    ...(allowedProjectIds != null
+      ? { projectId: { in: allowedProjectIds } }
+      : {}),
+  };
+}
+
+export function openUnassignedBacklogWhere(
+  workspaceId: string,
+  allowedProjectIds?: string[] | null,
+) {
+  return {
+    ...backlogWorkspaceWhere(workspaceId, allowedProjectIds),
     assigneeId: null as null,
     status: { in: [...OPEN_UNASSIGNED_STATUSES] },
   };
@@ -22,9 +33,13 @@ export function openUnassignedBacklogWhere(workspaceId: string) {
  * Overdue work: linked Issue due date (migrated BUG) or an active task
  * whose end date is in the past.
  */
-export function overdueBacklogWhere(workspaceId: string, today: Date) {
+export function overdueBacklogWhere(
+  workspaceId: string,
+  today: Date,
+  allowedProjectIds?: string[] | null,
+) {
   return {
-    ...workspaceProjectWhere(workspaceId),
+    ...backlogWorkspaceWhere(workspaceId, allowedProjectIds),
     status: { notIn: [...OVERDUE_ITEM_STATUSES] },
     OR: [
       { issue: { is: { dueDate: { lt: today } } } },

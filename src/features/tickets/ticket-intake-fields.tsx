@@ -109,8 +109,11 @@ export function TicketIntakeImpactFields({
   return (
     <>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-[var(--ink)]">
-          {t("tickets.intake.affectedAudience")}
+        <legend className="inline-flex flex-wrap items-center gap-1.5 text-sm font-medium text-[var(--ink)]">
+          <span>{t("tickets.intake.affectedAudience")}</span>
+          <span className="text-[11px] font-medium text-[var(--danger)]">
+            {t("common.required")}
+          </span>
         </legend>
         <ChoiceTileGroup
           value={state.affectedAudience}
@@ -149,8 +152,11 @@ export function TicketIntakeImpactFields({
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-[var(--ink)]">
-          {t("tickets.intake.affectedReach")}
+        <legend className="inline-flex flex-wrap items-center gap-1.5 text-sm font-medium text-[var(--ink)]">
+          <span>{t("tickets.intake.affectedReach")}</span>
+          <span className="text-[11px] font-medium text-[var(--danger)]">
+            {t("common.required")}
+          </span>
         </legend>
         <ChoiceTileGroup
           value={state.affectedReach}
@@ -170,8 +176,11 @@ export function TicketIntakeImpactFields({
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-[var(--ink)]">
-          {t("tickets.intake.affectedEmotion")}
+        <legend className="inline-flex flex-wrap items-center gap-1.5 text-sm font-medium text-[var(--ink)]">
+          <span>{t("tickets.intake.affectedEmotion")}</span>
+          <span className="text-[11px] font-medium text-[var(--danger)]">
+            {t("common.required")}
+          </span>
         </legend>
         <ChoiceTileGroup
           value={state.affectedEmotion}

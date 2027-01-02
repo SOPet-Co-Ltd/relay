@@ -59,7 +59,6 @@ function bucketForAction(
   action: string,
   actorRole: string,
 ): "dev" | "qa" | "pm" {
-  if (action === "DEV_HANDOFF" || action === "DEV_COMPLETE") return "dev";
   if (
     action === "QA_PASS" ||
     action === "QA_FAIL" ||
@@ -68,7 +67,9 @@ function bucketForAction(
     return "qa";
   }
   if (actorRole === "QA") return "qa";
-  if (actorRole === "PM" || actorRole === "ADMIN") return "pm";
+  if (actorRole === "PM") return "pm";
+  if (action === "DEV_HANDOFF" || action === "DEV_COMPLETE") return "dev";
+  if (actorRole === "ADMIN") return "pm";
   return "dev";
 }
 

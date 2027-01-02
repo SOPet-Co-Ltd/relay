@@ -752,6 +752,13 @@ export function BacklogDetailClient({
                 {item.storyPoints}
               </DetailRow>
             ) : null}
+            {item.effortEstimate != null ? (
+              <DetailRow label={t("backlog.effortEstimate")}>
+                <span className="tabular-nums">
+                  {t("tasks.effortMinutes", { minutes: item.effortEstimate })}
+                </span>
+              </DetailRow>
+            ) : null}
             <DetailRow label={t("backlog.effortSummary")}>
               {(item.effortSummary?.totalMinutes ?? 0) > 0 ? (
                 <div className="space-y-0.5 tabular-nums">

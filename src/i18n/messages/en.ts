@@ -676,6 +676,7 @@ const en = {
     entityLabel: "Backlog item",
     colPlanning: "Planning",
     colEffort: "Effort",
+    effortEstimate: "Effort estimate",
     effortSummary: "Total task effort",
     effortSummaryBreakdown: "Dev {dev}m · QA {qa}m",
     noEffortLogged: "No effort yet",
@@ -959,6 +960,8 @@ const en = {
     qaFailNoteRequired: "Add a short note explaining why QA failed.",
     qaTestCaseRequired:
       "Link at least one test case before recording a QA result.",
+    qaTestCasesNotRun:
+      "Run all linked test cases before passing QA (some are still Not run).",
     claimTask: "Claim task",
     releaseTask: "Release task",
     assignTo: "Assign to",

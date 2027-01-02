@@ -310,14 +310,21 @@ export async function getQaTaskEffort(
 
 export async function listActiveSprintTasksForUser(
   userId: string,
+  allowedProjectIds?: string[] | null,
 ): Promise<ActiveSprintTaskRow[]> {
+  if (allowedProjectIds !== null && allowedProjectIds !== undefined && allowedProjectIds.length === 0) {
+    return [];
+  }
   const workspace = await fetchCurrentWorkspace();
   const tasks = await prisma.task.findMany({
     where: {
       ownerId: userId,
       status: { in: [...ACTIVE_TASK_STATUSES] },
       sprint: { state: "ACTIVE" },
-      project: { workspaceId: workspace.id },
+      project: {
+        workspaceId: workspace.id,
+        ...(allowedProjectIds != null ? { id: { in: allowedProjectIds } } : {}),
+      },
     },
     orderBy: { updatedAt: "desc" },
     take: 12,
@@ -383,14 +390,21 @@ export async function listQaInboxTasks(limit = 20): Promise<QaInboxTaskRow[]> {
 export async function listDeveloperMyWorkTasks(
   userId: string,
   limit = 20,
+  allowedProjectIds?: string[] | null,
 ): Promise<DeveloperMyWorkTaskRow[]> {
+  if (allowedProjectIds !== null && allowedProjectIds !== undefined && allowedProjectIds.length === 0) {
+    return [];
+  }
   const workspace = await fetchCurrentWorkspace();
   const tasks = await prisma.task.findMany({
     where: {
       ownerId: userId,
       status: { in: [...DEVELOPER_MY_WORK_STATUSES] },
       sprint: { state: "ACTIVE" },
-      project: { workspaceId: workspace.id },
+      project: {
+        workspaceId: workspace.id,
+        ...(allowedProjectIds != null ? { id: { in: allowedProjectIds } } : {}),
+      },
     },
     orderBy: { updatedAt: "desc" },
     take: limit,
@@ -419,12 +433,20 @@ export async function listDeveloperMyWorkTasks(
 
 export async function listUnpulledActiveSprintItems(
   limit = 30,
+  allowedProjectIds?: string[] | null,
 ): Promise<UnpulledSprintItemRow[]> {
+  if (allowedProjectIds !== null && allowedProjectIds !== undefined && allowedProjectIds.length === 0) {
+    return [];
+  }
   const workspace = await fetchCurrentWorkspace();
   const activeSprints = await prisma.sprint.findMany({
     where: {
       state: "ACTIVE",
-      project: { workspaceId: workspace.id, status: "ACTIVE" },
+      project: {
+        workspaceId: workspace.id,
+        status: "ACTIVE",
+        ...(allowedProjectIds != null ? { id: { in: allowedProjectIds } } : {}),
+      },
     },
     select: { id: true, name: true, projectId: true },
   });

@@ -62,6 +62,7 @@ import {
 import {
   assertCanClaimQaTask,
   assertQaHasTestCases,
+  assertQaTestCasesExecuted,
   assertTaskNotLockedForDev,
   deriveQaTaskStatusFromChecks,
   QaLoopError,
@@ -118,6 +119,8 @@ const backlogDetailSelect = {
   description: true,
   userStory: true,
   functionalRequirements: true,
+  acceptanceCriteria: true,
+  effortEstimate: true,
   reproductionSteps: true,
   expectedResult: true,
   actualResult: true,
@@ -1723,13 +1726,20 @@ export async function changeTaskStatus(
       throw new ServiceError("You do not have permission to record a QA result", 403);
     }
     if (existing.kind === "QA") {
-      const tcCount = await prisma.testCase.count({
+      const linkedTestCases = await prisma.testCase.findMany({
         where: {
           OR: [{ taskId: existing.id }, { backlogItemId: existing.backlogItemId }],
         },
+        select: { status: true },
       });
       try {
-        assertQaHasTestCases(existing.kind, tcCount);
+        assertQaHasTestCases(existing.kind, linkedTestCases.length);
+        if (status === "DONE") {
+          assertQaTestCasesExecuted(
+            existing.kind,
+            linkedTestCases.map((tc) => tc.status),
+          );
+        }
       } catch (error) {
         wrapPull(error);
       }
@@ -1969,13 +1979,20 @@ export async function recordTaskQaResult(
       ? parseTaskEffortMinutes(input.qaEffortMinutes)
       : parseEffortHours(input.qaEffortHours!);
   if (existing.kind === "QA") {
-    const tcCount = await prisma.testCase.count({
+    const linkedTestCases = await prisma.testCase.findMany({
       where: {
         OR: [{ taskId: existing.id }, { backlogItemId: existing.backlogItemId }],
       },
+      select: { status: true },
     });
     try {
-      assertQaHasTestCases(existing.kind, tcCount);
+      assertQaHasTestCases(existing.kind, linkedTestCases.length);
+      if (input.result === "pass") {
+        assertQaTestCasesExecuted(
+          existing.kind,
+          linkedTestCases.map((tc) => tc.status),
+        );
+      }
     } catch (error) {
       wrapPull(error);
     }

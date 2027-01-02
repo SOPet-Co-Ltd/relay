@@ -92,3 +92,15 @@ export function formatCalendarDateString(
   if (value == null) return null;
   return calendarDateKey(value);
 }
+
+/** Format an instant as `YYYY-MM-DD HH:mm` in Asia/Bangkok (UTC+7). */
+export function formatBangkokDateTime(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  const shifted = new Date(date.getTime() + BANGKOK_OFFSET_MS);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  const hh = String(shifted.getUTCHours()).padStart(2, "0");
+  const mm = String(shifted.getUTCMinutes()).padStart(2, "0");
+  return `${y}-${m}-${d} ${hh}:${mm}`;
+}

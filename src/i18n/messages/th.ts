@@ -677,6 +677,7 @@ const th: Messages = {
     entityLabel: "รายการแบ็กล็อก",
     colPlanning: "การวางแผน",
     colEffort: "เวลาที่ใช้",
+    effortEstimate: "เวลาทำงานที่ประเมิน",
     effortSummary: "เวลาที่ใช้รวมจากงาน",
     effortSummaryBreakdown: "Dev {dev} นาที · QA {qa} นาที",
     noEffortLogged: "ยังไม่มีเวลาทำงาน",
@@ -956,6 +957,8 @@ const th: Messages = {
     qaFailNoteRequired: "กรุณาเพิ่มหมายเหตุสั้น ๆ อธิบายสาเหตุที่ QA ไม่ผ่าน",
     qaTestCaseRequired:
       "กรุณาเชื่อมโยง Test Case อย่างน้อย 1 รายการก่อนบันทึกผล QA",
+    qaTestCasesNotRun:
+      "กรุณาทดสอบ Test Case ที่เชื่อมโยงทั้งหมดก่อนกดผ่าน QA (ยังมีรายการที่ยังไม่ทดสอบ)",
     claimTask: "รับงานนี้",
     releaseTask: "คืนงาน",
     assignTo: "มอบหมายให้",

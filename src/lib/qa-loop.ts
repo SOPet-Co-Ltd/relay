@@ -178,6 +178,21 @@ export function assertQaHasTestCases(
 }
 
 /**
+ * Passing a QA task requires every linked TestCase to have been executed
+ * (no remaining `NOT_RUN` test cases). Failing / resending to dev is allowed
+ * even when some test cases are still `NOT_RUN`.
+ */
+export function assertQaTestCasesExecuted(
+  taskKind: string,
+  statuses: ReadonlyArray<string>,
+): void {
+  if (taskKind !== "QA") return;
+  if (statuses.some((status) => status === "NOT_RUN")) {
+    throw new QaLoopError("Run all linked test cases before passing QA");
+  }
+}
+
+/**
  * Pick the exact DEV task to reopen when QA resends a failure/bug back to development:
  * prefer the direct `sourceTaskId` link so other developers on the same PBI/BUG are untouched.
  */

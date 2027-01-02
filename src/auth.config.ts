@@ -26,19 +26,6 @@ export const authConfig = {
       if (pathname.startsWith("/admin") && auth?.user?.role !== "ADMIN") {
         return Response.redirect(new URL(home, request.nextUrl));
       }
-      if (pathname.startsWith("/report") && auth?.user?.role !== "QA") {
-        return Response.redirect(new URL(home, request.nextUrl));
-      }
-      if (
-        pathname.startsWith("/progress") &&
-        auth?.user?.role !== "PM" &&
-        auth?.user?.role !== "ADMIN"
-      ) {
-        return Response.redirect(new URL(home, request.nextUrl));
-      }
-      if (pathname.startsWith("/dashboard") && auth?.user?.role === "QA") {
-        return Response.redirect(new URL("/report", request.nextUrl));
-      }
       return true;
     },
     async jwt({ token, user, trigger, session }) {
